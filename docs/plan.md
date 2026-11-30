@@ -31,7 +31,7 @@ Ett demo i telefonen som Daniel kan visa en pilotpartner och som håller i en 5-
 3. ✅ Tokens i `theme/`.
 4. ✅ `expo-blur`, Familjen Grotesk och Reanimated installerade.
 5. `tsc --noEmit` utan fel.
-6. **API-nyckeln ligger i klienten** (kvar). `claude-sonnet-5` i `claudeProxy.ts` ej verifierat.
+6. ~~API-nyckeln ligger i klienten~~ ✅ Dialogen går via Supabase-proxyn `claude-proxy` sedan brief 76 (modell `claude-sonnet-5-5`, verifierad 2026-11-30).
 7. Skräp kvar, se Teknisk skuld.
 
 ## Fas 0.5 — tekniken på riktigt, innehållet påhittat (beslutat 2026-11-30)
@@ -39,7 +39,7 @@ Daniel vill inte vänta på ett avtal med en återförsäljare för att få tekn
 
 | Steg | Vad | Daniel gör |
 |---|---|---|
-| A | **AI-proxy:** nyckeln ut ur appen (Supabase Edge Function, brief 76) | Skapar Supabase-projekt och klistrar in två värden |
+| A | ✅ **AI-proxy:** nyckeln ut ur appen (Supabase Edge Function `claude-proxy`, brief 76, deployad 2026-11-30, projekt i EU) | Skapade Supabase-projekt, nyckel som secret, deploy |
 | B | **Databas:** produkter, företag, samlingar, följningar flyttar från telefonen till Supabase | — |
 | C | **Inloggning:** så att samlingar och önskelistor följer med mellan enheter | Väljer inloggningssätt |
 | D | **Produktfil in:** samma flöde som en riktig återförsäljare ska använda, testat med en påhittad butik | — |
@@ -55,14 +55,15 @@ Fas 0-demot (nuvarande app) räcker för att visa en pilotpartner. Fas 0.5 är i
 4. ✅ Sparat (32–42, 61, redigera egna samlingar 2026-11-26).
 5. ✅ Hem (43–51, 63), Följer (59), Hitta (53–54, 66).
 6. ✅ Profil, Notiser, Inställningar (64). Ikonsystem (56–58, 67).
-7. **Demo-redo:** enhetstest av gester (zoom, swipe, lightbox, långt tryck, växlar). API-nyckel och telefonbygge ingår i Fas 0.5 (steg A och F).
+7. **Demo-redo:** enhetstest av gester (zoom, swipe, lightbox, långt tryck, växlar). API-nyckeln är ute ur appen (Fas 0.5 steg A); telefonbygge ingår i steg F.
 8. ~~**Spec v1.20**~~ **Klar 2026-11-30** (`Kroona_Spec_v1_20.docx`, inför A1–A9 och B1–B5).
 
 ## Teknisk skuld (ingen brådska, men inte glömd)
 - `npm audit`: 54 sårbarheter (1 kritisk). Kolla om den kritiska gäller något som hamnar i appen. Kör inte `audit fix --force`.
 - `@react-navigation/native` och `bottom-tabs` ligger kvar i `package.json` men används inte direkt. Kan tas bort.
 - `react-native-svg-transformer` hittar Metro-konfigen bara på ett visst ställe i `node_modules`. Kraschar Metro efter en framtida installation behövs en egen transformer.
-- API-nyckeln i klienten, `claude-sonnet-5` i `claudeProxy.ts` ska verifieras, `test.json` i roten.
+- `test.json` i roten.
+- Proxyn saknar hastighetsbegränsning och per-användare-skydd (kräver inloggning, steg C). Görs före telefonbygge (steg F).
 - Oanvända komponenter: `CardShowcase`, `ClusterCard`, `ContinueDialogRow`, `DiscoveryPreviewCard`, `DiscoveryMosaicCard`, `HeroRow`, `DiscoverBrandsRow` (bara dess hook används), `CollectionRow`.
 - Vågkantkoden i `EdgeFade`/`theme/glass.ts` och dev-växlarna (avskriven 2026-11-19).
 - `TEMP-DEBUG-GEST` (gestdiagnos bakom `__DEV__`) i `app/product/[id].tsx` och dev-sidan: ta bort när gesterna är godkända på enhet.

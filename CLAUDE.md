@@ -33,7 +33,7 @@ Kroona är en svensk e-handelsupptäcktsapp (mode + heminredning). Vi bygger **F
 Backend-databas, riktig tracking/attribution, provisionslogik, återförsäljardashboard, aktiva push-notiser. Hör de till Fas 1+? Flagga och stanna.
 
 ## Säkerhet
-API-nyckeln (`EXPO_PUBLIC_ANTHROPIC_API_KEY`) ligger i `.env` och är känd teknisk skuld (klient-side). Committa aldrig `.env`.
+Anthropic-nyckeln ligger bara som secret i Supabase (Edge Function `claude-proxy`, brief 76). Appen har bara `EXPO_PUBLIC_SUPABASE_URL` och `EXPO_PUBLIC_SUPABASE_ANON_KEY` i `.env` (se `.env.example`). Committa aldrig `.env`.
 
 ## Git
 Committa efter varje verifierad ändring (tsc/Metro-check godkänd). Pusha bara när Daniel säger till.
