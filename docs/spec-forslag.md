@@ -1,6 +1,6 @@
-# Kroona — Förslag på ändringar i Spec v1.19
+# Kroona — Förslag på ändringar i Spec v1.19 (införda i Spec v1.20, 2026-11-30)
 
-*Skrivet 2026-11-26. Spec v1.19 (`Kroona_Spec_v1_19.docx`, aug 2026) är källan till sanning för vision och krav. Det här dokumentet samlar där appen i Fas 0 har gått förbi eller avviker från Spec, så att Spec kan uppdateras (till v1.20) i en egen session. Detaljerna ligger i `produkt.md`, `ia-karta.md` och `designsystem.md`. Punkter markerade **Beslut** kräver Daniels svar.*
+*Status: allt i A1–A9 och B1–B5 är infört i `Kroona_Spec_v1_20.docx` (2026-11-30). Tre extra avvikelser lades också in där: onboarding parkerad, designvärden ersatta av design.md, Dela som platshållare. Skrivet 2026-11-26. Spec v1.19 (`Kroona_Spec_v1_19.docx`, aug 2026) är källan till sanning för vision och krav. Det här dokumentet samlar där appen i Fas 0 har gått förbi eller avviker från Spec, så att Spec kan uppdateras (till v1.20) i en egen session. Detaljerna ligger i `produkt.md`, `ia-karta.md` och `designsystem.md`. Punkter markerade **Beslut** kräver Daniels svar.*
 
 ## A. Preciseringar (Spec bör uppdateras)
 

@@ -90,7 +90,8 @@ Typer i `types/catalog.ts`, data i `data/`, urvalsfunktioner i `lib/catalog.ts`.
 | Fas | Innehåll |
 |---|---|
 | **0 (nu)** | Demo med 20 dummyprodukter (brief 48, tidigare 56). Ingen backend, tracking eller provision. Målet är att visa pilotpartners. |
-| 1 | En riktig återförsäljare, tracking och provision, konton, Supabase. |
+| 0.5 | Tekniken på riktigt, innehållet påhittat (beslutat 2026-11-30): AI-proxy, Supabase-databas, konton, produktfilsflöde och tracking mot en testbutik. Inga riktiga företag än. Se plan.md. |
+| 1 | En riktig återförsäljare med riktig data och provision (tekniken finns redan från 0.5). |
 | 2 | Cirka 100 användare via nätverk och waitlist. |
 | 3 | Fler återförsäljare, kategorier och länder. |
 

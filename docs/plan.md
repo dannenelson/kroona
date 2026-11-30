@@ -1,6 +1,6 @@
 # Kroona — Plan
 
-*En sida. Svarar på "vad jobbar vi med nu, och vad kommer sen". Uppdateras när något ändras, aldrig med nya idéer (de går till `idebank`). Senast: 2026-11-27.*
+*En sida. Svarar på "vad jobbar vi med nu, och vad kommer sen". Uppdateras när något ändras, aldrig med nya idéer (de går till `idebank`). Senast: 2026-11-30.*
 
 ## Mål för Fas 0 (bekräftat 2026-11-17)
 Ett demo i telefonen som Daniel kan visa en pilotpartner och som håller i en 5-minuters genomgång av hela köpresan: **Hem → Produktdetalj → Samling → Sparat**, plus Hitta och Följer.
@@ -34,6 +34,20 @@ Ett demo i telefonen som Daniel kan visa en pilotpartner och som håller i en 5-
 6. **API-nyckeln ligger i klienten** (kvar). `claude-sonnet-5` i `claudeProxy.ts` ej verifierat.
 7. Skräp kvar, se Teknisk skuld.
 
+## Fas 0.5 — tekniken på riktigt, innehållet påhittat (beslutat 2026-11-30)
+Daniel vill inte vänta på ett avtal med en återförsäljare för att få tekniken att sitta. Därför läggs en fas mellan 0 och 1: databas, inloggning, tracking och AI-proxy byggs på riktigt, men fylls med påhittade företag och produkter. När en riktig partner finns byter vi data, inte teknik. Fas 1 blir då bara "riktig återförsäljare, riktiga pengar".
+
+| Steg | Vad | Daniel gör |
+|---|---|---|
+| A | **AI-proxy:** nyckeln ut ur appen (Supabase Edge Function, brief 76) | Skapar Supabase-projekt och klistrar in två värden |
+| B | **Databas:** produkter, företag, samlingar, följningar flyttar från telefonen till Supabase | — |
+| C | **Inloggning:** så att samlingar och önskelistor följer med mellan enheter | Väljer inloggningssätt |
+| D | **Produktfil in:** samma flöde som en riktig återförsäljare ska använda, testat med en påhittad butik | — |
+| E | **Tracking och provision** mot en testbutik (klick ut, köp tillbaka, Pending > Confirmed > Paid) | — |
+| F | **Telefonbygge för visning** | Apple-konto/TestFlight |
+
+Fas 0-demot (nuvarande app) räcker för att visa en pilotpartner. Fas 0.5 är inget krav för det mötet.
+
 ## Näst — i den här ordningen
 1. ✅ Tema, SDK 58, baskomponenter, designriktning "Apple-ren" (2026-11-18–19).
 2. ✅ Datamodell i koden (brief 12, katalog brief 48).
@@ -41,8 +55,8 @@ Ett demo i telefonen som Daniel kan visa en pilotpartner och som håller i en 5-
 4. ✅ Sparat (32–42, 61, redigera egna samlingar 2026-11-26).
 5. ✅ Hem (43–51, 63), Följer (59), Hitta (53–54, 66).
 6. ✅ Profil, Notiser, Inställningar (64). Ikonsystem (56–58, 67).
-7. **Demo-redo:** API-nyckel bakom proxy, telefonbygge för visning, enhetstest av gester (zoom, swipe, lightbox, långt tryck, växlar).
-8. **Spec v1.20:** gå igenom `docs/spec-forslag.md` med Daniel (beslut B1–B3).
+7. **Demo-redo:** enhetstest av gester (zoom, swipe, lightbox, långt tryck, växlar). API-nyckel och telefonbygge ingår i Fas 0.5 (steg A och F).
+8. ~~**Spec v1.20**~~ **Klar 2026-11-30** (`Kroona_Spec_v1_20.docx`, inför A1–A9 och B1–B5).
 
 ## Teknisk skuld (ingen brådska, men inte glömd)
 - `npm audit`: 54 sårbarheter (1 kritisk). Kolla om den kritiska gäller något som hamnar i appen. Kör inte `audit fix --force`.
@@ -64,7 +78,7 @@ Supabase-projekt och schema (collections, collection_items, follows) · konton �
 
 ## Öppna beslut
 - [x] Mål och "klart när" bekräftade (2026-11-17)
-- [ ] Hosting: Supabase i Fas 1, och proxyn för API-nyckeln före demo?
+- [x] Hosting: Supabase, och redan i Fas 0.5 (Daniel 2026-11-30). Proxyn först (brief 76).
 - [ ] Schemajämförelse (researchloggen) före Fas 1
 - [x] "Område" = kategori eller stil med kurerat innehåll (2026-11-18)
 - [x] Filterstil: text-flikar med understrykning (2026-11-18). Pillar behålls med annan funktion, se design.md avsnitt 11
