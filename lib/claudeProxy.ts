@@ -1,17 +1,16 @@
 // lib/claudeProxy.ts
 //
-// OBS (aug 2026): Anropar Anthropics API DIREKT från klienten — ingen proxy,
-// ingen Supabase. Medvetet, TILLFÄLLIGT beslut för Fas 0 (kontrollerade
-// demos som bara grundaren visar upp), inte en långsiktig lösning.
+// Dialogens anrop till Claude går via Supabase Edge Function `claude-proxy`
+// (Fas 0.5 steg A, brief 76). Anthropic-nyckeln finns bara som secret hos
+// Supabase, aldrig i appen. Servern bestämmer modell och max_tokens och släpper
+// bara verktyget show_products.
 //
-// Nyckeln (EXPO_PUBLIC_ANTHROPIC_API_KEY) är läsbar av vem som helst som
-// packar upp appen. SÄKRA UPP DETTA (t.ex. via en backend-proxy) INNAN
-// appen någonsin distribueras till fler än grundaren — TestFlight, App
-// Store, eller en publik APK-länk. Se status-roadmap avsnitt 12.
+// Appen har bara projektets URL och anon-nyckel (EXPO_PUBLIC_SUPABASE_URL,
+// EXPO_PUBLIC_SUPABASE_ANON_KEY). Anon-nyckeln är publik: tills inloggning och
+// hastighetsbegränsning finns (steg C) kan den som har den anropa proxyn.
 
-const ANTHROPIC_API_KEY = process.env.EXPO_PUBLIC_ANTHROPIC_API_KEY as string;
-const ANTHROPIC_VERSION = '2023-06-01';
-const DEFAULT_MODEL = 'claude-sonnet-5';
+const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL;
+const SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
 
 export interface ClaudeMessage {
   role: 'user' | 'assistant';
@@ -35,7 +34,7 @@ export interface AskClaudeResult {
 }
 
 /**
- * Skickar en kumulativ dialog direkt till Anthropics API. Klienten äger hela
+ * Skickar en kumulativ dialog via claude-proxy till Anthropics API. Klienten äger hela
  * konversationshistoriken (messages) och skickar den i sin helhet varje
  * anrop — API:t är statslöst.
  *
@@ -48,20 +47,19 @@ export async function askClaude({
   maxTokens = 1024,
   tools,
 }: AskClaudeOptions): Promise<AskClaudeResult> {
-  if (!ANTHROPIC_API_KEY) {
-    throw new Error('Saknar EXPO_PUBLIC_ANTHROPIC_API_KEY — kolla .env');
+  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
+    throw new Error('Saknar EXPO_PUBLIC_SUPABASE_URL eller EXPO_PUBLIC_SUPABASE_ANON_KEY — kolla .env');
   }
 
-  const res = await fetch('https://api.anthropic.com/v1/messages', {
+  const res = await fetch(`${SUPABASE_URL}/functions/v1/claude-proxy`, {
     method: 'POST',
     headers: {
-      'x-api-key': ANTHROPIC_API_KEY,
-      'anthropic-version': ANTHROPIC_VERSION,
-      'anthropic-dangerous-direct-browser-access': 'true',
+      Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+      apikey: SUPABASE_ANON_KEY,
       'content-type': 'application/json',
     },
     body: JSON.stringify({
-      model: DEFAULT_MODEL,
+      // Modellen väljs av servern; max_tokens klipps där till högst 1024.
       max_tokens: maxTokens,
       system,
       messages,
