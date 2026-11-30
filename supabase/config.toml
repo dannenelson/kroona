@@ -1,0 +1,9 @@
+# Supabase-konfiguration för Kroona (brief 76). Minimal: bara det som behövs
+# för Edge Functions. Utan filen letar Supabase-CLI:t uppåt i mapparna och
+# kan hitta en annan config.toml.
+project_id = "kroona"
+
+[functions.claude-proxy]
+# JWT-verifiering på (Supabase-standard): bara anrop med giltig anon-nyckel
+# eller session-token når funktionen.
+verify_jwt = true
