@@ -1,24 +1,37 @@
 // supabase/functions/claude-proxy/index.ts
 //
-// Dum proxy mellan Kroona-appen och Anthropics API. Enda syftet är att
-// gömma ANTHROPIC_API_KEY server-side — ingen datalagring, ingen databas,
-// ingen kännedom om rådgivande/matchningsläge (det avgörs av klienten via
-// vilket 'system'-värde den skickar). Se spec v1.5 avsnitt 3.
+// Proxy mellan Kroona-appen och Anthropics API (Fas 0.5 steg A, brief 76).
+// Syftet är att ANTHROPIC_API_KEY bara finns här, som secret i Supabase,
+// aldrig i appen. Ingen datalagring, ingen databas, ingen kännedom om
+// rådgivande/matchningsläge (det avgörs av klienten via 'system').
 //
-// Deploy:
-//   supabase secrets set ANTHROPIC_API_KEY=sk-ant-...
-//   supabase functions deploy claude-proxy
+// Vad som skyddar:
+// - Nyckeln ligger server-side och lämnar aldrig funktionen.
+// - Servern bestämmer modellen (MODEL nedan) och taket för max_tokens.
+// - Bara verktyget show_products släpps igenom; storleksgränser på
+//   meddelanden och system-prompt (400 vid brott).
+// - JWT-verifiering är PÅ (Supabase-standard): anrop utan giltig anon-nyckel
+//   eller session-token stoppas av Supabase innan koden körs (401).
+// - Innehållet i meddelandena loggas aldrig, bara status och fel.
 //
-// JWT-verifiering lämnas PÅ (Supabase default) — endast anrop med giltig
-// Supabase anon-key eller session-token släpps igenom. Det är den enda
-// skyddsnivån just nu; se anteckning om missbruksskydd längst ned i chatten.
-
-import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
+// Vad som INTE skyddar ännu:
+// - Anon-nyckeln ligger i appen och är publik. Vem som helst som har den kan
+//   anropa funktionen och förbruka Anthropic-krediter, tills vi har inloggning
+//   (steg C) och hastighetsbegränsning per användare. Görs före telefonbygge (steg F).
+//
+// Deploy (se brief 76):
+//   npx supabase secrets set ANTHROPIC_API_KEY=... --project-ref <ref>
+//   npx supabase functions deploy claude-proxy --project-ref <ref>
 
 const ANTHROPIC_API_KEY = Deno.env.get("ANTHROPIC_API_KEY");
 const ANTHROPIC_VERSION = "2023-06-01";
-const DEFAULT_MODEL = "claude-sonnet-5";
-const DEFAULT_MAX_TOKENS = 1024;
+/** Modellen bestäms här, aldrig av klienten. Verifierad med testanrop 2026-11-30. */
+const MODEL = "claude-sonnet-5-5";
+const MAX_TOKENS = 1024;
+const ALLOWED_TOOL = "show_products";
+const MAX_MESSAGES = 40;
+const MAX_MESSAGES_CHARS = 60_000;
+const MAX_SYSTEM_CHARS = 20_000;
 
 const corsHeaders: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
@@ -34,13 +47,50 @@ function jsonResponse(body: unknown, status = 200): Response {
 }
 
 interface ProxyRequestBody {
-  messages: { role: "user" | "assistant"; content: string }[];
-  system?: string;
-  model?: string;
-  max_tokens?: number;
+  messages?: unknown;
+  system?: unknown;
+  max_tokens?: unknown;
+  tools?: unknown;
+  // `model` från klienten ignoreras.
 }
 
-serve(async (req: Request) => {
+type Message = { role: "user" | "assistant"; content: unknown };
+
+/** Kontrollerar begäran; returnerar ett felmeddelande (400) eller null. */
+function validate(body: ProxyRequestBody): string | null {
+  const { messages, system, tools } = body;
+  if (!Array.isArray(messages) || messages.length === 0) {
+    return "'messages' must be a non-empty array";
+  }
+  if (messages.length > MAX_MESSAGES) {
+    return `Too many messages (max ${MAX_MESSAGES})`;
+  }
+  const valid = messages.every(
+    (m) =>
+      typeof m === "object" &&
+      m !== null &&
+      ((m as Message).role === "user" || (m as Message).role === "assistant") &&
+      (m as Message).content !== undefined,
+  );
+  if (!valid) return "Each message needs role 'user' or 'assistant' and content";
+  if (JSON.stringify(messages).length > MAX_MESSAGES_CHARS) {
+    return `Messages too long (max ${MAX_MESSAGES_CHARS} characters)`;
+  }
+  if (system !== undefined) {
+    if (typeof system !== "string") return "'system' must be a string";
+    if (system.length > MAX_SYSTEM_CHARS) return `System prompt too long (max ${MAX_SYSTEM_CHARS} characters)`;
+  }
+  if (tools !== undefined) {
+    if (!Array.isArray(tools)) return "'tools' must be an array";
+    const onlyAllowed = tools.every(
+      (t) => typeof t === "object" && t !== null && (t as { name?: unknown }).name === ALLOWED_TOOL,
+    );
+    if (!onlyAllowed) return `Only the tool '${ALLOWED_TOOL}' is allowed`;
+  }
+  return null;
+}
+
+Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
@@ -61,10 +111,19 @@ serve(async (req: Request) => {
   } catch {
     return jsonResponse({ error: "Invalid JSON body" }, 400);
   }
-
-  if (!Array.isArray(body.messages) || body.messages.length === 0) {
-    return jsonResponse({ error: "'messages' must be a non-empty array" }, 400);
+  if (typeof body !== "object" || body === null) {
+    return jsonResponse({ error: "Invalid JSON body" }, 400);
   }
+
+  const invalid = validate(body);
+  if (invalid) {
+    console.warn("Rejected request:", invalid);
+    return jsonResponse({ error: invalid }, 400);
+  }
+
+  // Klientens max_tokens klipps till taket; saknas det används taket.
+  const requested = Number(body.max_tokens);
+  const maxTokens = Number.isFinite(requested) && requested > 0 ? Math.min(Math.floor(requested), MAX_TOKENS) : MAX_TOKENS;
 
   try {
     const anthropicRes = await fetch("https://api.anthropic.com/v1/messages", {
@@ -75,25 +134,26 @@ serve(async (req: Request) => {
         "content-type": "application/json",
       },
       body: JSON.stringify({
-        model: body.model ?? DEFAULT_MODEL,
-        max_tokens: body.max_tokens ?? DEFAULT_MAX_TOKENS,
-        system: body.system,
+        model: MODEL,
+        max_tokens: maxTokens,
+        ...(body.system !== undefined ? { system: body.system } : {}),
         messages: body.messages,
+        ...(body.tools !== undefined ? { tools: body.tools } : {}),
       }),
     });
 
-    const data = await anthropicRes.json();
+    const data = await anthropicRes.json().catch(() => null);
 
     if (!anthropicRes.ok) {
-      // Vidarebefordra Anthropics felstatus, men logga detaljerna server-side
-      // istället för att exponera dem rått till klienten.
-      console.error("Anthropic API error", anthropicRes.status, data);
+      // Bara status och feltyp loggas, aldrig innehållet i begäran.
+      const errorType = (data as { error?: { type?: string } } | null)?.error?.type ?? "unknown";
+      console.error("Anthropic API error", anthropicRes.status, errorType);
       return jsonResponse({ error: "Upstream error from Claude API" }, anthropicRes.status);
     }
 
     return jsonResponse(data, 200);
   } catch (err) {
-    console.error("Proxy fetch failed", err);
+    console.error("Proxy fetch failed", err instanceof Error ? err.message : "unknown");
     return jsonResponse({ error: "Failed to reach Claude API" }, 502);
   }
 });
