@@ -1,0 +1,490 @@
+# Kroona — Datamodell (Fas 0.5, håller för Fas 1)
+
+*Status 2026-11-30: **1a klar** (beslut i slutet av 1a). **1b klar** (beslut i slutet av 1b). **1c klar** (beslut i slutet av 1c). Datamodellen är klar för en kodbrief. Företagsportalen ligger i `foretagsportal-ia.md`.* *2026-12-01: **Databasen är byggd** (brief 86): schema, RLS och seed i Supabase. Tillägg mot modellen ovan står i "Tillägg vid bygget" sist i dokumentet. Appen läser fortfarande från `data/` tills brief 87 är klar.*
+
+*Underlag: spec-forslag avsnitt D, plan.md (Fas 0.5, steg B–E), idebank v7 ("Produktdatabas och handlaranslutning"), research-findings-log v26 (affiliatenätverk), Spec v1.19 avsnitt 3/6/8/9 + spec-forslag A/B (= innehållet i v1.20), samt koden: `types/catalog.ts`, `types/product.ts`, `data/*.ts` (läst 2026-11-30).*
+
+*Det här är modellen på papper. Tabeller, SQL och åtkomstregler (RLS) skrivs i en egen kodbrief när modellen är godkänd.*
+
+---
+
+## Fas-taggar
+
+| Tagg | Betyder |
+|---|---|
+| **0.5** | Byggs nu i Supabase och används av appen, med påhittad data. |
+| **Förbereds** | Fältet eller tabellen finns i databasen men används inte än. Ingen logik, inget gränssnitt. |
+| **Fas 1** | Finns inte i 0.5. Modellen lämnar plats för det. |
+
+---
+
+## Del 1a — Entiteter och relationer
+
+### Så ser det ut utifrån (läs detta först)
+
+**För konsumenten** finns två sorters sidor, och båda kan följas:
+- **Varumärke**: det som står på produkten (J.Lindeberg, Sonora). Följer man ett varumärke får man uppdateringar om dess produkter oavsett vilken butik som säljer dem.
+- **Butik**: där man köper (Nordic Nest, Återbruket). Följer man en butik får man uppdateringar om det butiken säljer och om dess egna samlingar.
+- Om varumärke och butik är samma företag (J.Lindeberg säljer själv) visas de som **en enda sida**.
+
+**För företaget** finns ett konto, en **organisation**. Kontot kan:
+- äga ett eller flera varumärken (det är då **producent**), och/eller
+- sälja produkter via en produktfil (det är då **återförsäljare**).
+
+Nordic Nest är ett konto som säljer 100 märken. Märkena blir **inga egna konton**. De finns i Kroona som varumärkessidor utan ägare. Om Sonora skaffar ett konto en dag tar de över sin sida.
+
+**Internt** håller Kroona isär det här: varumärke (vad varan är) och säljare (var den köps). Det är vad som gör det möjligt att visa samma produkt hos flera butiker.
+
+### Översikt
+
+```
+Användare ──< Medlemskap >── Organisation ──< Varumärke (ägs av högst en organisation)
+                                  │
+                                  ├──< Källa (produktfil: direkt / nätverk / manuell)
+                                  │
+Varumärke ──< Produkt ──< Variant (storlek/färg, EAN)
+                 │
+                 └──< Erbjudande >── Organisation (säljaren)
+                          │  (pekar på variant när den är känd, annars bara produkt)
+                          └── kommer från en Källa
+
+Användare ──< Klick >── Erbjudande          Klick ──< Konvertering (köp hos säljaren)
+
+Kategori (träd, Kroonas)  ·  Område (Kroonas urval)  ·  Certifikat (register)
+
+Samling (ägs av användare, organisation eller Kroona) ──< Samlingsrad >── Produkt
+Användare ──< Sparad produkt          Användare ──< Följning (varumärke, butik, samling, område, person)
+```
+
+### De sex viktigaste besluten i 1a
+
+1. **Återförsäljare delas upp i Organisation och Varumärke.** Organisationen är företaget (kontot, den juridiska parten). Varumärket är namnet på produkterna och har en egen sida som går att följa, med eller utan ägare. Om en organisation äger ett varumärke har den rollen **producent**. Om den har erbjudanden har den rollen **återförsäljare**. Den kan ha båda rollerna. Rollerna är inget fält som någon ställer in, utan följer av vad organisationen faktiskt har.
+2. **Pris och lager ligger per variant.** En variant är en storlek eller färg, och har eget EAN om ett sådant finns. Varje produkt har minst en variant. Möbler utan storlekar har en enda variant, "standard".
+3. **Ett erbjudande pekar alltid på en produkt och dessutom på en variant när den är känd.** Nya erbjudanden från en produktfil har alltid variant. Begagnat har det oftast inte. Varje begagnad annons sparas som ett eget erbjudande, och appen grupperar dem per tjänst ("Tradera fr. 199 kr", spec avsnitt 3). Därför behövs inga påhittade varianter för begagnat.
+4. **En produkt kräver inget nytt erbjudande.** En produkt som bara finns begagnad är en vanlig produkt som saknar nya erbjudanden. Så fungerar det redan i dag (`isUsed`). *Hur en sådan produkt skapas, och om den får egna bilder, avgörs i 1b (Sellpy-frågan).*
+5. **"Sparade produkter" blir ingen samling.** Det fungerar som i appen i dag: sparade produkter är en egen lista, och samlingar och önskelistor är något annat.
+6. **Kroona äger taxonomin.** Kategoriträd, stilar och områden ägs av Kroona. Det som läses in från flöden översätts till Kroonas kategorier och aldrig tvärtom.
+
+---
+
+### Organisation och Användare
+
+**Organisation** — *0.5*
+Ersätter `Retailer` i koden. Företagskontot. Organisationer som säljer visas som **butikssidor** på Partnerdetalj. En organisation som säljer sitt eget varumärke (J.Lindeberg) visas som en enda sida tillsammans med varumärket.
+
+| Fält | Kommentar | Fas |
+|---|---|---|
+| id, namn, slug | slug för läsbara adresser | 0.5 |
+| profiltyp | `varumärke` · `butik` · `andrahand`. Styr bara hur profilen presenteras ("Om butiken", "Om tjänsten"). Motsvarar `retailerType`. Rollerna härleds, se ovan. | 0.5 |
+| beskrivning, värdegrund | | 0.5 |
+| logga, initial | | 0.5 |
+| närvaro | online ja/nej + butiker (ort, senare adress). Butiker blir egen tabell först när lager per butik behövs (idébanken: lokal tillgänglighet) | 0.5 (som i dag), butikstabell Fas 1 |
+| hållbarhetsindex, certifikat, initiativ | Företagets egna uppgifter, redigeras fritt av företaget (D3). Saknas → "Ej redovisat" (B1). Certifikat kopplas till registret. | 0.5 |
+| kontakt, organisationsnummer, faktureringsuppgifter | Krävs för avtal och fakturering | Förbereds |
+| kommersiellt läge | `nätverk` · `direkt` · `inget`. En organisation har aldrig båda samtidigt (D5). | Förbereds (0.5 kör bara `direkt` mot testbutiken) |
+| status | `aktiv` · `dold` | 0.5 |
+
+**Användare** — *0.5 (inloggning, steg C)*
+En och samma användartabell för alla, byggd på Supabase-inloggningen. Konsumenten är utgångsläget. Företagsroller kommer via Medlemskap.
+
+| Fält | Kommentar | Fas |
+|---|---|---|
+| id (från Supabase Auth), namn, @handle, bio, avatar | Den egna profilen (brief 64) | 0.5 |
+| publik profil ja/nej | Personerna som går att följa (brief 37) blir **påhittade användare** i 0.5, i stället för en egen dummytabell | 0.5 |
+| Kroona-admin ja/nej | Superadmin (D1). I 0.5 bara för Daniel, och används via Supabase Studio | 0.5 (flaggan), gränssnitt Fas 1 |
+
+**Medlemskap** — *Förbereds*
+Användare × Organisation × roll (`admin` · `medlem`). En användare kan tillhöra flera organisationer, till exempel en byrå (D4). Tabellen och några påhittade rader finns i 0.5 så att åtkomstreglerna kan skrivas rätt från början. Inloggning till portalen och inbjudningar kommer i Fas 1.
+
+**Varumärke** — *0.5*
+Har en egen sida som går att följa, med eller utan ägare. Utan ägare visar sidan namn, logga (om Kroona har den), produkterna och vilka butiker som säljer dem. Med ägare får sidan också den information som ägaren lägger in (beskrivning, hållbarhet, samlingar).
+
+| Fält | Kommentar | Fas |
+|---|---|---|
+| id, namn, slug | | 0.5 |
+| ägare | Organisation eller tomt (oägt, skapat från ett flöde) | 0.5 |
+| logga | | 0.5 |
+| beskrivning | Från ägaren. Saknas för oägda varumärken | 0.5 |
+| alias | Andra stavningar som förekommer i filer ("J. Lindeberg", "J.LINDEBERG"), så att de hamnar på samma varumärke. Tillagt 2026-11-30 efter genomgången av portalens admin-del | 0.5 |
+| ägarskap verifierat (datum, av vem) | Steget "claima varumärke" (D5) | Förbereds |
+
+Hur dagens data går över: J.Lindeberg, Filippa K, Weekday, H&M och Lindex blir en organisation och ett varumärke som ägs av den. Nordic Nest och Royal Design blir organisationer med profiltypen butik. Sonora, Ljusverket, Ekens Verkstad och Nordform blir **oägda varumärken** som säljs via butikerna, vilket redan är fallet i dag. Återbruket och Budrummet blir organisationer med profiltypen andrahand.
+
+---
+
+### Produkt, Variant och Erbjudande
+
+**Produkt** — *0.5*
+Den kanoniska posten: varan oberoende av var den säljs. Har varken pris eller skick.
+
+| Fält | Kommentar | Fas |
+|---|---|---|
+| id, namn, varumärke | | 0.5 |
+| kategori | Ett löv i Kroonas kategoriträd (ersätter `category` + `type`) | 0.5 |
+| stil | Ur Kroonas stillista | 0.5 |
+| kön, åldersgrupp | Bara kläder, som i dag | 0.5 |
+| beskrivning | Finns inte i appen i dag, men alla flöden har den | 0.5 |
+| material, tillverkningsland | Ersätter `facts` | 0.5 |
+| hållbarhetsindex | Varifrån värdet får komma avgörs i 1b. Saknas → "Ej redovisat" | 0.5 |
+| bilder | Egen tabell: url, ordning, proportion (ersätter `imageUrl`, `images` och `aspectRatio`) | 0.5 |
+| betyg, antal omdömen | **Dummy.** Den riktiga källan är öppen (B2) | 0.5 (dummy) |
+| först sedd | **"Nyhet" räknas ut från detta datum** i stället för den manuella flaggan `isNewArrival`. Förslag: nyhet i 30 dagar. | 0.5 |
+| utvald | Ersätter `featured`. Bara Kroona sätter den | 0.5 |
+| grupp-id från källan | Flödets id för att knyta ihop varianterna (item_group_id). Används vid matchning (1b) | 0.5 |
+| status | `aktiv` · `dold` · `sammanslagen` (pekar då på den produkt den slogs ihop med) | 0.5 (status), sammanslagning Fas 1 |
+
+**Variant** — *0.5*
+
+| Fält | Kommentar | Fas |
+|---|---|---|
+| id, produkt | | 0.5 |
+| storlek, storlekssystem | T.ex. M, EU. Tomt för möbler (`standard`) | 0.5 |
+| färg | | 0.5 |
+| EAN/GTIN | Valfritt. Det säkraste sättet att matcha samma vara hos flera säljare (1b) | 0.5 |
+| egen bild | Valfri, t.ex. när färgen skiljer | 0.5 |
+
+**Erbjudande** — *0.5*
+Kopplingen mellan en produkt och en säljare: var och hur varan kan köpas.
+
+| Fält | Kommentar | Fas |
+|---|---|---|
+| id, produkt, variant (valfri), säljare (organisation) | Variant finns alltid för nya erbjudanden från en fil | 0.5 |
+| källa | Vilken produktfil erbjudandet kom från (1b) | 0.5 |
+| säljarens eget id | Radens id i säljarens fil, så att nästa inläsning uppdaterar rätt rad | 0.5 |
+| ny eller begagnad | `ny` · `begagnad` | 0.5 |
+| skick (bara begagnat) | **A–F enligt Svensk Handels skala**, som Prisjakt använder (research v24): A som ny · B mycket gott · C gott · D acceptabelt · E dåligt · F endast reservdelar. Används för att filtrera och jämföra. Ersätter fritexten `conditionNote` | 0.5 |
+| tjänstens egen skicktext | Det som tjänsten själv skriver (t.ex. Vinted "Mycket bra"). Visas i appen när det finns och översätts till A–F. Översättningen per tjänst ställs in när den första riktiga tjänsten ansluts | 0.5 (fältet), översättningstabeller Fas 1 |
+| prisläge | `fast` · `auktion` (bara begagnat) | 0.5 |
+| pris, valuta | Lagras i ören | 0.5 |
+| lager | `i lager` · `få kvar` · `slut` | 0.5 |
+| frakt | Text, som i dag | 0.5 |
+| länk | Säljarens produktsida. Appen länkar aldrig dit direkt, utan via Kroonas redirect (1c) | 0.5 |
+| senast sedd i källan | Om erbjudandet försvinner ur filen markeras det som utgånget, det raderas inte | 0.5 |
+| status | `aktiv` · `utgången` · `fel` (felet syns för handlaren i portalen, Fas 1) | 0.5 |
+
+**Källa** — *0.5 (bara typen direkt)*
+En produktfil eller annan väg in för en organisation. Hur inläsning, ägarskap per fält och konflikter fungerar beskrivs i 1b.
+
+| Fält | Kommentar | Fas |
+|---|---|---|
+| id, organisation | | 0.5 |
+| typ | `direkt` · `nätverk` · `manuell` | `direkt` och `manuell` (seed) 0.5. `nätverk` förbereds |
+| format, adress | Google Shopping-kompatibel fil (XML/CSV), samma som till prisjämförelsesajterna | 0.5 |
+| nätverk, program-id | T.ex. Adtraction och programmets id | Förbereds |
+| aktiv, senast inläst, resultat | Översikt per inläsning (antal rader, fel) | 0.5 |
+
+---
+
+### Klick och Konvertering
+
+Fälten finns med här för att visa relationerna. Flödet (redirect, hur köpet rapporteras tillbaka och provisionens statusar) beskrivs i 1c.
+
+**Klick** — *0.5*
+click_id, användare (valfri: även utloggade klick loggas), erbjudande, säljare, källa, tidpunkt, var i appen klicket kom ifrån (produktdetalj, dialog …), länken som klicket skickades vidare till.
+
+**Konvertering** — *0.5 mot testbutiken*
+click_id, säljare, säljarens order-id, ordervärde, valuta, provision, status (`pending` · `confirmed` · `cancelled` · `paid`) med historik, och var rapporten kom ifrån (`direkt-API` eller `nätverk`). `nätverk` förbereds.
+
+---
+
+### Taxonomi och urval (Kroona äger)
+
+**Kategori** — *0.5*
+Ett träd där varje kategori har en förälder. Kategorierna i dag blir till exempel: Kläder · Möbler › Stolar, Soffor, Bord, Förvaring, Belysning, Mattor, Textil, Dekor · Elektronik › Teknik. Kläder får underkategorier senare (i dag saknar kläder typ). **Begagnat blir ingen kategori** i databasen, eftersom en produkt kan finnas både ny och begagnad. Begagnat är en egenskap hos erbjudandet, med skick A–F. Appen visar fortfarande Begagnat som ett kategorikort, men listan räknas fram ur erbjudandena, precis som i dag.
+
+**Stil** — *0.5*
+En lista som Kroona förvaltar (Minimalistisk, Skandinavisk, Urban, Vintage, Sportig, Lyxig).
+
+**Område** — *0.5*
+Namn, beskrivning, bild och ett urval (kategorier och stilar), som `AreaFilter` i dag.
+
+**Certifikat** — *0.5*
+Ett register med namn, utfärdare och förklaring (`data/certifications.ts`). Certifikaten kopplas till organisationer, och senare även till produkter.
+
+---
+
+### Samlingar, sparat och följningar
+
+**Samling** — *0.5*
+
+| Fält | Kommentar | Fas |
+|---|---|---|
+| id, namn, beskrivning, omslag | | 0.5 |
+| typ | `samling` · `önskelista` (brief 75). Kan inte ändras efteråt | 0.5 |
+| ägare | Exakt ett av: användare, organisation, Kroona | 0.5 |
+| synlighet | `privat` · `publik`. Önskelistor är alltid privata | 0.5 |
+| urval | `handplockad` (rader, se nedan) eller `regel` (varumärke eller stil, som `filter` i dag) | 0.5 |
+
+**Samlingsrad**: samling, produkt, position, tillagd. Med position går det att ändra ordningen senare, vilket finns i idébanken.
+
+**Sparad produkt**: användare, produkt, tidpunkt. *0.5*
+
+**Följning**: användare, vad som följs (`varumärke` · `butik` · `samling` · `område` · `person`), id och tidpunkt. *0.5.* Alla varumärken går att följa, även de som saknar ägare. När varumärke och butik är samma företag räknas en följning av sidan som att man följer båda.
+
+**Förvalt följda** (`defaultFollowed`): räknas inte längre som data. Det blir något som ges till nya konton, till exempel att Kroonas samlingar följs från start. *0.5.*
+
+**Fas 1+:** delade önskelistor, "Delas med dig" och reservationer (B5). Kommentarer med tumme upp/ner (B2). Riktiga följarsiffror. I 0.5 är siffrorna påhittade eller räknas fram från påhittade följningar.
+
+---
+
+### Så går dagens kod över
+
+| I dag (`types/catalog.ts`) | Blir | Notering |
+|---|---|---|
+| `Retailer` | Organisation (+ Varumärke för `brand`) | `retailerType` → profiltyp. `brandName` → ägt varumärke. `followers` → räknas fram |
+| `CatalogProduct.brand` (text) | Produkt → Varumärke (id) | |
+| `category` + `type` | Kategori (löv i trädet) | |
+| `style`, `gender`, `ageGroup` | Oförändrade, som fält på Produkt | |
+| `imageUrl`, `images`, `aspectRatio` | Tabell med produktbilder | |
+| `facts` | material, tillverkningsland, certifikat | |
+| `isNewArrival` | Räknas fram från "först sedd" | |
+| `sustainabilityScore` | Produkt: hållbarhetsindex (källan i 1b) | |
+| `Offer` | Erbjudande, nu med variant (valfri), källa och säljarens eget id | `retailerId` → säljare (organisation) |
+| `conditionNote` | Skick A–F + tjänstens egen skicktext | Testdatan får A–F |
+| `Area` / `AreaFilter` | Område | |
+| `Collection` + `curator` | Samling med ägare | `curator.kind: 'retailer'` → organisation |
+| `UserCollection` | Samling (ägare = användare) + Samlingsrad | `productIds` → rader med position |
+| "Sparade produkter" | Sparad produkt | |
+| `FollowTarget` | Följning | `retailer` → `varumärke` eller `butik` |
+| `Person` | Användare med publik profil | Påhittade konton i 0.5 |
+| `Product` (kortformatet), `toCardProduct` | Oförändrat i appen. Fälten räknas fram ur databasen i stället för ur `data/` | Bytet görs i en egen brief (steg B) |
+
+### Utanför 1a (medvetet)
+
+- Arkivet med dialoger och sökningar ligger kvar lokalt på enheten. Synk mellan enheter är Fas 1 (A3).
+- Notiser och idéer (`data/notifications.ts`, `data/ideas.ts`) är fortfarande demodata i appen.
+- Riktiga betyg (B2).
+
+### Beslut (Daniel, 2026-11-30)
+
+1. **Man följer varumärken och butiker.** Alla varumärken har en sida som går att följa, även de som saknar ägare. Varumärken som en butik säljer blir inga egna konton. Om varumärke och butik är samma företag visas de som en sida.
+2. **"Nyhet" räknas fram automatiskt**: en produkt är ny i 30 dagar från första inläsningen.
+3. **Personer blir påhittade användarkonton** i 0.5.
+4. **Begagnat är ingen kategori i databasen** utan en egenskap hos erbjudandet. Varje begagnat erbjudande har skick A–F (Svensk Handel) och, när det finns, tjänstens egen skicktext.
+
+### Kvar att verifiera
+- Att Svensk Handels A–F är samma standard som Hållbar E-handels skickgradering (research v24, 🔍).
+- Hur Tradera, Blocket, Vinted och Sellpy anger skick, och hur det översätts till A–F. Görs när den första riktiga tjänsten ansluts.
+
+---
+
+## Del 1b — Data in: källor, vem som får ändra vad, matchning
+
+### Kort version
+
+- **Pris, lager och länk** kommer alltid från säljarens egen fil. Ingen annan källa får röra dem, inte heller Kroona.
+- **Produktens beskrivning** (namn, bilder, material, kategori) kan komma från flera källor. Den som äger varumärket väger tyngst. En återförsäljare får bara fylla i det som saknas, aldrig skriva över.
+- **Kroona-admin** får rätta kategori, matchning och uppenbara fel. En rättelse låses, så att nästa inläsning inte tar bort den.
+- **Samma produkt från två butiker** känns igen i första hand på EAN-numret. Utan EAN (vanligt i mode) blir det ett förslag i en kö som Kroona-admin går igenom.
+- **Varje värde vet var det kom ifrån.** Det gör att reglerna ovan går att följa och att man kan se varför något ser ut som det gör.
+
+### Vem får ändra vad
+
+| Vad | Vem bestämmer | Hur det ändras | Fas |
+|---|---|---|---|
+| **Erbjudande**: pris, lager, länk, frakt, skick | Säljaren | Bara via säljarens egen fil. Fel rättas i filen (D3). | 0.5 |
+| **Produkt**: namn, beskrivning, bilder, material, tillverkningsland, varianter | Varumärkets ägare, i första hand | Via ägarens fil. Senare även direkt i portalen (Fas 1). | 0.5 (fil) |
+| Samma fält, när varumärket saknar ägare | Den första källan som levererar produkten, sedan fyller andra källor i luckor | Via filerna | 0.5 |
+| **Produkt**: kategori, stil, kön, utvald, sammanslagning | Kroona | Mappas automatiskt från filen, Kroona-admin rättar och låser | 0.5 (via Supabase Studio), gränssnitt Fas 1 |
+| **Produktens hållbarhetsindex** | Varumärkets ägare, eller DPP när det finns. **Aldrig en återförsäljare.** | Ägarens fil eller portal. Saknas → "Ej redovisat" | 0.5 (dummy, märkt självrapporterat), DPP Fas 1+ |
+| **Företagsprofil**: beskrivning, logga, hållbarhet, certifikat, butiker | Företaget självt | Redigeras fritt i portalen (D3) | 0.5 (seed), portal Fas 1 |
+| **Varumärkessida**: beskrivning, logga | Ägaren. Saknas ägare: Kroona | Portalen | 0.5 (seed), portal Fas 1 |
+
+### Rangordning mellan källor (produktfält)
+
+När två källor säger olika saker om samma produkt vinner den som står högst:
+
+1. **Kroonas låsta rättelse** (överstyrning)
+2. **Varumärkesägarens egen fil**
+3. **DPP-data** (Fas 1+, bara för fält som DPP täcker: material, ursprung, hållbarhet)
+4. **Återförsäljares filer**: fyller bara tomma fält. Finns flera återförsäljare vinner den som levererade först.
+5. **Manuell inmatning / seed**
+
+En lägre källa skriver aldrig över en högre. Om en högre källa slutar leverera ett värde (till exempel om varumärkets fil tappar en bild) faller fältet tillbaka till nästa källa i listan i stället för att bli tomt.
+
+### Spårbarhet och överstyrning
+
+**Fältkälla** — *0.5*
+För varje produktfält sparas: vilken källa värdet kom från, när, och om det är låst. Det är detta som gör rangordningen möjlig. Förslag på enklaste lösning: en tabell med en rad per produkt och fält (produkt, fält, källa, tidpunkt, låst ja/nej). Själva värdet ligger kvar på produkten.
+
+**Överstyrning** — *0.5 (via Supabase Studio)*
+Kroona-admin ändrar ett fält och låser det. Låset sparas med vem, när och varför. Nästa inläsning hoppar över låsta fält men loggar om källan nu säger något annat, så att admin kan se om låset fortfarande behövs. Låset kan tas bort. Gränssnittet för det är Fas 1.
+
+### Inläsning av en fil (steg D)
+
+Samma väg för testbutiken i 0.5 och för riktiga butiker i Fas 1.
+
+1. **Hämta filen** från adressen i Källa. Format: Google Shopping-kompatibel XML eller CSV, samma som butiker redan skickar till Prisjakt och PriceRunner. Inget eget Kroona-format (idebank v7).
+2. **Läs varje rad och kontrollera den.** Obligatoriskt: säljarens id, titel, varumärke, pris, lager, länk, minst en bild. Mode dessutom: storlek eller grupp-id. Rader som saknar något loggas som fel och hoppas över.
+3. **Hitta rätt erbjudande.** Finns säljarens id redan från samma källa → uppdatera pris, lager och övrigt.
+4. **Annars, hitta rätt produkt** (se Matchning nedan) och skapa ett nytt erbjudande på den.
+5. **Översätt kategori.** Filens kategori (`google_product_category` eller `product_type`) översätts till Kroonas kategori via en tabell per källa. Okända kategorier hamnar i kön.
+6. **Det som saknas i filen** markeras som utgånget. Inget raderas.
+7. **Spara resultatet**: antal nya, uppdaterade, utgångna och fel, med felorsak per rad. Det är detta handlaren ser i portalen i Fas 1.
+
+**Hur ofta:** i 0.5 körs inläsningen med en knapp eller ett skript och dessutom ett par gånger om dagen. I Fas 1 räcker inte "minst dagligen" (spec §9), utan siktet är 4 gånger per dygn och bara när filen faktiskt ändrats, som hos Prisjakt och PriceRunner (research v24).
+
+### Matchning: är det här samma produkt?
+
+Reglerna prövas i den här ordningen. Den första som träffar gäller.
+
+| # | Regel | Resultat | Fas |
+|---|---|---|---|
+| 1 | Samma källa och samma säljar-id | Samma erbjudande, uppdateras | 0.5 |
+| 2 | Samma EAN/GTIN på en variant | Samma produkt, automatiskt | 0.5 |
+| 3 | Samma varumärke och samma artikelnummer (MPN) | Samma produkt, automatiskt | 0.5 |
+| 4 | Grupp-id från samma källa | Varianterna samlas under samma produkt | 0.5 |
+| 5 | Inget av ovan, och raden kommer från **varumärkets ägare** eller ett **varumärke bara den här säljaren har** (t.ex. Nordic Nests egna märken) | Ny produkt. Ingen kö behövs. | 0.5 |
+| 6 | Inget av ovan, och samma varumärke finns redan från en annan källa | Ny produkt **plus ett förslag i matchningskön** | 0.5 (förslagen skapas), kö-gränssnitt Fas 1 |
+
+**Matchningskön** — *Förbereds (tabell och förslag i 0.5, gränssnitt Fas 1)*
+Ett förslag består av den nya produkten, en eller flera kandidater och en enkel likhetspoäng (varumärke, namn, färg, kategori, pris; senare bildlikhet). Kroona-admin väljer:
+- **Samma produkt**: produkterna slås ihop. Erbjudandena flyttas till den som blir kvar, den andra får status `sammanslagen` och pekar vidare, så att samlingar och sparade produkter fortsätter fungera.
+- **Olika produkter**: förslaget stängs och kommer inte tillbaka.
+- **Dela**: en tidigare felaktig sammanslagning görs om till två produkter igen.
+
+Beslutet sparas som en regel, så att samma par inte föreslås igen vid nästa inläsning.
+
+**Medan förslaget väntar** visas produkten som en egen produkt. Det kan ge en tillfällig dubblett, men hellre det än att butikens produkter är osynliga tills någon hunnit titta (se beslut nedan).
+
+### Begagnat: Sellpy och produkter som bara finns begagnade
+
+**Hur begagnat lagras.** Varje annons från en begagnattjänst sparas som ett eget begagnat erbjudande (pris, skick, länk). Appen visar dem som i dag, grupperade per tjänst: "Sellpy fr. 199 kr". Det följer spec §3, och samtidigt finns informationen per annons kvar om vi vill visa mer senare.
+
+**Produkter som bara finns begagnade uppstår på två sätt:**
+1. En produkt har funnits ny men butikerna har slutat sälja den. Produkten ligger kvar i katalogen med sina begagnade erbjudanden. Det här blir den vanligaste vägen, och precis det fall där begagnat är mest värt.
+2. Kroona-admin lägger in produkten för hand, till exempel en klassiker.
+
+**Sellpy-frågan (avviker från spec §3).** Sellpy har miljontals unika enstycksvaror utan EAN. Två vägar:
+
+| | A. Bara matchade (rekommenderas) | B. Allt normaliseras |
+|---|---|---|
+| Vad | Sellpy-annonser som matchar en befintlig produkt (varumärke + namn/artikelnummer) blir begagnade erbjudanden på den. Övriga visas inte. | Varje Sellpy-vara blir en produkt med egen bild och data, även utan motsvarighet i katalogen. |
+| För | Följer spec. Katalogen förblir ren. Ingen bildhantering. | Mycket mer begagnat syns. |
+| Emot | Mycket av Sellpys utbud syns inte. | Miljontals enstycksprodukter i katalogen, svår kvalitet, dubbletter, egen bildhantering. Kräver spec-ändring. |
+
+**Min rekommendation:** A nu, och ta upp B igen när Sellpys flöde faktiskt är läst (research v26: oklart om programmet ens har ett flöde). Modellen klarar båda, så valet låser inget.
+
+### Testdata för 0.5 (steg D)
+
+Den påhittade testbutikens fil bör innehålla minst:
+- en produkt med EAN som redan finns hos en annan butik (regel 2, kopplas automatiskt till samma produkt),
+- en produkt utan EAN som liknar en befintlig (regel 6, hamnar i kön),
+- ett eget märke som bara testbutiken har (regel 5),
+- ett plagg i flera storlekar med grupp-id (regel 4),
+- en rad med fel (saknar pris),
+- och en andra version av filen där ett pris ändrats och en produkt försvunnit (uppdatering och utgånget erbjudande).
+
+### Beslut (Daniel, 2026-11-30)
+
+1. **Sellpy:** A. Bara annonser som matchar en befintlig produkt visas. B prövas igen när Sellpys flöde är läst.
+2. **Omatchade produkter visas direkt** som egna produkter medan förslaget väntar i kön. Tillfälliga dubbletter accepteras.
+
+---
+
+## Del 1c — Data ut: klick, köp och provision (steg E)
+
+### Kort version
+
+- **Varje klick ut till en butik går via Kroona.** Kroona sparar klicket, ger det ett id (click_id) och skickar användaren vidare till butiken med id:t i länken.
+- **När någon köper** rapporterar butiken köpet tillbaka med samma id. Då vet Kroona att köpet kom via Kroona och kan räkna provision.
+- **Provisionen** går igenom statusarna Pending → Confirmed → Paid, eller Cancelled vid retur (spec §5).
+- **I 0.5** görs allt mot en påhittad testbutik. Hela kedjan ska gå att visa i telefonen: klick i appen, köp i testbutiken, köpet syns hos Kroona.
+- **Nätverk** (Adtraction m.fl.) använder samma klick, men köpet rapporteras av nätverket i stället för av butiken. Det är Fas 1.
+
+### Flödet steg för steg
+
+| # | Vad händer | Direktavtal (0.5) | Via nätverk (Fas 1) |
+|---|---|---|---|
+| 1 | Användaren trycker "Köp hos …" i appen | Appen anropar Kroonas redirect med erbjudandets id | Samma |
+| 2 | Kroona sparar ett **Klick** med nytt click_id | Samma | Samma |
+| 3 | Användaren skickas vidare | Till butikens länk med click_id tillagt (`?cid=…`, spec §6) | Till nätverkets spårningslänk, med click_id i nätverkets sub-id-fält (research v26) |
+| 4 | Användaren köper hos butiken | Butikens kassa läser cid | Nätverket registrerar köpet |
+| 5 | Köpet rapporteras till Kroona | Butiken anropar Kroonas **konverterings-API** (spec §6) | Kroona hämtar köp från nätverkets API och matchar på sub-id |
+| 6 | Kroona sparar en **Konvertering** med status Pending | Samma | Samma |
+
+Kroonas egen klicklogg gäller alltid, oavsett källa. Det enda som skiljer är varifrån köpet rapporteras (förslaget till spec §6 i D).
+
+### Regler när ett köp rapporteras
+
+Ett köp godkänns om:
+- click_id finns och hör till samma organisation som rapporterar,
+- klicket är högst **30 dagar** gammalt (spec §5),
+- säljarens order-id inte redan är registrerat (skydd mot dubbletter),
+- anropet har organisationens egen nyckel.
+
+Annars sparas rapporten som avvisad med orsak, så att den går att felsöka.
+
+Attribution enligt spec §5: senaste klick vinner, hela ordervärdet vid köptillfället räknas, delretur minskar provisionen proportionellt.
+
+### Provisionens statusar
+
+| Status | När | Vem ändrar | Fas |
+|---|---|---|---|
+| **Pending** | Köpet är rapporterat | Automatiskt | 0.5 |
+| **Cancelled** | Hel retur. Vid delretur ändras beloppet och statusen står kvar | Butiken via API:t (direkt) eller nätverket | 0.5 (direkt) |
+| **Confirmed** | Returperioden har gått ut utan retur | Automatiskt, efter organisationens returperiod | 0.5 |
+| **Paid** | Kroona har fakturerat och fått betalt | Kroona-admin (i 0.5 för hand i Supabase Studio) | 0.5 (för hand), fakturering Fas 1 |
+
+Varje statusändring sparas i en historik med tid och orsak.
+
+### Det som behövs i modellen utöver 1a
+
+| Var | Fält | Fas |
+|---|---|---|
+| Organisation | provisionssats (%), returperiod (dagar), nyckel för konverterings-API:t | 0.5 (testbutiken), avtalshantering Fas 1 |
+| Klick | giltigt till (30 dagar fram) | 0.5 |
+| Konvertering | provisionssats vid köpet (så att en senare ändring i avtalet inte påverkar gamla köp), returperiodens slut, belopp efter retur | 0.5 |
+| Avvisad rapport | inkommande data, orsak, tidpunkt | 0.5 |
+| Nätverkstransaktion | nätverk, transaktions-id, sub-id, status från nätverket | Förbereds |
+
+### Testbutiken i 0.5
+
+Testbutiken behöver kunna ta emot klicket och "sälja". Testbutiken blir **en enkel webbsida** på Loopia (se beslut nedan) med:
+- en produktsida per produkt i testbutikens fil (samma länkar som i filen),
+- en köpknapp som skickar köpet till Kroonas konverterings-API med cid, order-id och belopp,
+- en knapp för att göra retur på en order (hel eller del).
+
+Då går hela kedjan att visa i telefonen.
+
+### Inte i 0.5
+
+- **Kroonas attributionslager** (spec §7): att läsa av andra nätverks parametrar och redovisa vem som "vann". Fas 1+.
+- **Statistik och provisionsöversikt för butiken** (spec §8). Det hör till portalen, Fas 1. I 0.5 syns allt i Supabase Studio.
+- **Fakturering.**
+- **Tillägg för Shopify och WooCommerce** (spec §6). Fas 1, när en riktig butik ska anslutas.
+
+### Testfall för steg E
+
+- Klick → köp → Pending → returperioden går ut → Confirmed → markeras Paid.
+- Klick → köp → hel retur → Cancelled.
+- Klick → köp → delretur → lägre belopp.
+- Samma order rapporteras två gånger → den andra avvisas.
+- Köp med ett click_id som är äldre än 30 dagar → avvisas.
+- Klick utan inloggning → köp → registreras ändå.
+
+### Beslut (Daniel, 2026-11-30)
+
+1. **Testbutiken blir en enkel webbsida på Loopia**, på en underdomän till kroona.com (t.ex. `testbutik.kroona.com`). Statisk HTML och JavaScript räcker: sidan läser `cid` ur adressen och anropar Kroonas konverterings-API i Supabase. API:t måste tillåta anrop från den domänen (CORS).
+2. **Man kan klicka vidare utan att vara inloggad**, och köpet räknas ändå. Kontot behövs bara för att knyta ihop köp mellan enheter. Preciserar spec §4 (tas med i Del 3).
+
+---
+
+## Tillägg vid bygget (brief 86, 2026-12-01)
+
+Det här tillkom när modellen blev tabeller. Grundregeln var att allt appen visar i dag ska ha en plats i databasen.
+
+| Var | Tillägg | Varför |
+|---|---|---|
+| Erbjudande | `original_price_minor` (ordinarie pris, valfritt) | Nedsatt-filtret (brief 77) |
+| Erbjudande | Ett nytt erbjudande per variant och säljare | Pris och lager ligger per variant, som en produktfil levererar det |
+| Variant | En per storlek och färg. Storlekssystem `letter` eller `EU` | Storleks- och färgfiltret (brief 77) |
+| Produkt | Certifikat via `product_certifications` | FSC på en produkt (modellen sa "senare även till produkter") |
+| Produkt, Organisation | Hållbarhetsindex och betyg med en decimal (1,0–5,0) | Datan har decimaler |
+| Organisation | Initiativ som jsonb `[{title, description}]` | Titel och beskrivning visas var för sig |
+| Varumärke | `status` (`active` · `hidden`) | Åtkomstregeln filtrerar på den |
+| Samling | `logo_url`, `tag` (båda valfria) | Kroonas samlingslogotyper och etiketten visas i appen |
+| Användare | `slug` och `initial` | Rutten till Profildetalj och initialen visas i appen |
+| Alla offentliga tabeller | uuid som id, plus `slug` = dagens id i `data/` | Lokal användardata och rutterna pekar rätt |
+
+Hjälp- och triggerfunktioner ligger i schemat `private`, som inte nås via API:t.

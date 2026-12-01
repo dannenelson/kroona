@@ -10,6 +10,8 @@ Kroona är en svensk e-handelsupptäcktsapp (mode + heminredning). Vi bygger **F
 - `docs/produkt.md` — vad Kroona är och vilka beslut som är låsta.
 - `docs/design.md` — tokens (färg, typ, spacing, radie, glas, rörelse) och komponentkontrakt. **Alla visuella värden kommer härifrån.**
 - `docs/process.md` — hur vi arbetar (flöde, granskning, briefmall).
+- `docs/fas05-datamodell.md` — datamodellen i Supabase (Fas 0.5): tabeller, vem som får ändra vad, inläsning av produktfil, klick och köp. Läs före allt databasarbete.
+- `docs/foretagsportal-ia.md` — företagsportalen (Fas 1). Byggs inte nu.
 - `docs/designsystem.md` — komponentkatalog (korttaxonomi, SectionHeader, TopBar, FilterPills). Dess färg-, typsnitts- och spacingavsnitt är ersatta av `design.md`.
 
 ## Tech-stack
@@ -30,13 +32,14 @@ Kroona är en svensk e-handelsupptäcktsapp (mode + heminredning). Vi bygger **F
 - Döda aldrig Daniels Expo-server (ingen `pkill -f 'expo start'`). Kör egna tester på en egen port och stäng bara din egen process.
 
 ## Scope — bygg INTE i Fas 0
+Undantag: stegen i Fas 0.5 i `docs/plan.md` (Supabase-databas, inloggning, produktfil, tracking mot testbutik) byggs när en brief uttryckligen ber om det, enligt `docs/fas05-datamodell.md`.
 Backend-databas, riktig tracking/attribution, provisionslogik, återförsäljardashboard, aktiva push-notiser. Hör de till Fas 1+? Flagga och stanna.
 
 ## Säkerhet
 Anthropic-nyckeln ligger bara som secret i Supabase (Edge Function `claude-proxy`, brief 76). Appen har bara `EXPO_PUBLIC_SUPABASE_URL` och `EXPO_PUBLIC_SUPABASE_ANON_KEY` i `.env` (se `.env.example`). Committa aldrig `.env`.
 
 ## Git
-Committa efter varje verifierad ändring (tsc/Metro-check godkänd). Pusha bara när Daniel säger till.
+Committa efter varje verifierad ändring (tsc/Metro-check godkänd). Pusha efter varje commit.
 
 ## Arbetssätt
 - Inventera befintliga filer innan nytt byggarbete. Skriv inte över eller duplicera.
