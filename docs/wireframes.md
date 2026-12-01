@@ -122,8 +122,8 @@ Varumärkesidentitet täcks av Partnerdetalj.
 **Roll:** det man sparat och följer, där man hanterar det.
 
 1. Header — "Sparat" + **"+"** uppe till höger (öppnar Sheet: Skapa samling). Ersätter "Ny samling"-kortet.
-2. Flikar överst: **Mina samlingar | Följer**.
-3. **Mina samlingar:**
+2. Flikar överst: **Mina listor | Följer** (brief 85, tidigare "Mina samlingar").
+3. **Mina listor:** Sparade produkter alltid som rad, 24 under flikarnas understrykning, oberoende av vyväljaren (brief 85).
    - **"Sparade produkter"** (hette Gillade produkter före brief 61) som egen specialrad överst: *inte* en samling. Bokmärket sparar dit, och en produkt kan ligga både där och i en samling.
    - Egna samlingar som **rader** (standard) eller **kort** (växlare). Mosaikomslag av de fyra första produkterna, namn, antal, Privat/Publik.
    - **Samlingar | Önskelistor (brief 83, ersätter brief 75:s två sektioner):** under Sparade produkter och avdelaren ligger verktygsraden med segmentet **Samlingar | Önskelistor** och vyväljaren; en lista i taget. Önskelistor visar gåva och "Önskelista · N produkter". Tomläge "Inga önskelistor än" / "Inga samlingar än" med knappen Skapa; "+" skapar den typ som är vald. Segmentet syns alltid.
@@ -155,7 +155,7 @@ Vid stängning, om något lagts till: snackbar "**<produkt>** lades till i **<sa
 ---
 
 ## 9. Profil, Notiser och Inställningar — ✅ Fas 0 dummy (brief 64)
-**Profil** (`app/me.tsx`, från avataren, glider in från vänster): avatar DN, namn, @handle, räknare Följer/Sparade, rader Sparade produkter · Mina samlingar · Inställningar · Hjälp (platshållare "Kommer snart").
+**Profil** (`app/me.tsx`, från avataren, glider in från vänster): avatar DN, namn, @handle, räknare Följer/Sparade, rader Sparade produkter · Mina listor (brief 85) · Inställningar · Hjälp (platshållare "Kommer snart").
 **Notiser** (`app/notifications.tsx`, från klockan, från höger): 7 dummynotiser, Idag / Tidigare, tomläge "Inga notiser än". Prick på klockan vid olästa, borta när sidan öppnats (gäller sessionen).
 **Inställningar** (`app/settings.tsx`): Utseende (Ljust / Mörkt / System, sparas, gäller direkt), Notiser (växlar i appens palett, dummy), Om (version), Utvecklare (Komponenter (dev), bara i utvecklingsläge).
 

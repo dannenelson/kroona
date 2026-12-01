@@ -1,7 +1,7 @@
 // Sparat (brief 35, wireframes.md §8, skiss "Kroona Sparat – ny struktur"):
 // det man sparat och följer.
-// - Header: "Sparat" + "+" (Sheet: Skapa samling). Flikar: Mina samlingar | Följer.
-// - Mina samlingar: "Sparade produkter" (specialrad, INTE en samling; Spara
+// - Header: "Sparat" + "+" (Sheet: Skapa samling). Flikar: Mina listor | Följer (brief 85).
+// - Mina listor: "Sparade produkter" (specialrad, INTE en samling; Spara
 //   sparar dit), avdelare, sedan egna samlingar. Rader (standard) eller kort,
 //   valet sparas lokalt. Långt tryck: Öppna, Dela.
 // - Följer: sektioner Varumärken, Personer (brief 37) och Samlingar som rader,
@@ -12,7 +12,7 @@ import { Image, Pressable, ScrollView, Text, View, useWindowDimensions } from 'r
 import { useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { makeStyles, typography, fonts, spacing, radius, listRow, iconSize } from '../../theme';
+import { makeStyles, typography, fonts, spacing, radius, listRow, iconSize, savedList } from '../../theme';
 import { useSavedProducts } from '../../context/SavedProductsContext';
 import { useFollowedCollections } from '../../context/FollowedCollectionsContext';
 import { useFollowedPeople } from '../../context/FollowedPeopleContext';
@@ -56,7 +56,7 @@ import { useUserCollectionMenu } from '../../hooks/useUserCollectionMenu';
 import { makeCreateStepOfKind } from '../../components/saved/CreateCollectionStep';
 import type { ContextMenuItem } from '../../components/ProductContextMenu';
 
-const TABS = ['Mina samlingar', 'Följer'] as const;
+const TABS = ['Mina listor', 'Följer'] as const;
 /** Samlingar eller Önskelistor (brief 83), samma textsegment som typvalet i Skapa. */
 type ListKind = UserCollection['kind'];
 const LIST_KINDS: { value: ListKind; label: string; text: string }[] = [
@@ -118,7 +118,7 @@ export default function SavedScreen() {
     () => sortByName(userCollections, (c) => c.name).filter((c) => c.kind === listKind),
     [userCollections, listKind],
   );
-  const [tab, setTab] = useState<(typeof TABS)[number]>('Mina samlingar');
+  const [tab, setTab] = useState<(typeof TABS)[number]>('Mina listor');
   const [viewMode, setViewMode] = useViewMode();
   // "+" och tomläget öppnar Skapa med typen i segmentet förvald.
   const openCreate = () => sheet.open(makeCreateStepOfKind(listKind));
@@ -156,23 +156,13 @@ export default function SavedScreen() {
         />
         <TextTabs items={TABS} selected={tab} onSelect={setTab} style={styles.tabs} />
 
-        {tab === 'Mina samlingar' ? (
+        {tab === 'Mina listor' ? (
           <>
-            {/* Sparade produkter överst, avdelare, sedan verktygsraden och listan (brief 83). */}
-            {viewMode === 'rows' ? (
+            {/* Sparade produkter överst, alltid som rad oavsett vyväljaren (brief 85),
+                24 under flikarnas understrykning; sedan avdelare, verktygsraden och listan. */}
+            <View style={styles.savedRow}>
               <SavedProductsRow subtitle={savedSubtitle} />
-            ) : (
-              <View style={styles.grid}>
-                <UserCollectionCard
-                  id={ALL_SAVED_ID}
-                  name={ALL_SAVED_NAME}
-                  subtitle={savedSubtitle}
-                  images={[]}
-                  width={cardWidth}
-                  cover={<SavedProductsTile size={cardWidth} tileRadius={radius.collection} large />}
-                />
-              </View>
-            )}
+            </View>
             <View style={styles.divider} />
             <View style={styles.toolbar}>
               <SegmentedIcons items={LIST_KINDS} selected={listKind} onSelect={setListKind} />
@@ -228,12 +218,12 @@ export default function SavedScreen() {
   );
 }
 
-/** "Sparade produkter": bokmärke i upphöjd ruta (rad 56/r14, kort kvadrat/r18), brief 41. */
-function SavedProductsTile({ size, tileRadius, large = false }: { size: number; tileRadius: number; large?: boolean }) {
+/** "Sparade produkter": bokmärke i upphöjd ruta (rad 56/r14), brief 41; alltid som rad sedan brief 85. */
+function SavedProductsTile({ size, tileRadius }: { size: number; tileRadius: number }) {
   const styles = useStyles();
   return (
     <View style={[styles.savedTile, { width: size, height: size, borderRadius: tileRadius }]}>
-      <Icon name="bookmark" color={styles.savedIcon.color} size={large ? iconSize.lg * 2 : iconSize.lg} />
+      <Icon name="bookmark" color={styles.savedIcon.color} size={iconSize.lg} />
     </View>
   );
 }
@@ -562,6 +552,10 @@ const useStyles = makeStyles((t) => ({
   },
   tabs: {
     flexGrow: 0,
+  },
+  // Flikarnas understrykning → Sparade produkter (brief 85).
+  savedRow: {
+    marginTop: savedList.tabsToSaved,
   },
   toolbar: {
     flexDirection: 'row',

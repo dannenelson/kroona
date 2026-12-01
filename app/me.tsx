@@ -60,7 +60,7 @@ export default function MeScreen() {
               label="Sparade produkter"
               onPress={() => router.push({ pathname: '/collection/[id]', params: { id: ALL_SAVED_ID } })}
             />
-            <GroupedRow icon="folders" label="Mina samlingar" onPress={() => router.navigate('/saved')} />
+            <GroupedRow icon="folders" label="Mina listor" onPress={() => router.navigate('/saved')} />
             <GroupedRow icon="settings" label="Inställningar" onPress={() => router.push('/settings')} />
             <GroupedRow
               icon="info"

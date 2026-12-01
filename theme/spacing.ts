@@ -275,3 +275,8 @@ export const tabHeader = {
   top: spacing.sm,
   rowHeight: touchTarget,
 } as const;
+
+/** Sparat (brief 85): flikarnas understrykning → raden Sparade produkter. */
+export const savedList = {
+  tabsToSaved: spacing.xl,
+} as const;
