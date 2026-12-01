@@ -41,7 +41,7 @@ Daniel vill inte vänta på ett avtal med en återförsäljare för att få tekn
 | Steg | Vad | Daniel gör |
 |---|---|---|
 | A | ✅ **AI-proxy:** nyckeln ut ur appen (Supabase Edge Function `claude-proxy`, brief 76, deployad 2026-11-30, projekt i EU) | Skapade Supabase-projekt, nyckel som secret, deploy |
-| B | **Databas:** produkter, företag, samlingar, följningar flyttar från telefonen till Supabase | — |
+| B | **Databas:** produkter, företag, samlingar, följningar flyttar från telefonen till Supabase. **Del 1 klar (brief 86, 2026-12-01):** schema som migrationer i `supabase/migrations/`, RLS på alla tabeller, vyn `product_cards`, bilder i Storage (`catalog`), `npm run db:seed` (läser `data/`) och `npm run db:verify`. Del 2 (brief 87): appen läser från Supabase. | Lade in `SUPABASE_SECRET_KEY` och `SUPABASE_DB_PASSWORD` i `.env.local` |
 | C | **Inloggning:** så att samlingar och önskelistor följer med mellan enheter | Väljer inloggningssätt |
 | D | **Produktfil in:** samma flöde som en riktig återförsäljare ska använda, testat med en påhittad butik | — |
 | E | **Tracking och provision** mot en testbutik (klick ut, köp tillbaka, Pending > Confirmed > Paid) | — |
