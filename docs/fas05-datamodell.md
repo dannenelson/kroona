@@ -1,6 +1,6 @@
 # Kroona — Datamodell (Fas 0.5, håller för Fas 1)
 
-*Status 2026-11-30: **1a klar** (beslut i slutet av 1a). **1b klar** (beslut i slutet av 1b). **1c klar** (beslut i slutet av 1c). Datamodellen är klar för en kodbrief. Företagsportalen ligger i `foretagsportal-ia.md`.* *2026-12-01: **Databasen är byggd** (brief 86): schema, RLS och seed i Supabase. Tillägg mot modellen ovan står i "Tillägg vid bygget" sist i dokumentet. Appen läser fortfarande från `data/` tills brief 87 är klar.*
+*Status 2026-11-30: **1a klar** (beslut i slutet av 1a). **1b klar** (beslut i slutet av 1b). **1c klar** (beslut i slutet av 1c). Datamodellen är klar för en kodbrief. Företagsportalen ligger i `foretagsportal-ia.md`.* *2026-12-01: **Databasen är byggd** (brief 86): schema, RLS och seed i Supabase. Tillägg mot modellen ovan står i "Tillägg vid bygget" sist i dokumentet.* *2026-12-01: **Steg B är byggt (86–87):** appen läser katalogen från Supabase (`lib/db/`).*
 
 *Underlag: spec-forslag avsnitt D, plan.md (Fas 0.5, steg B–E), idebank v7 ("Produktdatabas och handlaranslutning"), research-findings-log v26 (affiliatenätverk), Spec v1.19 avsnitt 3/6/8/9 + spec-forslag A/B (= innehållet i v1.20), samt koden: `types/catalog.ts`, `types/product.ts`, `data/*.ts` (läst 2026-11-30).*
 
@@ -486,5 +486,7 @@ Det här tillkom när modellen blev tabeller. Grundregeln var att allt appen vis
 | Samling | `logo_url`, `tag` (båda valfria) | Kroonas samlingslogotyper och etiketten visas i appen |
 | Användare | `slug` och `initial` | Rutten till Profildetalj och initialen visas i appen |
 | Alla offentliga tabeller | uuid som id, plus `slug` = dagens id i `data/` | Lokal användardata och rutterna pekar rätt |
+| Kategori | `image_url` på rotkategorierna (brief 87) | Kategorikorten på Hitta |
+| Samling, Organisation | `position` (brief 87) | Redaktionell ordning som appen visar (hyllor, Upptäck varumärken) |
 
 Hjälp- och triggerfunktioner ligger i schemat `private`, som inte nås via API:t.

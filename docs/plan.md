@@ -32,6 +32,7 @@ Ett demo i telefonen som Daniel kan visa en pilotpartner och som håller i en 5-
 3. ✅ Tokens i `theme/`.
 4. ✅ `expo-blur`, Familjen Grotesk och Reanimated installerade.
 5. `tsc --noEmit` utan fel.
+5b. ✅ Katalogen läses från Supabase sedan brief 87 (`lib/db/`); `data/` används bara av seed och för undantagen ovan i steg B.
 6. ~~API-nyckeln ligger i klienten~~ ✅ Dialogen går via Supabase-proxyn `claude-proxy` sedan brief 76 (modell `claude-sonnet-5-5`, verifierad 2026-11-30).
 7. Skräp kvar, se Teknisk skuld.
 
@@ -41,7 +42,7 @@ Daniel vill inte vänta på ett avtal med en återförsäljare för att få tekn
 | Steg | Vad | Daniel gör |
 |---|---|---|
 | A | ✅ **AI-proxy:** nyckeln ut ur appen (Supabase Edge Function `claude-proxy`, brief 76, deployad 2026-11-30, projekt i EU) | Skapade Supabase-projekt, nyckel som secret, deploy |
-| B | **Databas:** produkter, företag, samlingar, följningar flyttar från telefonen till Supabase. **Del 1 klar (brief 86, 2026-12-01):** schema som migrationer i `supabase/migrations/`, RLS på alla tabeller, vyn `product_cards`, bilder i Storage (`catalog`), `npm run db:seed` (läser `data/`) och `npm run db:verify`. Del 2 (brief 87): appen läser från Supabase. | Lade in `SUPABASE_SECRET_KEY` och `SUPABASE_DB_PASSWORD` i `.env.local` |
+| B | **Databas:** produkter, företag, samlingar, följningar flyttar från telefonen till Supabase. **Del 1 klar (brief 86, 2026-12-01):** schema som migrationer i `supabase/migrations/`, RLS på alla tabeller, vyn `product_cards`, bilder i Storage (`catalog`), `npm run db:seed` (läser `data/`) och `npm run db:verify`. **Del 2 klar (brief 87, 2026-12-01):** appen läser katalogen från Supabase via `lib/db/` (TanStack Query, `staleTime` 5 min, platshållare och felläge med "Försök igen"). `data/` är källa för seed; appen importerar bara undantagen (idéer, notiser, dummyanvändaren, färger, söksynonymer, Begagnat-kortet). Nya kolumner: `categories.image_url`, `collections.position`, `organizations.position`. Följarsiffror och förvalda följningar är dummy i `lib/db/dummy.ts`. | Lade in `SUPABASE_SECRET_KEY` och `SUPABASE_DB_PASSWORD` i `.env.local` |
 | C | **Inloggning:** så att samlingar och önskelistor följer med mellan enheter | Väljer inloggningssätt |
 | D | **Produktfil in:** samma flöde som en riktig återförsäljare ska använda, testat med en påhittad butik | — |
 | E | **Tracking och provision** mot en testbutik (klick ut, köp tillbaka, Pending > Confirmed > Paid) | — |
