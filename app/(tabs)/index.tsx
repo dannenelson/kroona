@@ -3,6 +3,7 @@ import { View, ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, spacing } from '../../theme';
 import Header from '../../components/Header';
+import EdgeFade from '../../components/EdgeFade';
 import FilterPills from '../../components/FilterPills';
 import AskBar from '../../components/AskBar';
 import ContinueRow from '../../components/ContinueRow';
@@ -54,6 +55,8 @@ export default function HomeScreen() {
         <PopularCollectionsRow />
         <RecommendedProductsRow />
       </ScrollView>
+      {/* Mjuk kant mot statusfältet (brief 82). */}
+      <EdgeFade position="top" />
     </View>
   );
 }

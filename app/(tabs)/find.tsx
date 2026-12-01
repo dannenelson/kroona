@@ -9,6 +9,7 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, typography, spacing, radius, findCards } from '../../theme';
 import AskBar from '../../components/AskBar';
+import EdgeFade from '../../components/EdgeFade';
 import SectionTitle from '../../components/SectionTitle';
 import EditorialCard from '../../components/EditorialCard';
 import IdeaCard from '../../components/IdeaCard';
@@ -111,6 +112,8 @@ export default function FindScreen() {
           <AreaGrid limit={AREA_LIMIT} />
         </View>
       </ScrollView>
+      {/* Mjuk kant mot statusfältet (brief 82). */}
+      <EdgeFade position="top" />
     </View>
   );
 }

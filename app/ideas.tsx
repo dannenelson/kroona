@@ -4,6 +4,7 @@ import { ScrollView, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, spacing } from '../theme';
 import ScreenHeader from '../components/ScreenHeader';
+import EdgeFade from '../components/EdgeFade';
 import IdeaCard from '../components/IdeaCard';
 import { IDEAS } from '../data/ideas';
 
@@ -12,8 +13,9 @@ export default function IdeasScreen() {
   const { width } = useWindowDimensions();
   const styles = useStyles();
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
-      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + spacing.xxl }}>
+    <View style={styles.container}>
+      {/* Innehållet skrollar bakom statusfältet under kantblurren (brief 82: ingen hård kant). */}
+      <ScrollView contentContainerStyle={{ paddingTop: insets.top, paddingBottom: insets.bottom + spacing.xxl }}>
         <ScreenHeader title="Idéer för dig" />
         <View style={styles.list}>
           {IDEAS.map((idea) => (
@@ -21,6 +23,7 @@ export default function IdeasScreen() {
           ))}
         </View>
       </ScrollView>
+      <EdgeFade position="top" />
     </View>
   );
 }

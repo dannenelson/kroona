@@ -9,6 +9,7 @@ import { makeStyles, useTheme, typography, spacing, radius, iconSize, touchTarge
 import { useNotifications } from '../context/NotificationsContext';
 import type { AppNotification } from '../data/notifications';
 import ScreenHeader from '../components/ScreenHeader';
+import EdgeFade from '../components/EdgeFade';
 import Icon from '../components/Icon';
 
 const GROUPS: { key: AppNotification['group']; title: string }[] = [
@@ -25,10 +26,11 @@ export default function NotificationsScreen() {
   useEffect(() => markAllRead(), [markAllRead]);
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
+    <View style={styles.container}>
+      {/* Innehållet skrollar bakom statusfältet under kantblurren (brief 82: ingen hård kant). */}
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: insets.bottom + spacing.xxl }}
+        contentContainerStyle={{ paddingTop: insets.top, paddingBottom: insets.bottom + spacing.xxl }}
       >
         <ScreenHeader title="Notiser" />
         {notifications.length === 0 ? (
@@ -74,6 +76,7 @@ export default function NotificationsScreen() {
           })
         )}
       </ScrollView>
+      <EdgeFade position="top" />
     </View>
   );
 }

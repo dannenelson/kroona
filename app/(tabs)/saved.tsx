@@ -39,6 +39,7 @@ import {
   PROFILE_BOUNDARY_GROUP,
 } from '../../components/product/productTransition';
 import Avatar from '../../components/Avatar';
+import EdgeFade from '../../components/EdgeFade';
 import BrandLogo from '../../components/BrandLogo';
 import TextTabs from '../../components/TextTabs';
 import IconButton from '../../components/IconButton';
@@ -215,6 +216,8 @@ export default function SavedScreen() {
           <FollowingTab />
         )}
       </ScrollView>
+      {/* Mjuk kant mot statusfältet (brief 82). */}
+      <EdgeFade position="top" />
     </View>
   );
 }

@@ -10,6 +10,7 @@ import Constants from 'expo-constants';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, useTheme, spacing, type ThemePreference } from '../theme';
 import ScreenHeader from '../components/ScreenHeader';
+import EdgeFade from '../components/EdgeFade';
 import SegmentedIcons from '../components/SegmentedIcons';
 import Toggle from '../components/Toggle';
 import { GroupedRow, GroupedSection } from '../components/GroupedList';
@@ -38,10 +39,11 @@ export default function SettingsScreen() {
   const version = Constants.expoConfig?.version ?? '1.0.0';
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
+    <View style={styles.container}>
+      {/* Innehållet skrollar bakom statusfältet under kantblurren (brief 82: ingen hård kant). */}
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: insets.bottom + spacing.xxl }}
+        contentContainerStyle={{ paddingTop: insets.top, paddingBottom: insets.bottom + spacing.xxl }}
       >
         <ScreenHeader title="Inställningar" />
         <View style={styles.sections}>
@@ -79,6 +81,7 @@ export default function SettingsScreen() {
           ) : null}
         </View>
       </ScrollView>
+      <EdgeFade position="top" />
     </View>
   );
 }

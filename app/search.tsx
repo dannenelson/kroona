@@ -9,6 +9,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, useTheme, typography, fonts, spacing, radius, control, iconSize, touchTarget } from '../theme';
 import Icon, { type IconName } from '../components/Icon';
+import EdgeFade from '../components/EdgeFade';
 import { searchSuggestions } from '../lib/search';
 import { useArchive } from '../context/ArchiveContext';
 
@@ -23,6 +24,8 @@ export default function SearchScreen() {
   const { colors } = useTheme();
   const styles = useStyles();
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
+  // Fältradens höjd (utan safe area): listans luft överst (brief 82).
+  const [fieldRowHeight, setFieldRowHeight] = useState(control.fieldHeight + spacing.sm * 2);
   const [text, setText] = useState(typeof q === 'string' ? q : '');
   const trimmed = text.trim();
   // Senaste sökningar ur arkivet (brief 66, samma lagring som Hitta och Arkiv).
@@ -55,8 +58,49 @@ export default function SearchScreen() {
   const suggestions = trimmed ? searchSuggestions(trimmed) : [];
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
-      <View style={styles.fieldRow}>
+    <View style={styles.container}>
+      {/* Fältet ligger fast överst; listan skrollar bakom kantblurren (brief 82). */}
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={[styles.list, { paddingTop: insets.top + fieldRowHeight + spacing.sm }]}
+      >
+        {trimmed ? (
+          <>
+            <ActionRow
+              icon="stars"
+              title={`Fråga om ”${trimmed}”`}
+              subtitle="Få hjälp att välja"
+              onPress={() => ask(trimmed)}
+            />
+            <ActionRow
+              icon="search"
+              title={`Sök efter ”${trimmed}”`}
+              subtitle="Visa träffar direkt"
+              onPress={() => search(trimmed)}
+            />
+            {suggestions.length > 0 ? (
+              <View style={styles.group}>
+                <Text style={styles.groupTitle}>Förslag</Text>
+                {suggestions.map((s) => (
+                  <TermRow key={s} term={s} onPress={() => { setText(s); search(s); }} />
+                ))}
+              </View>
+            ) : null}
+          </>
+        ) : recent.length > 0 ? (
+          <View style={styles.group}>
+            <Text style={styles.groupTitle}>Senaste sökningar</Text>
+            {recent.map((s) => (
+              <TermRow key={s} term={s} onPress={() => { setText(s); search(s); }} />
+            ))}
+          </View>
+        ) : null}
+      </ScrollView>
+      <EdgeFade position="top" height={insets.top + fieldRowHeight + spacing.lg} />
+      <View
+        style={[styles.fieldRow, { paddingTop: insets.top + spacing.sm }]}
+        onLayout={(e) => setFieldRowHeight(e.nativeEvent.layout.height - insets.top)}
+      >
         <View style={styles.field}>
           <Icon name="find" color={colors.textPrimary} size={iconSize.md} />
           <TextInput
@@ -92,39 +136,6 @@ export default function SearchScreen() {
         </Pressable>
       </View>
 
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.list}>
-        {trimmed ? (
-          <>
-            <ActionRow
-              icon="stars"
-              title={`Fråga om ”${trimmed}”`}
-              subtitle="Få hjälp att välja"
-              onPress={() => ask(trimmed)}
-            />
-            <ActionRow
-              icon="search"
-              title={`Sök efter ”${trimmed}”`}
-              subtitle="Visa träffar direkt"
-              onPress={() => search(trimmed)}
-            />
-            {suggestions.length > 0 ? (
-              <View style={styles.group}>
-                <Text style={styles.groupTitle}>Förslag</Text>
-                {suggestions.map((s) => (
-                  <TermRow key={s} term={s} onPress={() => { setText(s); search(s); }} />
-                ))}
-              </View>
-            ) : null}
-          </>
-        ) : recent.length > 0 ? (
-          <View style={styles.group}>
-            <Text style={styles.groupTitle}>Senaste sökningar</Text>
-            {recent.map((s) => (
-              <TermRow key={s} term={s} onPress={() => { setText(s); search(s); }} />
-            ))}
-          </View>
-        ) : null}
-      </ScrollView>
     </View>
   );
 }
@@ -185,6 +196,10 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.colors.bg,
   },
   fieldRow: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
@@ -221,7 +236,6 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.textPrimary,
   },
   list: {
-    paddingTop: spacing.sm,
     paddingBottom: spacing.xxxl,
   },
   row: {

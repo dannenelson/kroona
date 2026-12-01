@@ -12,6 +12,7 @@ import { tabBarSpace } from '../../components/CustomTabBar';
 import { useFollowedCollections } from '../../context/FollowedCollectionsContext';
 import { useFollowedPeople } from '../../context/FollowedPeopleContext';
 import ProductListView from '../../components/ProductListView';
+import EdgeFade from '../../components/EdgeFade';
 import FilterPills from '../../components/FilterPills';
 import SegmentedIcons from '../../components/SegmentedIcons';
 import AreaGrid from '../../components/AreaGrid';
@@ -92,6 +93,8 @@ export default function FeedScreen() {
           </>
         )}
       </ScrollView>
+      {/* Mjuk kant mot statusfältet (brief 82). */}
+      <EdgeFade position="top" />
     </View>
   );
 }

@@ -10,6 +10,7 @@ import { makeStyles, useTheme, typography, spacing, iconSize, touchTarget, motio
 import { useArchive } from '../context/ArchiveContext';
 import { archiveDay, type ArchiveDay, type ArchiveEntry } from '../lib/archive';
 import ScreenHeader from '../components/ScreenHeader';
+import EdgeFade from '../components/EdgeFade';
 import FilterPills from '../components/FilterPills';
 import ArchiveRow from '../components/ArchiveRow';
 import Icon from '../components/Icon';
@@ -42,10 +43,11 @@ export default function ArchiveScreen() {
     ]);
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
+    <View style={styles.container}>
+      {/* Innehållet skrollar bakom statusfältet under kantblurren (brief 82: ingen hård kant). */}
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: insets.bottom + spacing.xxl }}
+        contentContainerStyle={{ paddingTop: insets.top, paddingBottom: insets.bottom + spacing.xxl }}
       >
         <ScreenHeader title="Arkiv" />
         {entries.length === 0 ? (
@@ -84,6 +86,7 @@ export default function ArchiveScreen() {
           </>
         )}
       </ScrollView>
+      <EdgeFade position="top" />
     </View>
   );
 }

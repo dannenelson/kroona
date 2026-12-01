@@ -13,6 +13,7 @@ import { useFollowedCollections } from '../context/FollowedCollectionsContext';
 import { useFollowedPeople } from '../context/FollowedPeopleContext';
 import { ALL_SAVED_ID } from '../context/UserCollectionsContext';
 import TopBar from '../components/TopBar';
+import EdgeFade from '../components/EdgeFade';
 import Avatar from '../components/Avatar';
 import { GroupedRow, GroupedSection } from '../components/GroupedList';
 
@@ -26,41 +27,45 @@ export default function MeScreen() {
   const following = followedCollectionIds.length + followedPeopleIds.length;
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
-      <TopBar left={{ name: 'back-arrow', accessibilityLabel: 'Tillbaka', onPress: () => router.back() }} />
+    <View style={styles.container}>
+      {/* Allt skrollar bakom statusfältet under kantblurren (brief 82: ingen hård kant). */}
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xxl }]}
+        contentContainerStyle={{ paddingTop: insets.top, paddingBottom: insets.bottom + spacing.xxl }}
       >
-        <View style={styles.head}>
-          <Avatar initial={DUMMY_USER.initials} size={profileAvatar} />
-          <View style={styles.names}>
-            <Text style={styles.name} accessibilityRole="header">
-              {DUMMY_USER.fullName}
-            </Text>
-            <Text style={styles.handle}>{DUMMY_USER.handle}</Text>
+        <TopBar left={{ name: 'back-arrow', accessibilityLabel: 'Tillbaka', onPress: () => router.back() }} />
+        <View style={styles.content}>
+          <View style={styles.head}>
+            <Avatar initial={DUMMY_USER.initials} size={profileAvatar} />
+            <View style={styles.names}>
+              <Text style={styles.name} accessibilityRole="header">
+                {DUMMY_USER.fullName}
+              </Text>
+              <Text style={styles.handle}>{DUMMY_USER.handle}</Text>
+            </View>
+            <View style={styles.stats}>
+              <Stat value={following} label="Följer" />
+              <Stat value={savedProducts.length} label="Sparade" />
+            </View>
           </View>
-          <View style={styles.stats}>
-            <Stat value={following} label="Följer" />
-            <Stat value={savedProducts.length} label="Sparade" />
-          </View>
-        </View>
 
-        <GroupedSection>
-          <GroupedRow
-            icon="bookmark"
-            label="Sparade produkter"
-            onPress={() => router.push({ pathname: '/collection/[id]', params: { id: ALL_SAVED_ID } })}
-          />
-          <GroupedRow icon="folders" label="Mina samlingar" onPress={() => router.navigate('/saved')} />
-          <GroupedRow icon="settings" label="Inställningar" onPress={() => router.push('/settings')} />
-          <GroupedRow
-            icon="info"
-            label="Hjälp"
-            onPress={() => router.push({ pathname: '/placeholder', params: { title: 'Hjälp' } })}
-          />
-        </GroupedSection>
+          <GroupedSection>
+            <GroupedRow
+              icon="bookmark"
+              label="Sparade produkter"
+              onPress={() => router.push({ pathname: '/collection/[id]', params: { id: ALL_SAVED_ID } })}
+            />
+            <GroupedRow icon="folders" label="Mina samlingar" onPress={() => router.navigate('/saved')} />
+            <GroupedRow icon="settings" label="Inställningar" onPress={() => router.push('/settings')} />
+            <GroupedRow
+              icon="info"
+              label="Hjälp"
+              onPress={() => router.push({ pathname: '/placeholder', params: { title: 'Hjälp' } })}
+            />
+          </GroupedSection>
+        </View>
       </ScrollView>
+      <EdgeFade position="top" />
     </View>
   );
 }
