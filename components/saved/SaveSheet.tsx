@@ -17,7 +17,7 @@ import { makeStyles, spacing, radius, control, listRow, iconSize, typography } f
 import { useUserCollections } from '../../context/UserCollectionsContext';
 import { ALL_SAVED_ID, ALL_SAVED_NAME } from '../../context/UserCollectionsContext';
 import { useSavedProducts } from '../../context/SavedProductsContext';
-import { PRODUCTS, knownProductIds } from '../../data/products';
+import { useProducts } from '../../lib/db/hooks';
 import { sortByName } from '../../lib/sortByName';
 import { SheetContent, SheetScrollView, useSheet, useSheetInsets, type SheetStep } from '../Sheet';
 import { useSnackbar } from '../Snackbar';
@@ -44,6 +44,8 @@ export function useOpenSaveSheet() {
   const snackbar = useSnackbar();
   const router = useRouter();
   const { addProductToCollection } = useUserCollections();
+  // Produkten slås upp i katalogen från Supabase (brief 87), redan cachad av listan man står i.
+  const PRODUCTS = useProducts().data?.products ?? [];
   return (productId: string) => {
     const product = PRODUCTS.find((p) => p.id === productId);
     if (!product) return;
@@ -112,10 +114,11 @@ export function useSaveActions(productId: string) {
   const openSaveSheet = useOpenSaveSheet();
   const saved = useIsSaved(productId);
   const inSavedProducts = isSaved(productId);
+  const PRODUCTS = useProducts().data?.products;
   const openSheet = () => openSaveSheet(productId);
   const quickSave = () => {
     toggleSaved(productId);
-    const product = PRODUCTS.find((p) => p.id === productId);
+    const product = PRODUCTS?.find((p) => p.id === productId);
     const subject = product?.name ?? 'Produkten';
     snackbar.show(
       inSavedProducts
@@ -135,6 +138,7 @@ function SaveList({ productId, session }: { productId: string; session: Session 
   const styles = useStyles();
   const insets = useSheetInsets();
   const { savedProducts, isSaved, toggleSaved } = useSavedProducts();
+  const PRODUCTS = useProducts().data?.products ?? [];
   const { userCollections, addProductToCollection, removeProductFromCollection } = useUserCollections();
   const inSavedProducts = isSaved(productId);
   const sorted = sortByName(userCollections, (c) => c.name);
@@ -184,7 +188,7 @@ function SaveList({ productId, session }: { productId: string; session: Session 
               .map((id) => PRODUCTS.find((p) => p.id === id)?.imageUrl)
               .filter((u): u is string => !!u)
               .slice(0, 4);
-            const n = countLabel(knownProductIds(c.productIds).length);
+            const n = countLabel(c.productIds.filter((id) => PRODUCTS.some((p) => p.id === id)).length);
             const wishlist = c.kind === 'wishlist';
             return (
               <ListRow

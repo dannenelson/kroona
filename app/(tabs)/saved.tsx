@@ -16,23 +16,22 @@ import { makeStyles, typography, fonts, spacing, radius, listRow, iconSize, save
 import { useSavedProducts } from '../../context/SavedProductsContext';
 import { useFollowedCollections } from '../../context/FollowedCollectionsContext';
 import { useFollowedPeople } from '../../context/FollowedPeopleContext';
-import { getPerson } from '../../data/people';
 import { ALL_SAVED_ID, ALL_SAVED_NAME, useUserCollections } from '../../context/UserCollectionsContext';
-import { PRODUCTS, knownProductIds } from '../../data/products';
+import { useCatalog } from '../../lib/db/hooks';
+import type { Product } from '../../types/product';
 import { sortByName } from '../../lib/sortByName';
 import {
-  ALL_COLLECTIONS,
   getCollectionProducts,
   getCurator,
   getRetailerCollections,
   getRetailerFollowKey,
   getRetailerIdForBrandCollection,
-  type Collection,
-} from '../../data/collections';
+} from '../../lib/collections';
+import type { Collection } from '../../types/catalog';
 import { getProductsForArea, getProductsForRetailer, getRetailer } from '../../lib/catalog';
-import { AREAS } from '../../data/areas';
 import type { Area, Person, Retailer, UserCollection } from '../../types/catalog';
 import { tabBarSpace } from '../../components/CustomTabBar';
+import { ProductGridPlaceholder } from '../../components/LoadState';
 import {
   COLLECTION_BOUNDARY_GROUP,
   PARTNER_BOUNDARY_GROUP,
@@ -91,7 +90,8 @@ function useViewMode(): [ViewMode, (m: ViewMode) => void] {
   return [mode, set];
 }
 
-const imagesFor = (ids: string[]) =>
+/** Mosaikbilder för en egen lista: produkterna slås upp i katalogen via slug (saknade hoppas över). */
+const imagesFor = (ids: string[], PRODUCTS: readonly Product[]) =>
   ids
     .map((id) => PRODUCTS.find((p) => p.id === id)?.imageUrl)
     .filter((u): u is string => !!u)
@@ -107,6 +107,8 @@ export default function SavedScreen() {
   const sheet = useSheet();
   const { savedProducts } = useSavedProducts();
   const { userCollections } = useUserCollections();
+  // Produkt-id i lokala listor slås upp i katalogen från Supabase (brief 87).
+  const PRODUCTS = useCatalog().data?.products ?? [];
   // A–Ö i svensk ordning vid visning (brief 42); Sparade produkter ligger fast först.
   // Segmentet Samlingar | Önskelistor (brief 83) väljer vilken lista som visas.
   const [listKind, setListKindState] = useState<ListKind>(sessionListKind);
@@ -131,7 +133,7 @@ export default function SavedScreen() {
   const collectionMenu = (c: UserCollection, thumb?: string) => userCollectionMenu(c, { thumbUri: thumb });
   // Önskelista: gåva och "Önskelista · N" i stället för lås och Privat (alltid privat, brief 75).
   const visibility = (c: UserCollection) => {
-    const n = countLabel(knownProductIds(c.productIds).length, 'produkt', 'produkter');
+    const n = countLabel(c.productIds.filter((id) => PRODUCTS.some((p) => p.id === id)).length, 'produkt', 'produkter');
     if (c.kind === 'wishlist') return { subtitle: `Önskelista · ${n}`, icon: 'gift' as IconName };
     return {
       subtitle: `${c.visibility === 'public' ? 'Publik' : 'Privat'} · ${n}`,
@@ -185,8 +187,8 @@ export default function SavedScreen() {
                     title={c.name}
                     subtitle={visibility(c).subtitle}
                     subtitleIcon={visibility(c).icon}
-                    images={imagesFor(c.productIds)}
-                    menuItems={collectionMenu(c, imagesFor(c.productIds)[0])}
+                    images={imagesFor(c.productIds, PRODUCTS)}
+                    menuItems={collectionMenu(c, imagesFor(c.productIds, PRODUCTS)[0])}
                     menuButton
                   />
                 ))}
@@ -200,9 +202,9 @@ export default function SavedScreen() {
                     name={c.name}
                     subtitle={visibility(c).subtitle}
                     subtitleIcon={visibility(c).icon}
-                    images={imagesFor(c.productIds)}
+                    images={imagesFor(c.productIds, PRODUCTS)}
                     width={cardWidth}
-                    menuItems={collectionMenu(c, imagesFor(c.productIds)[0])}
+                    menuItems={collectionMenu(c, imagesFor(c.productIds, PRODUCTS)[0])}
                   />
                 ))}
               </View>
@@ -300,9 +302,15 @@ function FollowingTab() {
   const { followedPeopleIds, toggleFollowPerson } = useFollowedPeople();
   // "Sluta följa" ligger i radernas meny: bekräftas med följ-snackbaren (brief 73).
   const followToggle = useFollowToggle();
+  // Katalogen från Supabase (brief 87).
+  const catalog = useCatalog().data;
   const people = useMemo(
-    () => sortByName(followedPeopleIds.map(getPerson).filter((p): p is Person => !!p), (p) => p.name),
-    [followedPeopleIds],
+    () =>
+      sortByName(
+        followedPeopleIds.flatMap((id) => catalog?.people.find((p) => p.id === id) ?? []),
+        (p: Person) => p.name,
+      ),
+    [followedPeopleIds, catalog],
   );
 
   // Varumärken: följda direkt (återförsäljar-id) eller via sin varumärkessamling.
@@ -312,19 +320,20 @@ function FollowingTab() {
     const brandMap = new Map<string, Retailer>();
     const cols: Collection[] = [];
     const areaList: Area[] = [];
+    if (!catalog) return { brands: [], collections: cols, areas: areaList };
     for (const key of followedCollectionIds) {
-      const area = AREAS.find((a) => a.id === key);
+      const area = catalog.areas.find((a) => a.id === key);
       if (area) {
         areaList.push(area);
         continue;
       }
-      const c = ALL_COLLECTIONS.find((x) => x.id === key);
+      const c = catalog.allCollections.find((x) => x.id === key);
       if (c && c.filter.type !== 'brand') {
         cols.push(c);
         continue;
       }
-      const retailerId = c ? getRetailerIdForBrandCollection(c) : key;
-      const r = retailerId ? getRetailer(retailerId) : undefined;
+      const retailerId = c ? getRetailerIdForBrandCollection(c, catalog.retailers) : key;
+      const r = retailerId ? getRetailer(retailerId, catalog.retailers) : undefined;
       if (r && r.retailerType === 'brand') brandMap.set(r.id, r);
     }
     // A–Ö (brief 42); "Visa alla" visar då de tre första alfabetiskt först.
@@ -333,7 +342,9 @@ function FollowingTab() {
       collections: sortByName(cols, (c) => c.name),
       areas: sortByName(areaList, (a) => a.name),
     };
-  }, [followedCollectionIds]);
+  }, [followedCollectionIds, catalog]);
+
+  if (!catalog) return <ProductGridPlaceholder />;
 
   if (brands.length === 0 && people.length === 0 && collections.length === 0 && areas.length === 0) {
     return (
@@ -350,7 +361,7 @@ function FollowingTab() {
         title="Varumärken"
         items={brands}
         render={(r) => {
-          const nCollections = getRetailerCollections(r.id).length;
+          const nCollections = getRetailerCollections(r.id, catalog.retailerCollections).length;
           return (
             <BrandRow
               key={r.id}
@@ -358,10 +369,14 @@ function FollowingTab() {
               subtitle={
                 nCollections > 0
                   ? countLabel(nCollections, 'samling', 'samlingar')
-                  : countLabel(getProductsForRetailer(r.id).length, 'produkt', 'produkter')
+                  : countLabel(getProductsForRetailer(r.id, catalog.products, catalog.offers, catalog.retailers).length, 'produkt', 'produkter')
               }
               onUnfollow={() =>
-                followToggle({ followed: true, name: r.name, toggle: () => toggleFollowed(getRetailerFollowKey(r.id)) })
+                followToggle({
+                  followed: true,
+                  name: r.name,
+                  toggle: () => toggleFollowed(getRetailerFollowKey(r.id, catalog.retailers, catalog.collections)),
+                })
               }
             />
           );
@@ -385,6 +400,7 @@ function FollowingTab() {
           <AreaRow
             key={a.id}
             area={a}
+            products={catalog.products}
             onUnfollow={() => followToggle({ followed: true, name: a.name, toggle: () => toggleFollowed(a.id) })}
           />
         )}
@@ -393,8 +409,8 @@ function FollowingTab() {
         title="Samlingar"
         items={collections}
         render={(c) => {
-          const curator = getCurator(c).name;
-          const images = getCollectionProducts(c)
+          const curator = getCurator(c, catalog).name;
+          const images = getCollectionProducts(c, catalog.products)
             .slice(0, 4)
             .map((p) => p.imageUrl);
           return (
@@ -483,11 +499,11 @@ function BrandRow({ retailer, subtitle, onUnfollow }: { retailer: Retailer; subt
 }
 
 /** Område som rad (brief 54): första produktens bild som thumb 48, antal produkter, öppnar Områdesdetalj. */
-function AreaRow({ area, onUnfollow }: { area: Area; onUnfollow: () => void }) {
+function AreaRow({ area, products: catalogProducts, onUnfollow }: { area: Area; products: readonly Product[]; onUnfollow: () => void }) {
   const router = useRouter();
   const styles = useStyles();
   const size = listRow.compactThumb;
-  const products = getProductsForArea(area);
+  const products = getProductsForArea(area, catalogProducts);
   const open = () => router.push({ pathname: '/area/[id]', params: { id: area.id } });
   return (
     <ListRow
