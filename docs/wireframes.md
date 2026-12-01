@@ -185,7 +185,7 @@ Vid stängning, om något lagts till: snackbar "**<produkt>** lades till i **<sa
 ### Filter-sheeten
 Helskärms-Sheet, rubrik "Filter", X till höger (stänger utan att ändra något). Innehållet skrollar, CTA:erna ligger fast.
 1. **Valda filter** (bara när något är valt): pillar med × (här finns plats). Tryck tar bort.
-2. **Skick:** Ny · Begagnat (båda valda som standard, användaren väljer aktivt bort det ena). Är Begagnat valt visas **skick A–F** som pillar under.
+2. **Skick:** Ny · Begagnat (båda valda som standard, användaren väljer aktivt bort det ena). Är Begagnat valt visas **skicket** som pillar under, med Svensk Handels namn (brief 80): Nyskick · Mycket bra · Bra · Okej · Dåligt. F (Återvinning) visas inte. Vald pill i filterraden: "Mycket bra skick" osv.
 3. **Pris:** två fält (från / till, "kr") och ett reglage med två handtag. Gäller lägsta pris bland de erbjudanden som matchar valet i Skick.
 4. **Visa bara:** I lager · Nedsatt (växlar).
 5. **Storlek** (pillar), **Färg** (rader med färgprov), **Material**, **Varumärke**, **Butik**, **Stil**, **Kön** (bara när listan har mode).
@@ -212,14 +212,14 @@ Helskärms-Sheet, rubrik "Filter", X till höger (stänger utan att ändra någo
 - **Områdesdetalj:** under beskrivning och Följ.
 - **Samlingsdetalj:** filterraden ersätter text-flikarna (Alla, kategorier, stilar, Nytt; kategori och stil finns i sheeten) och kommer direkt under hero; ingen rubrik "Produkter · N" (brief 78). Inget filter i redigeringsläget. Varumärke och Butik visas inte när samlingen är ett företags.
 - **Partnerdetalj:** under rubriken "Produkter" (med ikon, utan antal, brief 78). Varumärke och Butik visas aldrig.
-- **Produktkortets pris** (brief 78): med filter som rör erbjudandet (Skick, skick A–F, Butik, I lager, Nedsatt, Pris) visar kortet lägsta pris bland de matchande erbjudandena; "Begagnat" före priset när det är begagnat och ordinarie pris överstruket (`caption` `textTertiary`) när det är nedsatt. Prissorteringen använder samma pris.
+- **Produktkortets pris** (brief 78): med filter som rör erbjudandet (Skick, skickgrad, Butik, I lager, Nedsatt, Pris) visar kortet lägsta pris bland de matchande erbjudandena; "Begagnat" före priset när det är begagnat och ordinarie pris överstruket (`caption` `textTertiary`) när det är nedsatt. Prissorteringen använder samma pris.
 
 ### Avvikelser i bygget (brief 77)
 - **Kategorivy, nivå 3:** kläder saknar typ i datan, så snabbvalen är kön (Dam, Herr, Unisex) för Kläder, typ för Möbler och Elektronik och kategori för Begagnat. Antalet står i resultatraden.
 - **Sökresultat:** bannern ligger överst under fältet, före filterraden, så att filterraden, resultatraden och griden hänger ihop.
 - **Områdesdetalj:** antalet flyttade från raden med Följ till resultatraden.
 - **Material** grupperas i filtret (Läder, Ull, Trä, Rotting, Metall, Textil, Plast) eftersom `facts.material` är fritext; en produkt kan höra till flera.
-- **Erbjudandenivå:** Skick, skick A–F, Butik, I lager och Nedsatt gäller samma erbjudande, och priset är det lägsta bland de erbjudanden som klarar dem. På Partnerdetalj för en butik eller tjänst räknas bara dess egna erbjudanden.
+- **Erbjudandenivå:** Skick, skickgrad, Butik, I lager och Nedsatt gäller samma erbjudande, och priset är det lägsta bland de erbjudanden som klarar dem. På Partnerdetalj för en butik eller tjänst räknas bara dess egna erbjudanden.
 - **Filter-pillens märke** räknar alla valda filter, även valda snabbval.
 - **Idékort:** maxpris och material blir valda filter; kategori, typ, stil och nyheter är listans urval (det finns inget sådant filter i sheeten).
 - **Skor** har EU-storlekar (36–45) i dummydatan; de visas efter XS–XL.

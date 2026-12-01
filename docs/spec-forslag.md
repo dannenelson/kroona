@@ -218,7 +218,7 @@ Mode och Hem är grupper i datan, inte kort i appen.
 *Underlag: genomgång av Prisjakts filtrering (2026-12-01). Design i `wireframes.md` §10, `designsystem.md` §26 och `design.md` §8n. **Fas:** designen hör till Fas 0; filter som kräver varianter och erbjudandedata (storlek, färg, material, kön, lager, nedsatt) får riktig data i Fas 0.5.*
 
 1. **Kombinerbara filter i produktlistor.** En Filter-pill med antal valda öppnar en sheet med filter. Snabbval i samma rad: **Begagnat, Nedsatt och I lager** på alla produktlistor, plus nivå 3 i Kategorivy (F1). *Varför pris får plats:* Kroona ska vara en tjänst för alla, och pris är en viktig faktor. Först när många använder tjänsten kan den få fler att göra små, men mer medvetna val.
-2. **Begagnat väljs aktivt.** Användaren bestämmer själv om begagnade resultat ska med. Begagnat är fortfarande en egenskap hos erbjudandet (E2), och skick A–F blir ett filter när Begagnat är valt.
+2. **Begagnat väljs aktivt.** Användaren bestämmer själv om begagnade resultat ska med. Begagnat är fortfarande en egenskap hos erbjudandet (E2), och skick A–F blir ett filter när Begagnat är valt. Skick visas med Svensk Handels namn (Nyskick, Mycket bra, Bra, Okej, Dåligt). F (Återvinning) visas inte.
 3. **Hållbarhetsfiltret** (index 4 eller högre / 3 eller högre) döljer produkter som är "Ej redovisat". Avsiktligt, i linje med B1.
 4. **Ingen sortering på hållbarhet** förrän det finns riktig data att gå på. Sortering i Fas 0: Rekommenderat (Relevans i sök), Lägst pris, Högst pris, Nyast.
 5. **Certifikat är inget filter.** De ska däremot påverka hållbarhetsindexet på något sätt. Hur är öppet (hör till "Så räknar vi" och spec §9).
