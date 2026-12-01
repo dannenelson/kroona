@@ -284,7 +284,7 @@ Skärmarna i `wireframes.md` §10, komponenterna i `designsystem.md` §26. Alla 
 | `filterRow.height` | 36 (Pill `filter`), `gap` 8 (`spacing.sm`) |
 | Avstånd | skärmens innehåll → filterrad `spacing.lg` 16 · filterrad → resultatrad `spacing.xs` 4 · resultatrad → grid `spacing.sm` 8 · dialogchips → filterrad `spacing.sm` 8 |
 | `countBadge` | 18, `micro` 600, yta `bg`, text `textPrimary`, 6 px efter "Filter" |
-| `resultBar.height` | 44; sortering `label` + `sort` 16, träffyta 44 |
+| `resultBar.height` | 44; sortering `label` + `sorting` 16, träffyta 44 |
 | `filterSheet.row` | 44; val-cirkel 28; antal `caption` `textTertiary` |
 | `filterSheet.section` | rubrik `headline`, `spacing.md` till värdena, `spacing.xl` + `sep` mellan sektioner |
 | `filterSheet.chip` | Pill 34, `gap` 8, radbryts |

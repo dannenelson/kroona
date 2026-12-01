@@ -209,7 +209,7 @@ Helskärms-Sheet, rubrik "Filter", X till höger (stänger utan att ändra någo
 - **Partnerdetalj:** som Samlingsdetalj under "Produkter · N". Varumärke och Butik visas aldrig.
 
 ### Fas och data
-Designen hör till Fas 0. Dummydatan bär i dag pris, ny/begagnat, varumärke, butik, kategori, stil och hållbarhet. Storlek, färg, material, kön, lager och nedsatt kräver attribut som kommer med varianter och erbjudanden i Fas 0.5 (Nedsatt kräver ordinarie pris på erbjudandet). Tills dess döljs de av regeln om minst två värden. 🟡 Beslut vid brief: lägga dummyattribut i Fas 0 eller vänta till Fas 0.5.
+Designen hör till Fas 0. Dummydatan bär i dag pris, ny/begagnat, varumärke, butik, kategori, stil och hållbarhet. Storlek, färg, material, kön, lager och nedsatt kräver attribut som kommer med varianter och erbjudanden i Fas 0.5 (Nedsatt kräver ordinarie pris på erbjudandet). **Beslut (Daniel, 2026-12-01):** dummyattribut läggs in i Fas 0 (storlek, färg, material, kön, lager och ordinarie pris för nedsatt), märkta `// DUMMYDATA`, så att alla filter syns i demot. De ersätts av riktig data i Fas 0.5.
 
 ---
 
