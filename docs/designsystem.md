@@ -116,14 +116,13 @@ Generalisering av `SectionTitle`. Ligger alltid UTANFÖR kort-wrappern, aldrig i
 
 Ersätter `DiscoveryPreviewCard`s egenbyggda rubrikrad (byggdes fristående innan `SectionTitle` hade ikon-stöd) — konsolideras till samma komponent.
 
-## 7. Filtrering = TextTabs — ✅ Uppdaterat 2026-11-18 (brief 04)
+## 7. Filtrering och TextTabs — ✅ Uppdaterat 2026-12-01
 
-**Filtrering görs med text-flikar med understrykning** (`components/TextTabs.tsx`, Pinterest-mönstret, 44 px höga), se `design.md` §11. Komponenten FilterPills är borttagen. Beslutet om glaspillar för filter (aug 2026) är överspelat.
+- **Produktlistor filtreras med filterraden och Filter-sheeten** (§26): Kategorivy, Sökresultat, Områdesdetalj, Samlingsdetalj och Partnerdetalj. Se `wireframes.md` §10.
+- **TextTabs** (`components/TextTabs.tsx`, 44 hög, understrykning, Pinterest-mönstret) **filtrerar inte**. De växlar mellan två eller flera listvyer av olika slag på samma skärm, t.ex. Sparat: Mina samlingar | Följer. Ej vald `textSecondary`, vald `textPrimary` + understrykning. Samlingsdetaljens flikar (Alla, kategorier, stilar, Nytt) ersätts av filterraden.
+- **Pill / FilterPills** (`components/Pill.tsx`, storlek `filter` 36): vald är inverterad (textfärg som yta, bakgrundsfärg som text). Används i filterraden och överst på Hem och Följer, som är oförändrade.
 
-- Ej vald: `textSecondary` (mute). Vald: `textPrimary` och understrykning i `textPrimary`. Ingen accentfärg.
-- **Pill** (`components/Pill.tsx`) byter innehåll överst på en skärm (t.ex. Allt · Mode · Heminredning), filtrerar inte. Vald pill är inverterad: textfärg som yta, bakgrundsfärg som text.
-
-Används på Hem, Följer och i samlingsdetalj (andra kategorier beroende på samlingstyp, se wireframes.md avsnitt 2).
+*Ersätter 2026-11-18 (brief 04): "Filtrering = TextTabs, FilterPills borttagen". Det stämde inte längre med koden (Hem, Följer och Kategorivy använder FilterPills).*
 
 ## 8. TopBar — delad navigationskomponent (tillagt aug 2026)
 
@@ -306,6 +305,25 @@ Gäller alla ikon-knappar och pills som sitter direkt på fotografi eller på te
 - Mönster för val i en lista inuti Sheet: valfritt chip överst (bild 40 / `radius.tile`, namn, undertext, hårlinje under), sökfält (56, `radius.card`, `surface`, sökikon i `textTertiary`), lista med `ListRow` (kompakt) och **val-cirkel** till höger (`control.checkSize` 28: tom ring i `textTertiary`, vald = fylld `textPrimary` med bock i `bg`). Tryck växlar direkt utan att stänga. CTA (Button med ikon) centrerad nederst.
 - Steget sätter `swipeToClose: false` (listan skrollar) och kan ha `onClose` för en sammanfattande snackbar när lagret stängs.
 - **Sheet-footer och blur (brief 39):** `SheetContent` tar `header` (fasta element under titeln), `footer` (CTA) och `edgeToEdge` (barnet är en skrollande lista). Innehållet skrollar bakom header, fasta element och CTA och blurras progressivt där med `EdgeFade` (variant `clear`, bara blur). Listan hämtar marginalerna med `useSheetInsets()`. Två CTA:er i foten ligger alltid på en rad (sekundär vänster, primär höger), centrerade som grupp, `spacing.sm` emellan; knapparnas sidpadding är `control.ctaPaddingX` (28).
+
+## 26. Filter och sortering (tillagt 2026-12-01, designunderlag, ej byggt)
+Skärmarna i `wireframes.md` §10, mått i `design.md` §8n, beslut i `spec-forslag.md` G.
+
+- **FilterRow** (`components/FilterRow.tsx`, ny): horisontell scroll inom skärmmarginalen, `gap` 8, Pill `filter` 36. Barn i ordning: FilterButton, valda värden som inte är snabbval, snabbval. Selection-haptik som Pill. Inga ×, inga gruppetiketter.
+- **FilterButton:** Pill med `filter` 16 + "Filter". Med minst ett valt filter: vald (inverterad) och **CountBadge** inuti efter texten. Etikett för skärmläsare "Filter, 3 valda".
+- **CountBadge** (ny): cirkel 18 (växer till pill vid två siffror), `micro` 600, yta `bg`, siffra `textPrimary` (inverterad mot den valda pillen). Ligger inuti pillen, inte utanför (en scroll klipper det som sticker ut). Pop (`popScale`) när antalet ökar; Minska rörelse: ingen pop.
+- **ResultBar** (`components/ResultBar.tsx`, ny): rad 44. Vänster "N produkter" (`label` 500, `textPrimary`). Höger sortering (`label`, `textSecondary` + ikon `sort` 16, ny ikon: pil upp och ned) med träffyta 44, sedan `SegmentedIcons` masonry / `one-column-grid`. Prop `showCount={false}` när rubriken redan visar antalet (Samlings- och Partnerdetalj).
+- **SortMenu:** `AnchoredMenu` vid sorteringen, `MenuRow` utan ikon till vänster, vald rad med `check` till höger. Val: Rekommenderat (Relevans i Sökresultat), Lägst pris, Högst pris, Nyast.
+- **FilterSheet** (`components/FilterSheet.tsx`, ny): `Sheet` helskärm, titel "Filter", X. `SheetContent` `edgeToEdge` med `SheetScrollView`; footern har två `Button` på en rad: "Rensa" (secondary) och "Visa N produkter" (primary), `spacing.sm` emellan. Sheeten arbetar på en kopia av tillståndet; Visa skriver tillbaka, X kastar.
+  - **Sektion:** rubrik `headline`, antal valda " · 2" i `textSecondary`, `sep`-linje och `spacing.xl` mellan sektioner.
+  - **OptionRow:** rad 44, val-cirkel `control.checkSize` 28 (samma som §14) till vänster, namn `body`, antal `caption` `textTertiary` till höger. Ett val (Hållbarhet) och flerval ser likadana ut. **Färg:** färgprov 20 med 1 px `border` mellan cirkel och namn; det enda stället appen visar en produktfärg som yta (innehåll, ingen accent).
+  - **ChipGroup:** Storlek och skick A–F som Pill 34 som radbryts, vald inverterad.
+  - **PriceRange:** två fält (§8h, 56, "kr" i `textTertiary`) i två kolumner, under dem ett reglage (`RangeSlider`, ny): spår 4 i `surfaceRaised`, valt spann `textPrimary`, handtag 28 i `textPrimary` med skugga `glassButton`, träffyta 44, steg 100 kr, selection-haptik per steg.
+  - **Visa bara:** `Toggle`-rader (I lager, Nedsatt).
+  - **Valda filter:** Pill 34 i `surfaceRaised` med `close` 14 efter texten. Tryck tar bort.
+  - **Visa alla (N):** textlänk `label` `textSecondary` + `chevron-down` 14 efter fem värden, expanderar på plats.
+- **DialogChips** (`components/DialogChips.tsx`, ny): rad över filterraden med `stars` 16 i `textSecondary` och chips 28 höga (`surface`, 1 px `border`, `label` `textSecondary`). Chipsen saknar egen tryckrespons; hela raden är tryckbar (`motion.pressedOpacity`) och öppnar dialogen. Etikett "Dialogens tolkning: under 1 000 kr, svart. Öppna dialogen för att ändra."
+- **Tillstånd:** `lib/productFilters.ts` utökas med `ProductFilterState` (skick, skickgrad, pris från/till, i lager, nedsatt, storlek, färg, material, varumärke, butik, stil, kön, minsta index) och `sort`. Ett tillstånd per skärminstans, som snabbval och sheet skriver till. Hjälpare: `availableFacets(products)` (filter med minst två värden), `countFor(state)` ("Visa N" och antal per värde), `quickPicks(products, screen)`.
 
 ## Öppna frågor — sammanfattat
 

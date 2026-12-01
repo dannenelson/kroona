@@ -41,7 +41,7 @@ Nästan varje kort i alla flikar pekar mot en detaljvy, så detaljvyerna wirefra
 
 1. **Hero** (`ProfileHero`, samma som Partnerdetalj): lägre cover (60 % av 4:5) med parallax, svag toning; längst ned vänster **logotyp** (samlingar med logotyp) eller **titel**, raden **"vad av vem"** (brief 74: "Tema av Kroona", "Kollektion av <företag>", "Samling av <person>", "Privat samling av dig" med lås, "Publik samling av dig"; tryckbar till kuratorns profil), höger **Följ/Följer** och under den **"<N> följare"** (dummy, +1 när du följer; inte för egna samlingar). Uppe till höger **⋯**: egen samling Byt namn, Redigera innehåll, Dela, Ta bort samling; andras Följ/Sluta följa <namn>, Dela.
 2. (Raden "Av <kurator>" under hero är borttagen i brief 74.)
-3. "Produkter · N", text-flikar (Alla, kategorier, stilar, Nytt) och produktgrid.
+3. "Produkter · N", text-flikar (Alla, kategorier, stilar, Nytt) och produktgrid. *Text-flikarna ersätts av filterraden, se §10.*
 4. **Egen samling, redigeringsläge** (från menyn i Sparat): rad per produkt med papperskorg, Klar avslutar.
 5. **Önskelista** (brief 75): heroraden "Önskelista av dig" med gåva, ingen Följ och inget antal; ⋯ som för egna samlingar (Redigera = bara namn, "Ta bort önskelista"); tomläge "Önskelistan är tom".
 
@@ -57,7 +57,7 @@ Nästan varje kort i alla flikar pekar mot en detaljvy, så detaljvyerna wirefra
 3. **Hållbarhet** (brief 69–70, alltid): Hållbarhetsindex som faktarad (tryck öppnar "Så räknar vi"), eller **"Ej redovisat"** med en neutral rad när index saknas; certifikat som chips (tryck öppnar kort med förklaring) och hållbara initiativ som lista, var för sig bara när de finns.
 4. Finns: e-handel, butiker och var
 5. **Samlingar · N**: hylla med kollektioner
-6. **Produkter · N**: produktgrid
+6. **Produkter · N**: produktgrid (filterrad och sortering, se §10)
 
 **Sedan brief 73:** rubrikerna har en liten ikon framför texten: Om … (info), Hållbarhet (löv), Finns (kartnål), Samlingar (mappar), Produkter (produkt). Följ-pillen i hero får ingen snackbar; den byter själv till "Följer".
 
@@ -160,6 +160,56 @@ Vid stängning, om något lagts till: snackbar "**<produkt>** lades till i **<sa
 **Inställningar** (`app/settings.tsx`): Utseende (Ljust / Mörkt / System, sparas, gäller direkt), Notiser (växlar i appens palett, dummy), Om (version), Utvecklare (Komponenter (dev), bara i utvecklingsläge).
 
 **Fas 1+:** konto, redigera profil, riktiga notiser och push.
+
+---
+
+## 10. Filter och sortering i produktlistor — ⬜ Ej byggd (designunderlag 2026-12-01)
+**Gäller:** Kategorivy, Sökresultat, Områdesdetalj, Samlingsdetalj och Partnerdetalj. Inte Hem eller Följer (deras pillar är oförändrade). Komponenter i `designsystem.md` §26, mått i `design.md` §8n, beslut i `spec-forslag.md` G.
+**Varför:** i dag finns bara en pill-rad per skärm och inga kombinerbara filter. Ikonen `filter` används inte, och Pris och Stil i Sökresultat är inte byggda. Prisjakts mönster (Filter-knapp med antal, valbara snabbval utan ×, antal per värde, "Visa N produkter") är förebilden, men på en rad och utan accentfärger.
+
+### Listan uppifrån (under skärmens topp eller hero)
+1. **Filterrad** (en rad, rullar i sidled, inga gruppetiketter):
+   - **Filter-pill** först: ikonen `filter` + "Filter". När filter är valda blir den vald (inverterad) med ett **antalsmärke** inuti ("Filter ③"). Tryck öppnar Filter-sheeten.
+   - **Valda värden som inte är snabbval** (t.ex. "Svart", "Under 1 000 kr") direkt efter, som valda pillar.
+   - **Snabbval:** i Kategorivy först nivå 3 (spec-forslag F1, t.ex. Dunjackor, Parkas). Sedan på alla skärmar **Begagnat · Nedsatt · I lager**, och utanför Kategorivy de vanligaste varumärkena i listan (högst fyra).
+   - Inga ×: tryck väljer eller avmarkerar, vald = inverterad. Snabbvalen och sheeten delar samma tillstånd. Ett snabbval visas bara när det ger träffar och inte redan gäller alla.
+2. **Resultatrad:** "N produkter" till vänster. Till höger sortering ("Rekommenderat" + ikon) och vyväljaren masonry / en kolumn (som i Följer, valet hålls under sessionen och delas med Följer).
+   - Tryck på sorteringen öppnar en förankrad meny: **Rekommenderat** (i Sökresultat **Relevans**) · **Lägst pris** · **Högst pris** · **Nyast**. Vald rad har bock. Ingen sortering på hållbarhet förrän det finns riktig data (G4).
+3. **Grid:** masonry (ProductCard M) eller en kolumn (ProductCard L med bokmärke), som Följer.
+4. **Tomläge med filter:** "Inga produkter matchar" (`title2`), "Prova att ta bort något filter." och knappen "Rensa filter" (secondary).
+
+### Filter-sheeten
+Helskärms-Sheet, rubrik "Filter", X till höger (stänger utan att ändra något). Innehållet skrollar, CTA:erna ligger fast.
+1. **Valda filter** (bara när något är valt): pillar med × (här finns plats). Tryck tar bort.
+2. **Skick:** Ny · Begagnat (båda valda som standard, användaren väljer aktivt bort det ena). Är Begagnat valt visas **skick A–F** som pillar under.
+3. **Pris:** två fält (från / till, "kr") och ett reglage med två handtag. Gäller lägsta pris bland de erbjudanden som matchar valet i Skick.
+4. **Visa bara:** I lager · Nedsatt (växlar).
+5. **Storlek** (pillar), **Färg** (rader med färgprov), **Material**, **Varumärke**, **Butik**, **Stil**, **Kön** (bara när listan har mode).
+6. **Hållbarhet:** Hållbarhetsindex 4 eller högre · 3 eller högre (ett val). Döljer produkter som är "Ej redovisat" (G3). Certifikat är inget filter (G5).
+
+**Regler:**
+- Ett filter visas bara när det har minst två värden i den aktuella listan. Kategorin styr ordningen (mode: Storlek, Färg, Kön före Material; hem: Material och Färg först).
+- Varje värde visar antal träffar till höger. Värden med 0 träffar döljs, valda visas alltid.
+- Långa listor (Varumärke, Butik) visar fem värden och "Visa alla (N)".
+- Nederst: **Rensa** (secondary, inaktiv utan val) och **Visa N produkter** (primary). Ger valet inga träffar står det "Inga träffar" och knappen är inaktiv. Valen gäller först när man trycker på Visa.
+- Ingen sökruta för filter (Prisjakt har "Hitta filter"): vi har runt tio filter, inte fyrtio.
+
+### Dialogens tolkning (Sökresultat från dialogen)
+- En rad **över** filterraden: stjärna (`stars`) och chips med det dialogen tolkat, t.ex. "Under 1 000 kr", "Svart", "Begagnat", "I lager". Chipsen är en bekräftelse och går inte att ta bort.
+- Tryck på raden öppnar dialogen där man var. Ändringar görs där ("öka budgeten till 1 500 kr"), så att dialogen har hela sammanhanget.
+- Filter-pillen finns kvar för den som vill snäva in själv. Manuella val visas som vanliga valda pillar och räknas i märket; dialogens tolkning räknas inte.
+- Fas 1+: de manuella valen följer med som kontext när man går tillbaka till dialogen. Fas 0: chipsen är bara visuella.
+- Sökresultat från ett **idékort** har ingen dialog: idéns filter (t.ex. ny, maxpris, material) visas som vanliga valda filter och går att ändra.
+
+### Per skärm
+- **Kategorivy:** "Fråga om …"-pillen ligger kvar överst, filterraden ersätter dagens pill-rad (nivå 3 blir snabbval).
+- **Sökresultat:** filterraden ersätter Alla / Nytt / Begagnat. Begagnat blir snabbval, Nytt (nyheter) blir sorteringen Nyast. Bannern ligger kvar.
+- **Områdesdetalj:** under beskrivning och Följ.
+- **Samlingsdetalj:** filterraden ersätter text-flikarna (Alla, kategorier, stilar, Nytt; kategori och stil finns i sheeten). Rubriken "Produkter · N" ligger kvar och N följer filtret; resultatraden visar då bara sortering och vy. Inget filter i redigeringsläget. Varumärke och Butik visas inte när samlingen är ett företags.
+- **Partnerdetalj:** som Samlingsdetalj under "Produkter · N". Varumärke och Butik visas aldrig.
+
+### Fas och data
+Designen hör till Fas 0. Dummydatan bär i dag pris, ny/begagnat, varumärke, butik, kategori, stil och hållbarhet. Storlek, färg, material, kön, lager och nedsatt kräver attribut som kommer med varianter och erbjudanden i Fas 0.5 (Nedsatt kräver ordinarie pris på erbjudandet). Tills dess döljs de av regeln om minst två värden. 🟡 Beslut vid brief: lägga dummyattribut i Fas 0 eller vänta till Fas 0.5.
 
 ---
 

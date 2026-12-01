@@ -2,6 +2,10 @@
 
 *Status: allt i A1–A9 och B1–B5 är infört i `Kroona_Spec_v1_20.docx` (2026-11-30). Tre extra avvikelser lades också in där: onboarding parkerad, designvärden ersatta av design.md, Dela som platshållare. Skrivet 2026-11-26. Spec v1.19 (`Kroona_Spec_v1_19.docx`, aug 2026) är källan till sanning för vision och krav. Det här dokumentet samlar där appen i Fas 0 har gått förbi eller avviker från Spec, så att Spec kan uppdateras (till v1.20) i en egen session. Detaljerna ligger i `produkt.md`, `ia-karta.md` och `designsystem.md`. Punkter markerade **Beslut** kräver Daniels svar.*
 
+*Avsnitt D och E (nedan) är införda i `Kroona_Spec_v1_21.docx` (2026-11-30). D är besluten, E är texten som fördes in.*
+
+*Avsnitt F (kategoriträd) och G (filter och sortering) är **inte införda** i spec:en än.*
+
 ## A. Preciseringar (Spec bör uppdateras)
 
 | # | Spec säger | Appen i Fas 0 | Förslag |
@@ -28,3 +32,196 @@
 ## C. Orört i Spec (stämmer)
 
 Affärsmodell (CPA, server-side tracking), vision och positionering, begagnat före nytt, Produkt/Återförsäljare/Erbjudande, Fas 1-kraven (konto, tracking, provision, säkerhetsskuld med API-nyckel i klienten).
+
+*Not 2026-11-30: Produkt/Återförsäljare/Erbjudande ändras genom D och E (Organisation och Varumärke tillkommer).*
+
+## D. Datamodell och företagsportal — beslut och riktning (Daniel, 2026-11-30, infört i v1.21)
+
+*Underlag: research-findings-log v26 (affiliatenätverk) och kalkylarket "Kroona – affiliatenätverk och aktörer (mode & hem)". **Fas:** datamodellen (punkt 3–5) hör till **Fas 0.5** — den byggs i Supabase med påhittad data (plan.md, steg B, D och E) men måste hålla för Fas 1. Företagsportalen, nätverkskopplingarna och övergången till direktavtal (punkt 1–2, 5 sista meningen, 6) är **Fas 1**. Inget byggs i Fas 0.*
+
+1. **Två gränssnitt mot samma data.** Konsumentappen och en webbaserad företagsportal. Kroonas egen administration är en separat roll (superadmin) i samma webbapp. Spec avsnitt 8 (Återförsäljardashboard) breddas till **Företagsportal**.
+2. **All administration sker i webbportalen.** Ingen företagsadministration i konsumentappen. Företag kan i framtiden ha ett appkonto för att agera i appen som företag (t.ex. svara på kommentarer, jfr B2), men det är inte administration. Företagens egna samlingar skapas och redigeras i portalen — och Kroonas egna redaktionella (editorial) samlingar på samma sätt.
+3. **Vem får ändra vad (precisering av idebank v7: "produkten ägs kollektivt, handlarverktyget är validering").**
+   - **Företagsprofil** (logga, beskrivning, hållbarhetsdata, butiker, kontakt): företaget redigerar fritt.
+   - **Erbjudanden** (pris, lager, länkar): rättas i källan (flödet). Portalen visar status och fel per produkt; ingen manuell redigering.
+   - **Produkt** (kanonisk post): bara varumärkesägaren får berika den. Återförsäljare validerar men ändrar aldrig Produkten.
+   - **Kroona-admin** får korrigera matchning och kategorisering. Manuella rättelser sparas som överstyrning per fält så att nästa flödesinläsning inte skriver över dem.
+4. **Datamodell: Organisation, roller och Varumärke (ändrar spec avsnitt 3).** I dag är "Återförsäljare" enda företagsentitet. Föreslås:
+   - **Organisation** — kontot och den juridiska parten, med användare. En användare kan tillhöra flera organisationer (t.ex. byrå).
+   - **Varumärke** — egen entitet. Kan vara oägd (skapad från ett flöde) eller ägd ("claimad") av en organisation, som då har rollen **producent**.
+   - **Återförsäljarroll** — organisationen har Erbjudanden.
+   - Täcker: J.Lindeberg (äger varumärket och säljer själv; andra återförsäljares erbjudanden kopplas till samma Produkt), Nordic Nest (återförsäljare med egna märken), och varumärken utan konto som kommer in via nätverksflöden.
+5. **Datakällor per Erbjudande.** Varje Erbjudande har en källa (nätverksflöde, direktflöde, manuell). Alla utklick går via Kroonas redirect med click_id; för nätverkskällor skickas click_id i nätverkets sub-id-fält. Per organisation gäller antingen nätverk eller direktavtal, aldrig båda samtidigt (risk för dubbel provision). Övergång till direktavtal (Fas 1): verifiera ägarskap → direktflöde + spårning installeras → parallell inläsning och ID-kontroll → byt länkstrategi → stäng nätverkskällan.
+6. **Kroona-adminens uppgifter:** företag och varumärken (skapa/ändra/ta bort, koppla till nätverksprogram), statistik från egen klicklogg och nätverkens rapporter, kategorihierarki (taxonomi, ägs bara av Kroona), matchningskö (slå ihop/dela produkter mellan källor), redaktionella samlingar.
+
+**Spec-konsekvens:** utarbetad 2026-11-30 i tråden om datamodell och företagsportal. Färdig text i avsnitt E nedan. Detaljer i `fas05-datamodell.md` och `foretagsportal-ia.md`.
+
+## E. Ändringsförslag till Spec v1.21 — datamodell, tracking och företagsportal (2026-11-30, infört i v1.21)
+
+*Färdig text att föra in i nästa spec-version, avstämd mot v1.20. Bygger på D och på besluten i `fas05-datamodell.md` (1a–1c) och `foretagsportal-ia.md`. Detaljnivån i spec:en hålls låg. Fälttabeller, matchningsregler och skärmlistor stannar i de två dokumenten, som spec:en hänvisar till.*
+
+*Inte med här, eftersom det inte är beslutat: om Kroona ska börja via affiliatenätverk (research v26). Avsnitt 2 och 11 ändras inte på den punkten. Modellen klarar båda vägarna.*
+
+### E1. §2 Byggstrategi — Fas 0.5 och Fas 1
+
+v1.20 har redan Fas 0.5 med steg A–F. **Lägg bara till** under Fas 0.5:
+
+> Steg D och E testas mot en påhittad testbutik på `testbutik.kroona.com` (Loopia): en enkel webbsida med produktsidor, köpknapp och returknapp, så att hela kedjan går att visa i telefonen. Datamodellen beskrivs i `fas05-datamodell.md`.
+
+**Lägg till under Fas 1:** "Företagsportalen byggs (se avsnitt 8)."
+
+### E2. §3 Produkt och UX — datamodellen
+
+**Ersätt "Tre entiteter"** (Produkt, Återförsäljare, Erbjudande) med:
+
+> **Organisation** — företaget och kontot. Har användare (en användare kan tillhöra flera organisationer). En organisation som äger ett varumärke är **producent**, en som säljer via en produktfil är **återförsäljare**, och den kan vara båda. Rollen följer av vad organisationen har och ställs inte in.
+>
+> **Varumärke** — namnet på produkterna. Kan sakna ägare (skapat från en produktfil) eller ägas av en organisation som har gjort anspråk på det och verifierats av Kroona.
+>
+> **Produkt** — varan oberoende av var den säljs. Har en eller flera **varianter** (storlek, färg, eget EAN). Ingen pris- eller skickuppgift.
+>
+> **Erbjudande** — en säljares erbjudande på en produkt: pris, lager, länk, ny eller begagnad. Nya erbjudanden ligger per variant. Varje erbjudande kommer från en **källa** (produktfil direkt från butiken, via nätverk, eller manuellt).
+>
+> Detaljer, fält och fasindelning: `fas05-datamodell.md`.
+
+**Ersätt "Återförsäljare (AF)"-stycket** med en hänvisning till Organisation ovan. Termen återförsäljare/AF lever kvar som roll.
+
+**Lägg till under Begagnat-erbjudande:**
+
+> Varje begagnat erbjudande har **skick A–F enligt Svensk Handels skala** (den Prisjakt använder) och, när det finns, tjänstens egen skicktext. Varje annons lagras för sig. Appen grupperar dem per tjänst ("Sellpy fr. 199 kr") som tidigare. Begagnatannonser visas bara om de matchar en produkt som redan finns i katalogen. Om enstycksvaror (t.ex. hela Sellpys sortiment) ska bli egna produkter prövas när en tjänsts flöde har lästs.
+
+**Detta stänger den flaggade frågan om skickgradering** (v1.15). Kvar att verifiera: att A–F är samma standard som Hållbar E-handels.
+
+**Ersätt "Öppna frågor … produkter som ENDAST finns begagnat"** med:
+
+> En produkt som bara finns begagnad är en vanlig produkt utan nya erbjudanden. Den uppstår oftast när butikerna slutat sälja en produkt som tidigare fanns ny: produkten ligger kvar med sina begagnade erbjudanden.
+
+**Följa (komplettera A6):** man följer **varumärken** och **butiker**, plus samlingar, områden och personer. Alla varumärken går att följa, även de som saknar ägare. Om varumärke och butik är samma företag visas de som en sida.
+
+**Samlingar, "Fas 1 — riktning för databasschema":** ersätt `collections`/`collection_items`/`follows`-skissen med hänvisning till `fas05-datamodell.md`, och märk den som Fas 0.5. Utöver det v1.20 redan säger (typ samling/önskelista, sparade produkter som egen lista): samlingen har en ägare (användare, organisation eller Kroona), rader har position, och följningar gäller varumärke, butik, samling, område och person, inte bara samlingar. Detta stänger "schemajämförelsen" i plan.md och researchloggen.
+
+**"Nyhet"** räknas fram: en produkt är ny i 30 dagar från första inläsningen.
+
+### E3. §4 Onboarding — konto och click_id
+
+**Ändra** "Konto är krav för click_id-koppling och cross-device tracking" till:
+
+> Klick och köp spåras även utan konto, eftersom click_id följer med i länken till butiken. Konto krävs för att knyta ihop köp mellan enheter, och för att samlingar, sparat och följningar ska synka.
+
+**Följdändring i §12:** "Inloggning från dag ett — konto-baserad tracking är robustare än cookies" blir "Server-side tracking från dag ett — klicket loggas hos Kroona, inte i en cookie. Konto knyter ihop enheter."
+
+### E4. §6 Teknisk tracking-arkitektur
+
+**Ändra principen** till:
+
+> **Kroonas klicklogg är alltid server-side och alltid källan till sanning för klick.** Varje utklick går via Kroonas redirect, som sparar klicket med ett click_id. Varifrån köpet rapporteras beror på avtalet:
+> - **Direktavtal:** click_id skickas med i länken (`?cid=`). Butikens kassa rapporterar köpet till Kroonas konverterings-API.
+> - **Via nätverk:** click_id skickas i nätverkets sub-id-fält. Kroona hämtar köpen från nätverkets API och matchar dem mot klicken.
+>
+> En organisation har antingen direktavtal eller nätverk, aldrig båda samtidigt.
+
+**Ändra redirect-adressen** från `kroona.com/go/[af_id]/[product_id]?cid=` till `kroona.com/go/[erbjudande_id]`, eftersom ett erbjudande redan pekar ut både säljare och produkt (och variant). click_id sparas kopplat till kontot när användaren är inloggad, annars utan konto.
+
+**Lägg till regler** för när ett köp godkänns: click_id finns och hör till samma organisation, klicket är högst 30 dagar gammalt, order-id är inte redan rapporterat, anropet har organisationens nyckel. Avvisade rapporter sparas med orsak.
+
+**Lägg till:** provisionssatsen sparas på varje köp, så att en senare avtalsändring inte påverkar gamla köp.
+
+### E5. §8 Återförsäljardashboard → Företagsportal
+
+**Byt rubrik och ersätt avsnittet** med:
+
+> **Företagsportal (Fas 1).** En webbportal för alla företag. Kroonas egen administration är en extra roll i samma portal. Ingen administration sker i konsumentappen.
+>
+> - **Vad man ser** beror på vad organisationen är: producent-delen (varumärken, produkter) och/eller återförsäljar-delen (produktfil, erbjudanden, spårning, klick och köp). Gemensamt: profil, hållbarhet, användare, avtal och fakturor, samlingar.
+> - **Butikens data rättas i butikens fil.** Portalen visar status och fel per rad men låter inte butiken ändra pris, lager eller länk.
+> - **Varumärkets ägare får berika produkten.** Återförsäljare ändrar aldrig produkten.
+> - **Företagsprofilen** redigeras fritt.
+> - **Kroona-admin** hanterar organisationer och varumärken (inklusive anspråk på varumärken och dubbletter), matchningskön, kategorimappning, låsta rättelser, redaktionella samlingar och provision.
+> - **Insikter** (pris och sortiment jämfört med andra butiker) säljs senare och ingår inte i portalens grund.
+>
+> Skärmar per roll: `foretagsportal-ia.md`.
+
+**Onboarding-flödet för AF** behålls, med tillägget att filen kan testas innan den publiceras och att spårningen kan testas med ett testköp.
+
+**Följdändring i §11 (Säljargument):** "Full transparens — dashboard med …" blir "Full transparens — företagsportal med provisions-livscykel, fel per produkt och attributionslogg".
+
+### E6. §9 Produktdata och hållbarhetsindex
+
+**Produktfiler, lägg till:**
+
+> - **Inget eget format.** Butiken använder samma fil som till Prisjakt, PriceRunner eller Google.
+> - **Uppdateringsfrekvens:** ändra "minst dagligen" till **cirka fyra gånger per dygn**, och bara när filen ändrats.
+> - **Samma produkt hos flera butiker** känns igen på EAN eller varumärke + artikelnummer. Utan dem skapas ett förslag i en matchningskö som Kroona går igenom. Produkten visas under tiden som en egen produkt.
+> - **Rangordning mellan källor för produktdata:** Kroonas låsta rättelse, sedan varumärkesägarens fil, sedan DPP, sedan återförsäljares filer (som bara fyller i det som saknas). Varje värde vet vilken källa det kom från.
+
+**Hållbarhetsindex, precisera "baserat på data AF matar in":**
+
+> Företagets index anges av företaget självt. Produktens index anges av varumärkets ägare eller kommer från DPP, aldrig från en återförsäljare. Självrapporterat märks som självrapporterat.
+
+**Begagnat-status, öppen fråga:** stäng. Begagnat är en egenskap hos erbjudandet med skick A–F (se E2). Samma ändring i §13 Feasibility ("Begagnat-status: ingen identifierad branschstandard").
+
+### E7. §10 MVP-scope
+
+v1.20 listar Fas 0.5 i §2. **I "Fas 0 inkluderar inte"**, ändra:
+- "Riktig tracking eller provision" → lägg till "(byggs mot testbutik i Fas 0.5, se avsnitt 2)".
+- "Backend-databas eller API" → lägg till "(Fas 0.5)".
+- "Återförsäljardashboard (kommer i Fas 1)" → "Företagsportal (Fas 1, se avsnitt 8)".
+
+### E8. Det spec:en inte ska ta in
+
+Fälttabellerna, matchningsreglerna, testdatan och skärmlistorna. De ligger i `fas05-datamodell.md` och `foretagsportal-ia.md` och ändras oftare än spec:en.
+
+## F. Kategoriträd — princip och förslag på sikt (2026-11-30, ej infört)
+
+*Underlag: genomgång av PriceRunners och Prisjakts kategoriträd (2026-11-30) och Googles produkttaxonomi (`google_product_category`), som finns i samma produktfil som butikerna skickar till prisjämförelsesajterna. **Fas:** principen och trädet hör till **Fas 0.5** (kategoritabellen fylls i seed-skriptet, steg B). Kategorimappningen i portalen är **Fas 1**. Inget byggs i Fas 0. Principen (F1) är godkänd av Daniel 2026-11-30. Trädet (F2) är ett förslag.*
+
+### F1. Princip (Daniel, 2026-11-30)
+
+1. **Två nivåer i UI.** Kategorikort, sedan Kategorivy. Inga djupare menyer.
+2. **Valfritt djup i data.** Kategoritabellen är redan ett träd där varje kategori har en förälder (`fas05-datamodell.md`), så fler nivåer kan läggas till utan migrering.
+3. **Nivå 3 visas som pillar i Kategorivyn** (t.ex. Ytterkläder › Dunjackor, Parkas, Regnjackor). Pillarna visas bara om de ger träffar, som i dag.
+4. **En underkategori läggs till när katalogen bär den.** Tumregel runt 50 produkter. Exakt gräns sätts när det finns riktig data.
+5. **Kön och ålder är filter, inte grenar.** Samma som PriceRunner.
+6. **Rum täcks av Områden**, inte av kategoriträdet.
+7. **Begagnat är ingen kategori** (redan låst): det är en egenskap hos erbjudandet.
+8. **Varje Kroona-kategori pekar på ett eller flera Google-kategori-id.** Då mappas de flesta rader automatiskt från butikens fil. Resten hamnar i kategorimappningen i portalen (Fas 1). Butikens `product_type` och Prisjakts djupare nivåer är underlag för vilka pillar (nivå 3) som behövs och vad de ska heta.
+
+**Varför inte Prisjakts djup (4+ nivåer):** Prisjakt jämför identiska produkter på specifikationer, och varje löv har egna filter (liter och watt för en airfryer). Mode och hem filtreras på samma få saker i hela trädet (storlek, färg, material, pris, stil), och fyra tryck innan första produkten passar inte upptäckt i mobilen.
+
+### F2. Förslag på träd på sikt (nivå 1 › nivå 2)
+
+**Mode**
+- **Kläder** › Toppar & t-shirts, Skjortor & blusar, Tröjor & stickat, Hoodies & sweatshirts, Ytterkläder, Byxor & jeans, Shorts, Klänningar & kjolar, Kostym & kavaj, Underkläder & sov, Badkläder, Träningskläder
+- **Skor** › Sneakers, Kängor & boots, Finskor, Sandaler, Tofflor
+- **Väskor** › Handväskor, Ryggsäckar, Plånböcker, Resväskor
+- **Accessoarer** › Smycken, Klockor, Solglasögon, Mössor & kepsar, Halsdukar & sjalar, Handskar, Bälten
+
+**Hem**
+- **Möbler** › Soffor, Fåtöljer, Stolar, Bord, Förvaring, Sängar
+- **Belysning**
+- **Textil** › Mattor, Gardiner, Kuddar & plädar, Sängkläder
+- **Dekor** › Vaser, Ljus & ljusstakar, Tavlor & speglar, Krukor
+- **Kök & servering**
+
+Mode och Hem är grupper i datan, inte kort i appen.
+
+**Avvikelse från datamodellen i dag:** `fas05-datamodell.md` har Belysning, Mattor, Textil och Dekor *under* Möbler. Förslaget lyfter dem till egen nivå 1, som hos PriceRunner, så att Möbler inte blir en slaskkategori när katalogen växer. **Beslut:** ändra i `fas05-datamodell.md` innan seed-skriptet skrivs?
+
+**Elektronik (Daniel, 2026-11-30): avvaktar.** Ligger kvar som testkategori i demot (B3) och ingår inte i trädet på sikt förrän det är beslutat. Daniel har en ingång till ett företag som säljer Apple-produkter, en möjlig framtida aktör om kategorin öppnas.
+
+*Motivering om kategorin öppnas:* målgruppen är inte de som redan vet vilken modell de vill ha (där vinner prisjämförelsen), utan de som behöver hjälp att förstå vad de behöver. Där är Hitta-dialogen Kroonas fördel ("räcker en MacBook Air för det jag gör?"). Två saker att ta hänsyn till: neutraliteten måste märkas extra tydligt, eftersom råd om få och jämförbara modeller snabbt avslöjar om de lutar mot det dyraste, och begagnat och renoverat är ett naturligt svar i dialogen ("du behöver inte den nya"), i linje med begagnat före nytt.
+
+**Spec-konsekvens:** §3 (Produkt och UX) får en kort beskrivning av F1. Trädet i F2 hålls utanför spec:en, eftersom det ändras oftare, och läggs i `fas05-datamodell.md` när det är beslutat.
+
+## G. Filter och sortering i produktlistor (Daniel, 2026-12-01, ej infört)
+
+*Underlag: genomgång av Prisjakts filtrering (2026-12-01). Design i `wireframes.md` §10, `designsystem.md` §26 och `design.md` §8n. **Fas:** designen hör till Fas 0; filter som kräver varianter och erbjudandedata (storlek, färg, material, kön, lager, nedsatt) får riktig data i Fas 0.5.*
+
+1. **Kombinerbara filter i produktlistor.** En Filter-pill med antal valda öppnar en sheet med filter. Snabbval i samma rad: **Begagnat, Nedsatt och I lager** på alla produktlistor, plus nivå 3 i Kategorivy (F1). *Varför pris får plats:* Kroona ska vara en tjänst för alla, och pris är en viktig faktor. Först när många använder tjänsten kan den få fler att göra små, men mer medvetna val.
+2. **Begagnat väljs aktivt.** Användaren bestämmer själv om begagnade resultat ska med. Begagnat är fortfarande en egenskap hos erbjudandet (E2), och skick A–F blir ett filter när Begagnat är valt.
+3. **Hållbarhetsfiltret** (index 4 eller högre / 3 eller högre) döljer produkter som är "Ej redovisat". Avsiktligt, i linje med B1.
+4. **Ingen sortering på hållbarhet** förrän det finns riktig data att gå på. Sortering i Fas 0: Rekommenderat (Relevans i sök), Lägst pris, Högst pris, Nyast.
+5. **Certifikat är inget filter.** De ska däremot påverka hållbarhetsindexet på något sätt. Hur är öppet (hör till "Så räknar vi" och spec §9).
+6. **Dialogens tolkning** visas som chips i träfflistan. De går inte att ta bort; ändringar görs i dialogen, så att AI:n har hela sammanhanget.
+
+**Spec-konsekvens:** §3 får en kort beskrivning av filter och snabbval. §9 får en öppen punkt om hur certifikat påverkar indexet. **Datamodell:** Nedsatt kräver ordinarie pris på erbjudandet; kontrollera i `fas05-datamodell.md`.

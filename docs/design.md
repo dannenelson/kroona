@@ -276,6 +276,25 @@ Byggd i `app/product/[id].tsx` med delar i `components/product/` (SaveButton, Fa
 - **Pull-to-refresh** ger ny blandning. Inget tomt utrymme bakom flikfältet (`tabBarSpace`).
 - **Tomläge:** "Följ något som du gillar" (`title2`), undertext (`body`, `textSecondary`), fyra områdeskort (`AreaGrid`), "Se alla områden" (Button primary, `cta`). Inga pillar eller vyväljare.
 
+## 8n. Filter och sortering (designunderlag 2026-12-01, ej byggt)
+Skärmarna i `wireframes.md` §10, komponenterna i `designsystem.md` §26. Alla värden 🔵 tills de prövats på enhet.
+
+| Token | Värde |
+|---|---|
+| `filterRow.height` | 36 (Pill `filter`), `gap` 8 (`spacing.sm`) |
+| Avstånd | skärmens innehåll → filterrad `spacing.lg` 16 · filterrad → resultatrad `spacing.xs` 4 · resultatrad → grid `spacing.sm` 8 · dialogchips → filterrad `spacing.sm` 8 |
+| `countBadge` | 18, `micro` 600, yta `bg`, text `textPrimary`, 6 px efter "Filter" |
+| `resultBar.height` | 44; sortering `label` + `sort` 16, träffyta 44 |
+| `filterSheet.row` | 44; val-cirkel 28; antal `caption` `textTertiary` |
+| `filterSheet.section` | rubrik `headline`, `spacing.md` till värdena, `spacing.xl` + `sep` mellan sektioner |
+| `filterSheet.chip` | Pill 34, `gap` 8, radbryts |
+| `filterSheet.swatch` | 20, 1 px `border` |
+| `filterSheet.showAllAfter` | 5 värden |
+| `rangeSlider` | spår 4 (`surfaceRaised`), spann `textPrimary`, handtag 28 (`textPrimary`, skugga `glassButton`), träffyta 44, steg 100 kr |
+| `dialogChips` | höjd 28, `surface` + 1 px `border`, `label` `textSecondary`, `stars` 16 |
+
+**Rörelse:** sheeten som §8h. Värden växlar direkt. Siffran i "Visa N produkter" byts utan räkneanimation (lugnt). CountBadge poppar när antalet ökar. Minska rörelse: inga pop.
+
 ## 8h. Sheet, Button och Snackbar (brief 33, godkänt 2026-11-20)
 - **Knappar är aldrig fullbreddsrader** (utom i listor). CTA = `Button` (`components/Button.tsx`): pill som följer sitt innehåll, centrerad, minst `control.ctaHeight` 56 hög, `headline` (17/600), sidmarginal `control.ctaPaddingX` 28 (sänkt från 44 i brief 39 så att två CTA:er ryms på en rad). **primary** = ljus yta (`textPrimary`, text i `bg`), **secondary** = tonad yta (`pressed`). Kompakt storlek (`control.compactHeight` 36) för t.ex. snackbarens åtgärd. Tryckrespons som korten (`useCardPress`), lätt haptik, inaktiv = `disabledOpacity`.
 - **Sheet** (`components/Sheet.tsx`, `useSheet()`): helskärmslager på rotnivå, ingen RN Modal. Blur (`edgeBlur.menuBackdropIntensity`) + `sheetScrim` (kraftigare än kontextmenyns `scrim`, brief 34: skärmen under ska bara anas; ljust tema = ljus slöja). Mini-stack `open/push/pop/close`; header med glasknappar 44: **X alltid till höger** (stänger hela flödet), **tillbaka-chevron till vänster** i senare steg, centrerad titel (`headline`) med lika breda sidor så att den står still mellan stegen. Innehåll via `<SheetContent footer={<Button/>}>`: CTA centrerad nederst (40 px eller safe area) och ovanför tangentbordet. Öppna/stäng: tonar och stiger `motion.sheet.rise` (`open` 280 / `close` 220 ms); stegbyte tonar och glider `stepShift` (220 ms); Minska rörelse: bara tonning. Stängs med X, Androids bakåt och swipe nedåt (`motion.sheet.dismissDistance`); steg med skrollande lista sätter `swipeToClose: false`.
@@ -300,9 +319,12 @@ Varje delad komponent har uttryckligen: **variant** (visuell avsikt), **size** (
 - Typsnitt laddas med `expo-font` via `@expo-google-fonts`-paketen (Familjen Grotesk 600/700, Google Sans Flex 400/500/600).
 - **Migrering:** nuvarande kod har `#0f0f0e` och bara Google Sans Flex (400/500/700). Färgerna migreras i steg 1a och Familjen Grotesk läggs till för rubriker.
 
-## 11. Filter och pillar ✅
-- **Filtrering** görs med **text-flikar med understrykning** (Pinterest-mönstret), 44 px höga. Gäller Följer och Samlingsdetalj. **Undantag Hem (brief 46):** filterpillar (`FilterPills`, Pill i storleken `filter`, 36 hög, 8 mellan, vald inverterad, selection-haptik, horisontell scroll).
-- **Pillar** byter innehåll överst på en skärm (vad skärmen handlar om), som Spotify. Används tills vidare **bara överst på Hem** (t.ex. Allt · Mode · Heminredning). Text-flikar snävar in en lista inom ett innehåll. Känns gränsen otydlig när det är byggt slås de ihop. 🔵
+## 11. Filter, pillar och flikar ✅ (uppdaterat 2026-12-01)
+- **Produktlistor** (Kategorivy, Sökresultat, Områdes-, Samlings- och Partnerdetalj) filtreras med **filterraden** (Filter-pill + snabbval) och **Filter-sheeten**, se §8n och `designsystem.md` §26.
+- **Pillar** (`FilterPills`, Pill `filter`, 36 hög, 8 mellan, vald inverterad, selection-haptik, horisontell scroll) används i filterraden och överst på Hem och Följer.
+- **Text-flikar** (44, understrykning) **filtrerar inte**: de växlar mellan olika listvyer på samma skärm (Sparat: Mina samlingar | Följer).
+
+*Ersätter 2026-11-18: "Filtrering görs med text-flikar … Pillar byter innehåll".*
 
 ## 🟡 Öppet
 0. ~~UI-typsnitt~~ ✅ Google Sans Flex vald 2026-11-18
