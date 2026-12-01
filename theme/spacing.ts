@@ -262,3 +262,12 @@ export const typingDots = {
   cycle: 1000,
   dimOpacity: 0.35,
 } as const;
+
+/** ScreenHeader (brief 83): rubriken spacing.sm under toppbaren, och den fasta
+ *  toppen har spacing.sm luft under sig innan kantblurren tar vid. */
+export const screenHeader = {
+  titleTop: spacing.sm,
+  bottom: spacing.sm,
+  /** Toningen under den fasta toppen (bakgrund → genomskinligt, med kantblur). */
+  fade: spacing.xl,
+} as const;

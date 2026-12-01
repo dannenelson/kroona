@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { makeStyles, typography, spacing, homeHeader } from '../theme';
+import { makeStyles, typography, spacing, homeHeader, screenHeader } from '../theme';
 import TopBar from './TopBar';
 
 type Props = {
@@ -40,7 +40,7 @@ export default function ScreenHeader({ title, children, action }: Props) {
 const useStyles = makeStyles((t) => ({
   body: {
     paddingHorizontal: spacing.screenMargin,
-    paddingTop: spacing.sm,
+    paddingTop: screenHeader.titleTop,
     gap: spacing.md,
   },
   titleRow: {

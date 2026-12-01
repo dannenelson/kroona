@@ -7,7 +7,7 @@ import { ScrollView, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, spacing, filterList } from '../../theme';
-import EdgeFade from '../../components/EdgeFade';
+import FixedTop, { useFixedTop } from '../../components/FixedTop';
 import ScreenHeader from '../../components/ScreenHeader';
 import FilteredProducts from '../../components/FilteredProducts';
 import Pill from '../../components/Pill';
@@ -26,6 +26,8 @@ export default function CategoryScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  // Fast tillbaka, rubrik och Fråga AI (brief 83).
+  const top = useFixedTop();
   const styles = useStyles();
   const category = getCategory(id);
   const products = useMemo(() => (category ? getCategoryProducts(category) : []), [category]);
@@ -41,8 +43,11 @@ export default function CategoryScreen() {
 
   return (
     <View style={styles.container}>
-      {/* Innehållet skrollar bakom statusfältet under den gemensamma kantblurren (EdgeFade). */}
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: insets.top, paddingBottom: insets.bottom + spacing.xxl }}>
+      {/* Innehållet skrollar in bakom den fasta toppen (brief 83). */}
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: top.height, paddingBottom: insets.bottom + spacing.xxl }}>
+        <FilteredProducts filters={filters} style={styles.list} />
+      </ScrollView>
+      <FixedTop onHeight={top.setHeight}>
         <ScreenHeader
           title={category.name}
           action={
@@ -56,10 +61,7 @@ export default function CategoryScreen() {
             </Pill>
           }
         />
-
-        <FilteredProducts filters={filters} style={styles.list} />
-      </ScrollView>
-      <EdgeFade position="top" />
+      </FixedTop>
     </View>
   );
 }

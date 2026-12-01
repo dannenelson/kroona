@@ -10,7 +10,7 @@ import Constants from 'expo-constants';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, useTheme, spacing, type ThemePreference } from '../theme';
 import ScreenHeader from '../components/ScreenHeader';
-import EdgeFade from '../components/EdgeFade';
+import FixedTop, { useFixedTop } from '../components/FixedTop';
 import SegmentedIcons from '../components/SegmentedIcons';
 import Toggle from '../components/Toggle';
 import { GroupedRow, GroupedSection } from '../components/GroupedList';
@@ -31,6 +31,8 @@ const NOTIFICATION_SETTINGS = [
 export default function SettingsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  // Fast tillbaka och rubrik (brief 83).
+  const top = useFixedTop();
   const styles = useStyles();
   const { preference, setPreference } = useTheme();
   const [toggles, setToggles] = useState<Record<string, boolean>>(() =>
@@ -40,12 +42,11 @@ export default function SettingsScreen() {
 
   return (
     <View style={styles.container}>
-      {/* Innehållet skrollar bakom statusfältet under kantblurren (brief 82: ingen hård kant). */}
+      {/* Innehållet skrollar in bakom den fasta toppen (brief 83). */}
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingTop: insets.top, paddingBottom: insets.bottom + spacing.xxl }}
+        contentContainerStyle={{ paddingTop: top.height, paddingBottom: insets.bottom + spacing.xxl }}
       >
-        <ScreenHeader title="Inställningar" />
         <View style={styles.sections}>
           <GroupedSection title="Utseende">
             <GroupedRow
@@ -81,7 +82,9 @@ export default function SettingsScreen() {
           ) : null}
         </View>
       </ScrollView>
-      <EdgeFade position="top" />
+      <FixedTop onHeight={top.setHeight}>
+        <ScreenHeader title="Inställningar" />
+      </FixedTop>
     </View>
   );
 }

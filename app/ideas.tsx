@@ -4,26 +4,29 @@ import { ScrollView, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, spacing } from '../theme';
 import ScreenHeader from '../components/ScreenHeader';
-import EdgeFade from '../components/EdgeFade';
+import FixedTop, { useFixedTop } from '../components/FixedTop';
 import IdeaCard from '../components/IdeaCard';
 import { IDEAS } from '../data/ideas';
 
 export default function IdeasScreen() {
   const insets = useSafeAreaInsets();
+  // Fast tillbaka och rubrik (brief 83).
+  const top = useFixedTop();
   const { width } = useWindowDimensions();
   const styles = useStyles();
   return (
     <View style={styles.container}>
-      {/* Innehållet skrollar bakom statusfältet under kantblurren (brief 82: ingen hård kant). */}
-      <ScrollView contentContainerStyle={{ paddingTop: insets.top, paddingBottom: insets.bottom + spacing.xxl }}>
-        <ScreenHeader title="Idéer för dig" />
+      {/* Innehållet skrollar in bakom den fasta toppen (brief 83). */}
+      <ScrollView contentContainerStyle={{ paddingTop: top.height, paddingBottom: insets.bottom + spacing.xxl }}>
         <View style={styles.list}>
           {IDEAS.map((idea) => (
             <IdeaCard key={idea.id} idea={idea} width={width - spacing.screenMargin * 2} />
           ))}
         </View>
       </ScrollView>
-      <EdgeFade position="top" />
+      <FixedTop onHeight={top.setHeight}>
+        <ScreenHeader title="Idéer för dig" />
+      </FixedTop>
     </View>
   );
 }

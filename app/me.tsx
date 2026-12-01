@@ -13,13 +13,14 @@ import { useFollowedCollections } from '../context/FollowedCollectionsContext';
 import { useFollowedPeople } from '../context/FollowedPeopleContext';
 import { ALL_SAVED_ID } from '../context/UserCollectionsContext';
 import TopBar from '../components/TopBar';
-import EdgeFade from '../components/EdgeFade';
+import FixedTop, { useFixedTop } from '../components/FixedTop';
 import Avatar from '../components/Avatar';
 import { GroupedRow, GroupedSection } from '../components/GroupedList';
 
 export default function MeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const top = useFixedTop();
   const styles = useStyles();
   const { savedProducts } = useSavedProducts();
   const { followedCollectionIds } = useFollowedCollections();
@@ -28,12 +29,11 @@ export default function MeScreen() {
 
   return (
     <View style={styles.container}>
-      {/* Allt skrollar bakom statusfältet under kantblurren (brief 82: ingen hård kant). */}
+      {/* Innehållet skrollar in bakom den fasta tillbaka-knappen (brief 83). */}
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingTop: insets.top, paddingBottom: insets.bottom + spacing.xxl }}
+        contentContainerStyle={{ paddingTop: top.height, paddingBottom: insets.bottom + spacing.xxl }}
       >
-        <TopBar left={{ name: 'back-arrow', accessibilityLabel: 'Tillbaka', onPress: () => router.back() }} />
         <View style={styles.content}>
           <View style={styles.head}>
             <Avatar initial={DUMMY_USER.initials} size={profileAvatar} />
@@ -65,7 +65,9 @@ export default function MeScreen() {
           </GroupedSection>
         </View>
       </ScrollView>
-      <EdgeFade position="top" />
+      <FixedTop onHeight={top.setHeight}>
+        <TopBar left={{ name: 'back-arrow', accessibilityLabel: 'Tillbaka', onPress: () => router.back() }} />
+      </FixedTop>
     </View>
   );
 }

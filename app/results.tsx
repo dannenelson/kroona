@@ -24,7 +24,7 @@ import { getProductsForFilter } from '../lib/catalog';
 import { useProductFilters } from '../hooks/useProductFilters';
 import { ideaFilterState, parseFilterState } from '../lib/productFilters';
 import ScreenHeader from '../components/ScreenHeader';
-import EdgeFade from '../components/EdgeFade';
+import FixedTop, { useFixedTop } from '../components/FixedTop';
 import { PRODUCTS } from '../data/products';
 
 type Params = { q?: string; idea?: string; dialog?: string; filters?: string };
@@ -38,6 +38,7 @@ export default function ResultsScreen() {
 function Results({ params }: { params: Params }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const top = useFixedTop();
   const { colors } = useTheme();
   const styles = useStyles();
 
@@ -67,34 +68,11 @@ function Results({ params }: { params: Params }) {
 
   return (
     <View style={styles.container}>
-      {/* Allt skrollar bakom statusfältet under kantblurren (brief 80, som Kategorivy). */}
+      {/* Innehållet skrollar in bakom den fasta toppen: tillbaka och fält eller rubrik (brief 83). */}
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingTop: insets.top, paddingBottom: insets.bottom + spacing.xxl }}
+        contentContainerStyle={{ paddingTop: top.height, paddingBottom: insets.bottom + spacing.xxl }}
       >
-        {fromDialog ? (
-          // Tillbaka går till dialogen där man var (den ligger under i stacken).
-          <ScreenHeader title="Förslag från dialogen" />
-        ) : (
-        <View style={styles.topRow}>
-          <IconButton name="back-arrow" tone="theme" accessibilityLabel="Tillbaka" onPress={() => router.back()} />
-          {/* Sök om (brief 54): sökläget ERSÄTTER resultatet, och den nya sökningen
-              ersätter i sin tur sökläget, så att tillbaka går dit man var före
-              första sökningen. "Avbryt" i sökläget återställer detta resultat. */}
-          <AskBar
-            inline
-            icon="search"
-            value={term}
-            style={styles.field}
-            onPress={() =>
-              router.replace({
-                pathname: '/search',
-                params: idea ? { q: term, fromIdea: idea.id } : { q: term, fromQ: term },
-              })
-            }
-          />
-        </View>
-        )}
         {all.length === 0 ? (
           <View style={styles.empty}>
             <Text style={styles.emptyTitle}>Inga träffar på ”{term}”</Text>
@@ -127,7 +105,31 @@ function Results({ params }: { params: Params }) {
           </>
         )}
       </ScrollView>
-      <EdgeFade position="top" />
+      <FixedTop onHeight={top.setHeight}>
+        {fromDialog ? (
+          // Tillbaka går till dialogen där man var (den ligger under i stacken).
+          <ScreenHeader title="Förslag från dialogen" />
+        ) : (
+        <View style={styles.topRow}>
+          <IconButton name="back-arrow" tone="theme" accessibilityLabel="Tillbaka" onPress={() => router.back()} />
+          {/* Sök om (brief 54): sökläget ERSÄTTER resultatet, och den nya sökningen
+              ersätter i sin tur sökläget, så att tillbaka går dit man var före
+              första sökningen. "Avbryt" i sökläget återställer detta resultat. */}
+          <AskBar
+            inline
+            icon="search"
+            value={term}
+            style={styles.field}
+            onPress={() =>
+              router.replace({
+                pathname: '/search',
+                params: idea ? { q: term, fromIdea: idea.id } : { q: term, fromQ: term },
+              })
+            }
+          />
+        </View>
+        )}
+      </FixedTop>
     </View>
   );
 }

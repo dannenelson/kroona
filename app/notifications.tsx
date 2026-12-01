@@ -9,7 +9,7 @@ import { makeStyles, useTheme, typography, spacing, radius, iconSize, touchTarge
 import { useNotifications } from '../context/NotificationsContext';
 import type { AppNotification } from '../data/notifications';
 import ScreenHeader from '../components/ScreenHeader';
-import EdgeFade from '../components/EdgeFade';
+import FixedTop, { useFixedTop } from '../components/FixedTop';
 import Icon from '../components/Icon';
 
 const GROUPS: { key: AppNotification['group']; title: string }[] = [
@@ -19,6 +19,8 @@ const GROUPS: { key: AppNotification['group']; title: string }[] = [
 
 export default function NotificationsScreen() {
   const insets = useSafeAreaInsets();
+  // Fast tillbaka och rubrik (brief 83).
+  const top = useFixedTop();
   const styles = useStyles();
   const { colors } = useTheme();
   const { notifications, markAllRead } = useNotifications();
@@ -27,12 +29,11 @@ export default function NotificationsScreen() {
 
   return (
     <View style={styles.container}>
-      {/* Innehållet skrollar bakom statusfältet under kantblurren (brief 82: ingen hård kant). */}
+      {/* Innehållet skrollar in bakom den fasta toppen (brief 83). */}
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingTop: insets.top, paddingBottom: insets.bottom + spacing.xxl }}
+        contentContainerStyle={{ paddingTop: top.height, paddingBottom: insets.bottom + spacing.xxl }}
       >
-        <ScreenHeader title="Notiser" />
         {notifications.length === 0 ? (
           <View style={styles.empty}>
             <Icon name="notification" color={colors.textTertiary} size={iconSize.lg * 2} />
@@ -76,7 +77,9 @@ export default function NotificationsScreen() {
           })
         )}
       </ScrollView>
-      <EdgeFade position="top" />
+      <FixedTop onHeight={top.setHeight}>
+        <ScreenHeader title="Notiser" />
+      </FixedTop>
     </View>
   );
 }

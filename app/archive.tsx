@@ -10,7 +10,7 @@ import { makeStyles, useTheme, typography, spacing, iconSize, touchTarget, motio
 import { useArchive } from '../context/ArchiveContext';
 import { archiveDay, type ArchiveDay, type ArchiveEntry } from '../lib/archive';
 import ScreenHeader from '../components/ScreenHeader';
-import EdgeFade from '../components/EdgeFade';
+import FixedTop, { useFixedTop } from '../components/FixedTop';
 import FilterPills from '../components/FilterPills';
 import ArchiveRow from '../components/ArchiveRow';
 import Icon from '../components/Icon';
@@ -29,6 +29,8 @@ const matches = (e: ArchiveEntry, f: Filter) =>
 
 export default function ArchiveScreen() {
   const insets = useSafeAreaInsets();
+  // Fast tillbaka, rubrik och pillar (brief 83).
+  const top = useFixedTop();
   const styles = useStyles();
   const { colors } = useTheme();
   const { entries, remove, clear } = useArchive();
@@ -44,12 +46,11 @@ export default function ArchiveScreen() {
 
   return (
     <View style={styles.container}>
-      {/* Innehållet skrollar bakom statusfältet under kantblurren (brief 82: ingen hård kant). */}
+      {/* Innehållet skrollar in bakom den fasta toppen (brief 83): tillbaka, rubrik och pillar. */}
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingTop: insets.top, paddingBottom: insets.bottom + spacing.xxl }}
+        contentContainerStyle={{ paddingTop: top.height, paddingBottom: insets.bottom + spacing.xxl }}
       >
-        <ScreenHeader title="Arkiv" />
         {entries.length === 0 ? (
           <View style={styles.empty}>
             <Icon name="history" color={colors.textTertiary} size={iconSize.lg * 2} />
@@ -57,9 +58,6 @@ export default function ArchiveScreen() {
           </View>
         ) : (
           <>
-            <View style={styles.toolbar}>
-              <FilterPills items={FILTERS} selected={filter} onSelect={setFilter} style={styles.pills} />
-            </View>
             {DAYS.map(({ key, title }) => {
               const items = shown.filter((e) => archiveDay(e.at, now) === key);
               if (items.length === 0) return null;
@@ -86,7 +84,14 @@ export default function ArchiveScreen() {
           </>
         )}
       </ScrollView>
-      <EdgeFade position="top" />
+      <FixedTop onHeight={top.setHeight}>
+        <ScreenHeader title="Arkiv" />
+        {entries.length > 0 ? (
+          <View style={styles.toolbar}>
+            <FilterPills items={FILTERS} selected={filter} onSelect={setFilter} style={styles.pills} />
+          </View>
+        ) : null}
+      </FixedTop>
     </View>
   );
 }

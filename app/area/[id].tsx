@@ -7,7 +7,7 @@ import { ScrollView, Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, typography, spacing, filterList } from '../../theme';
-import EdgeFade from '../../components/EdgeFade';
+import FixedTop, { useFixedTop } from '../../components/FixedTop';
 import ScreenHeader from '../../components/ScreenHeader';
 import FilteredProducts from '../../components/FilteredProducts';
 import Pill from '../../components/Pill';
@@ -19,6 +19,7 @@ import { useFollowedCollections } from '../../context/FollowedCollectionsContext
 export default function AreaScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
+  const top = useFixedTop();
   const styles = useStyles();
   const { isFollowed, toggleFollowed } = useFollowedCollections();
   const area = AREAS.find((a) => a.id === id);
@@ -37,19 +38,22 @@ export default function AreaScreen() {
 
   return (
     <View style={styles.container}>
-      {/* Innehållet skrollar bakom statusfältet under den gemensamma kantblurren (EdgeFade). */}
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: insets.top, paddingBottom: insets.bottom + spacing.xxl }}>
-        <ScreenHeader title={area.name}>
+      {/* Innehållet skrollar in bakom den fasta toppen (brief 83). */}
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: top.height, paddingBottom: insets.bottom + spacing.xxl }}>
+        {/* Beskrivning och Följ skrollar med; tillbaka och rubrik ligger fast (brief 83). */}
+        <View style={styles.intro}>
           <Text style={styles.description}>{area.description}</Text>
           <View style={styles.metaRow}>
             <Pill variant="filled" selected={followed} onPress={() => toggleFollowed(area.id)}>
               {followed ? 'Följer' : 'Följ'}
             </Pill>
           </View>
-        </ScreenHeader>
+        </View>
         <FilteredProducts filters={filters} style={styles.list} />
       </ScrollView>
-      <EdgeFade position="top" />
+      <FixedTop onHeight={top.setHeight}>
+        <ScreenHeader title={area.name} />
+      </FixedTop>
     </View>
   );
 }
@@ -58,6 +62,10 @@ const useStyles = makeStyles((t) => ({
   container: {
     flex: 1,
     backgroundColor: t.colors.bg,
+  },
+  intro: {
+    paddingHorizontal: spacing.screenMargin,
+    gap: spacing.md,
   },
   description: {
     ...typography.body,

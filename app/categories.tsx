@@ -8,7 +8,7 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, spacing, radius, findCards } from '../theme';
 import { CATEGORIES } from '../data/categories';
-import EdgeFade from '../components/EdgeFade';
+import FixedTop, { useFixedTop } from '../components/FixedTop';
 import ScreenHeader from '../components/ScreenHeader';
 import EditorialCard from '../components/EditorialCard';
 
@@ -18,6 +18,8 @@ const SORTED = [...CATEGORIES].sort((a, b) => a.name.localeCompare(b.name, 'sv')
 export default function CategoriesScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  // Fast tillbaka och rubrik (brief 83).
+  const top = useFixedTop();
   const { width } = useWindowDimensions();
   const styles = useStyles();
   // Samma bildformat som på Hitta (findCards.category), bredden delad på tre.
@@ -25,9 +27,8 @@ export default function CategoriesScreen() {
   const cardHeight = (cardWidth * findCards.category.height) / findCards.category.width;
   return (
     <View style={styles.container}>
-      {/* Innehållet skrollar bakom statusfältet under den gemensamma kantblurren (EdgeFade). */}
-      <ScrollView contentContainerStyle={{ paddingTop: insets.top, paddingBottom: insets.bottom + spacing.xxl }}>
-        <ScreenHeader title="Kategorier" />
+      {/* Innehållet skrollar in bakom den fasta toppen (brief 83). */}
+      <ScrollView contentContainerStyle={{ paddingTop: top.height, paddingBottom: insets.bottom + spacing.xxl }}>
         <View style={styles.grid}>
           {SORTED.map((c) => (
             <EditorialCard
@@ -41,7 +42,9 @@ export default function CategoriesScreen() {
           ))}
         </View>
       </ScrollView>
-      <EdgeFade position="top" />
+      <FixedTop onHeight={top.setHeight}>
+        <ScreenHeader title="Kategorier" />
+      </FixedTop>
     </View>
   );
 }
