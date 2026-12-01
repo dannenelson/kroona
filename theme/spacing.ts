@@ -253,12 +253,12 @@ export const dialogInput = {
   maxLines: 4,
 } as const;
 
-/** Skriver-indikatorn i dialogen (brief 81): punkter 8 med 4 emellan, hopp 4 px,
- *  cykel 1 s; Minska rörelse pulserar opaciteten ned till dimOpacity. */
+/** Skriver-indikatorn i dialogen (brief 81, mindre i brief 82): punkter 6 med 3
+ *  emellan, hopp 3 px, cykel 1 s; Minska rörelse pulserar opaciteten ned till dimOpacity. */
 export const typingDots = {
-  size: 8,
-  gap: 4,
-  jump: 4,
+  size: 6,
+  gap: 3,
+  jump: 3,
   cycle: 1000,
   dimOpacity: 0.35,
 } as const;

@@ -8,9 +8,10 @@
 // Kantblur (brief 80): meddelandena skrollar bakom toppen (tillbaka och
 // avgränsning) och bakom inmatningsfältet nederst, med EdgeFade topp och botten
 // (botten som flikfältets). Listan har marginaler som motsvarar topp och fält.
-import { Component, ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { Component, ReactNode, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import {
-  FlatList,
+  Keyboard,
+  ScrollView,
   KeyboardAvoidingView,
   Platform,
   Text,
@@ -102,7 +103,15 @@ export default function DialogScreen() {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const styles = useStyles();
-  const listRef = useRef<FlatList>(null);
+  const listRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  // Skrollposition (brief 82, som ChatGPT och Claude-appen): den senast skickade
+  // frågan (ankaret) hamnar överst under toppen, och listan står still medan
+  // svaret växer fram. Luft i botten gör att det går även när svaret är kort.
+  const [viewportHeight, setViewportHeight] = useState(0);
+  const [messagesHeight, setMessagesHeight] = useState(0);
+  const [anchorId, setAnchorId] = useState<string | null>(null);
+  const [anchorY, setAnchorY] = useState<number | null>(null);
+  const pendingScroll = useRef<{ animated: boolean } | null>(null);
   // Höjd på toppen och fältet: listans marginaler, så att allt kan skrollas fram (brief 80).
   const [topHeight, setTopHeight] = useState(0);
   const [inputHeight, setInputHeight] = useState(0);
@@ -133,6 +142,13 @@ export default function DialogScreen() {
     lastSaved.current = saved.messages;
     setResumedScope(saved.scope);
     setMessages(saved.messages);
+    // Sparad dialog: den senaste frågan överst, som efter en skickad fråga.
+    const lastQuestion = [...saved.messages].reverse().find((m) => m.role === 'user');
+    if (lastQuestion) {
+      setAnchorId(lastQuestion.id);
+      setAnchorY(null);
+      pendingScroll.current = { animated: false };
+    }
   }, [params.id, archiveReady, getDialog]);
   const scopeParam = typeof params.scope === 'string' && params.scope.trim() ? params.scope.trim() : undefined;
   const scope = resumedScope ?? scopeParam;
@@ -156,6 +172,11 @@ export default function DialogScreen() {
 
     const id = genId();
     setReplyId(id);
+    // Tangentbordet stängs (brief 82): svaret får mer plats. Frågan läggs överst.
+    Keyboard.dismiss();
+    setAnchorId(userMessage.id);
+    setAnchorY(null);
+    pendingScroll.current = { animated: true };
     setMessages(nextMessages);
     setInputText('');
     setLoading(true);
@@ -223,6 +244,67 @@ export default function DialogScreen() {
     ? [...messages, { id: replyId, role: 'assistant', text: '', typing: true }]
     : messages;
 
+  // Luften i botten: innehållet räcker minst en skärmhöjd under ankaret.
+  const fixedContent = topHeight + spacing.sm + messagesHeight + inputHeight + spacing.lg;
+  const spacer = anchorId && anchorY !== null ? Math.max(0, anchorY + viewportHeight - fixedContent) : 0;
+
+  // Skrolla en gång när ankaret har mätts och luften är på plats (inte när svaret kommer).
+  useEffect(() => {
+    if (!pendingScroll.current || anchorY === null) return;
+    const { animated } = pendingScroll.current;
+    pendingScroll.current = null;
+    requestAnimationFrame(() => listRef.current?.scrollTo({ y: anchorY, animated }));
+  }, [anchorY, spacer]);
+
+  const renderMessage = (item: ChatMessage & { typing?: boolean }) => {
+    const products = resolveProducts(item.productIds);
+    // Svar med produkter tar hela bredden, så att produktkorten får en
+    // bredd (raden krymper annars till bubblans innehåll, och vid tom
+    // text till bara bubblans padding). Bubblan behåller sin max-bredd.
+    const withProducts = products.length > 0;
+    const hasText = item.text.trim().length > 0;
+
+    return (
+      <View
+        key={item.id}
+        onLayout={item.id === anchorId ? (e) => setAnchorY(e.nativeEvent.layout.y) : undefined}
+        style={[
+          styles.messageRow,
+          item.role === 'user' ? styles.messageRowUser : styles.messageRowAssistant,
+          withProducts && styles.messageRowWithProducts,
+        ]}
+      >
+        {item.typing || hasText || !withProducts ? (
+          <View
+            style={[
+              styles.bubble,
+              item.role === 'user' && styles.bubbleUser,
+              item.role === 'assistant' && styles.bubbleAssistant,
+              item.role === 'error' && styles.bubbleError,
+              withProducts && styles.bubbleInWideRow,
+            ]}
+          >
+            {item.typing ? (
+              <TypingDots />
+            ) : item.role === 'assistant' ? (
+              // Fet text och punktlistor (brief 81).
+              <MarkdownText text={item.text} style={styles.bubbleText} />
+            ) : (
+              <Text style={[styles.bubbleText, item.role === 'error' && styles.bubbleTextError]}>
+                {item.text}
+              </Text>
+            )}
+          </View>
+        ) : null}
+        {products.length > 0 && (
+          <ProductGridErrorBoundary>
+            <ProductGrid products={products} compact />
+          </ProductGridErrorBoundary>
+        )}
+      </View>
+    );
+  };
+
   return (
     <View style={styles.container}>
       <KeyboardAvoidingView
@@ -231,86 +313,45 @@ export default function DialogScreen() {
       >
         {/* Ytan krymper med tangentbordet; listan fyller den och skrollar bakom fältet. */}
         <View style={styles.flex}>
-          <FlatList
+          <ScrollView
             style={StyleSheet.absoluteFill}
             ref={listRef}
-            data={data}
-            keyExtractor={(item) => item.id}
-            renderItem={({ item }) => {
-              const products = resolveProducts(item.productIds);
-              // Svar med produkter tar hela bredden, så att produktkorten får en
-              // bredd (raden krymper annars till bubblans innehåll, och vid tom
-              // text till bara bubblans padding). Bubblan behåller sin max-bredd.
-              const withProducts = products.length > 0;
-              const hasText = item.text.trim().length > 0;
-
-              return (
-                <View
-                  style={[
-                    styles.messageRow,
-                    item.role === 'user' ? styles.messageRowUser : styles.messageRowAssistant,
-                    withProducts && styles.messageRowWithProducts,
-                  ]}
-                >
-                  {item.typing || hasText || !withProducts ? (
-                    <View
-                      style={[
-                        styles.bubble,
-                        item.role === 'user' && styles.bubbleUser,
-                        item.role === 'assistant' && styles.bubbleAssistant,
-                        item.role === 'error' && styles.bubbleError,
-                        withProducts && styles.bubbleInWideRow,
-                      ]}
-                    >
-                      {item.typing ? (
-                        <TypingDots />
-                      ) : item.role === 'assistant' ? (
-                        // Fet text och punktlistor (brief 81).
-                        <MarkdownText text={item.text} style={styles.bubbleText} />
-                      ) : (
-                        <Text style={[styles.bubbleText, item.role === 'error' && styles.bubbleTextError]}>
-                          {item.text}
-                        </Text>
-                      )}
-                    </View>
-                  ) : null}
-                  {products.length > 0 && (
-                    <ProductGridErrorBoundary>
-                      <ProductGrid products={products} compact />
-                    </ProductGridErrorBoundary>
-                  )}
-                </View>
-              );
-            }}
-            ListEmptyComponent={
-              <View style={styles.emptyState}>
-                <Icon name="stars" color={colors.textPrimary} size={iconSize.lg} />
-                <Text style={styles.emptyTitle}>Vad letar du efter?</Text>
-                <Text style={styles.emptyHint}>
-                  {scope
-                    ? `Berätta mer, så hjälper jag dig välja inom ${scope}.`
-                    : 'Berätta om kläder eller möbler du har i åtanke, så hjälper jag dig hitta rätt.'}
-                </Text>
-                <View style={styles.starters}>
-                  {starters.map((s) => (
-                    <Pill key={s} onPress={() => sendMessage(s)}>
-                      {s}
-                    </Pill>
-                  ))}
-                </View>
-              </View>
-            }
+            onLayout={(e) => setViewportHeight(e.nativeEvent.layout.height)}
             contentContainerStyle={{
               paddingTop: topHeight + spacing.sm,
               paddingHorizontal: spacing.screenMargin,
               paddingBottom: inputHeight + spacing.lg,
               flexGrow: 1,
-              gap: spacing.lg,
             }}
-            onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
-          />
+          >
+            {data.length === 0 ? (
+                <View style={styles.emptyState}>
+                  <Icon name="stars" color={colors.textPrimary} size={iconSize.lg} />
+                  <Text style={styles.emptyTitle}>Vad letar du efter?</Text>
+                  <Text style={styles.emptyHint}>
+                    {scope
+                      ? `Berätta mer, så hjälper jag dig välja inom ${scope}.`
+                      : 'Berätta om kläder eller möbler du har i åtanke, så hjälper jag dig hitta rätt.'}
+                  </Text>
+                  <View style={styles.starters}>
+                    {starters.map((s) => (
+                      <Pill key={s} onPress={() => sendMessage(s)}>
+                        {s}
+                      </Pill>
+                    ))}
+                  </View>
+                </View>
+            ) : (
+              <View style={styles.messages} onLayout={(e) => setMessagesHeight(e.nativeEvent.layout.height)}>
+                {data.map(renderMessage)}
+              </View>
+            )}
+            {/* Luft i botten (brief 82), så att den senaste frågan kan ligga överst
+                även när svaret är kort. Krymper när svaret växer. */}
+            <View style={{ height: spacer }} />
+          </ScrollView>
 
           <EdgeFade position="bottom" />
           <View
@@ -379,6 +420,9 @@ const useStyles = makeStyles((t) => ({
   scope: {
     ...typography.caption,
     color: t.colors.textSecondary,
+  },
+  messages: {
+    gap: spacing.lg,
   },
   starters: {
     flexDirection: 'row',
