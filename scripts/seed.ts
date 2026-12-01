@@ -162,8 +162,9 @@ async function main() {
   // --- Organisationer, certifikat och varumärken -------------------------
   const orgId = await upsert(
     'organizations',
-    RETAILERS.map((r) => ({
+    RETAILERS.map((r, position) => ({
       slug: r.id,
+      position,
       name: r.name,
       profile_type: r.retailerType,
       description: r.description,
