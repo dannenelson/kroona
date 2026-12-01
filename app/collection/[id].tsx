@@ -4,6 +4,8 @@
 // Partnerdetalj och Sparat ("Sparade produkter" med id `saved` och egna samlingar,
 // brief 32). Ligger i rotens stack som Produktdetalj, med samma hierarkirörelse: kortets bild zoomar till covern, drag nedåt överst och
 // kantswipe stänger (collectionScreenOptions i components/product/productTransition.ts).
+// Filter (brief 77): filterraden ersätter text-flikarna; antalet i rubriken följer
+// filtret. Inget filter i redigeringsläget.
 import { useEffect, useMemo, useState } from 'react';
 import { Image, Text, View, useWindowDimensions } from 'react-native';
 import Reanimated, {
@@ -17,6 +19,8 @@ import Transition, { useScreenAnimation } from 'react-native-screen-transitions'
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, typography, spacing, touchTarget, edgeBlur, motion, profileHero, listRow, radius } from '../../theme';
+import { useProductFilters } from '../../hooks/useProductFilters';
+import FilteredProducts from '../../components/FilteredProducts';
 import { ALL_COLLECTIONS, getCollectionProducts, getCurator } from '../../data/collections';
 import { useFollowedCollections } from '../../context/FollowedCollectionsContext';
 import { useSavedProducts } from '../../context/SavedProductsContext';
@@ -32,8 +36,6 @@ import type { ContextMenuItem } from '../../components/ProductContextMenu';
 import { useFollowToggle } from '../../hooks/useFollowToggle';
 import { useUserCollectionMenu } from '../../hooks/useUserCollectionMenu';
 import EdgeFade from '../../components/EdgeFade';
-import TextTabs from '../../components/TextTabs';
-import ProductGrid from '../../components/ProductGrid';
 import ProfileHero from '../../components/ProfileHero';
 import { useSnackbar } from '../../components/Snackbar';
 import Button from '../../components/Button';
@@ -42,13 +44,6 @@ import SectionTitle from '../../components/SectionTitle';
 import { COLLECTION_LOGOS } from '../../data/logos';
 import type { Product } from '../../types/product';
 import type { IconName } from '../../components/Icon';
-
-// Lokalt layoutmått: cover i samma proportion som Produktdetaljens hero (4:5).
-const ALL = 'Alla';
-const NEW = 'Nytt';
-const CATEGORY_LABEL: Record<Product['category'], string> = { kläder: 'Kläder', möbler: 'Möbler', elektronik: 'Elektronik' };
-
-type Filter = { label: string; match: (p: Product) => boolean };
 
 /** Det skärmen visar, oavsett om samlingen är kuraterad, egen eller "Sparade produkter". */
 type CollectionView = {
@@ -71,25 +66,6 @@ type CollectionView = {
   emptyTitle: string;
   emptyHint: string;
 };
-
-/**
- * Flikar härledda ur datan (design.md §11), aldrig tomma: Alla, kategori om
- * samlingen har fler än en, stil om en varumärkessamling har fler än en
- * (en temasamling har redan en stil), och Nytt om något är nytt.
- */
-function buildFilters(products: Product[], byBrand: boolean): Filter[] {
-  const filters: Filter[] = [{ label: ALL, match: () => true }];
-  const categories = [...new Set(products.map((p) => p.category))];
-  if (categories.length > 1) {
-    categories.forEach((c) => filters.push({ label: CATEGORY_LABEL[c], match: (p) => p.category === c }));
-  }
-  const styles = [...new Set(products.map((p) => p.style))];
-  if (byBrand && styles.length > 1) {
-    styles.forEach((s) => filters.push({ label: s, match: (p) => p.style === s }));
-  }
-  if (products.some((p) => p.isNew)) filters.push({ label: NEW, match: (p) => !!p.isNew });
-  return filters;
-}
 
 export default function CollectionScreen() {
   // `b` = boundary-id för det kort man öppnade från (zoomen går från/till det).
@@ -184,10 +160,9 @@ export default function CollectionScreen() {
     };
   }, [id, savedProducts, userCollection]);
   const products = useMemo(() => collection?.products ?? [], [collection]);
-  const filters = useMemo(() => buildFilters(products, !!collection?.byBrand), [products, collection]);
-  const [selected, setSelected] = useState(ALL);
-  const active = filters.find((f) => f.label === selected) ?? filters[0];
-  const visible = useMemo(() => products.filter(active.match), [products, active]);
+  // Företagets samlingar (kollektioner och varumärkets alla): Varumärke och Butik visas inte.
+  const company = !!collection && (collection.byBrand || collection.curatorHref?.pathname === '/partner/[id]');
+  const filters = useProductFilters(products, { screen: 'collection', hideBrandAndStore: company });
 
   // Lägre cover (brief 65): `profileHero`, samma som företagsprofilen.
   const coverHeight = (width / profileHero.aspect) * profileHero.heightShare;
@@ -306,7 +281,11 @@ export default function CollectionScreen() {
         />
 
         <Reanimated.View style={[styles.body, revealStyle]}>
-          <SectionTitle title="Produkter" count={products.length} style={styles.sectionTitle} />
+          <SectionTitle
+            title="Produkter"
+            count={editing ? products.length : filters.shown.length}
+            style={styles.sectionTitle}
+          />
 
           {editing && isUserCollection ? (
             <View style={styles.editList}>
@@ -351,24 +330,13 @@ export default function CollectionScreen() {
             </View>
           ) : null}
 
-          {!editing && filters.length > 1 && (
-            <TextTabs
-              items={filters.map((f) => f.label)}
-              selected={active.label}
-              onSelect={setSelected}
-              style={styles.tabs}
-            />
-          )}
-
           {editing && isUserCollection ? null : products.length === 0 ? (
             <View style={styles.emptyState}>
               <Text style={styles.emptyTitle}>{collection.emptyTitle}</Text>
               {collection.emptyHint ? <Text style={styles.emptyHint}>{collection.emptyHint}</Text> : null}
             </View>
           ) : (
-            <View style={styles.grid}>
-              <ProductGrid products={visible} compact />
-            </View>
+            <FilteredProducts filters={filters} showCount={false} />
           )}
         </Reanimated.View>
       </Transition.ScrollView>
@@ -423,9 +391,6 @@ const useStyles = makeStyles((t) => ({
     paddingTop: spacing.lg,
     marginBottom: 0,
   },
-  tabs: {
-    flexGrow: 0,
-  },
   editList: {
     paddingHorizontal: spacing.screenMargin,
     gap: spacing.sm,
@@ -463,9 +428,6 @@ const useStyles = makeStyles((t) => ({
   editName: {
     ...typography.body,
     color: t.colors.textPrimary,
-  },
-  grid: {
-    paddingHorizontal: spacing.screenMargin,
   },
   emptyState: {
     alignItems: 'center',

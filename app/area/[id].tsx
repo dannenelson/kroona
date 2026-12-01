@@ -1,21 +1,20 @@
 // Områdesdetalj (brief 54): rubrik, beskrivning, Följ (samma mekanism som
 // samlingar och varumärken: nyckeln är områdets id i FollowedCollectionsContext,
-// visas i Sparat → Följer → Områden), antal och produktgrid med områdets urval.
-// Nås från områdeskorten på Hem och Hitta och från Alla områden.
+// visas i Sparat → Följer → Områden) och produktlistan med filter (brief 77)
+// under. Nås från områdeskorten på Hem och Hitta och från Alla områden.
 import { useMemo } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { makeStyles, typography, spacing } from '../../theme';
+import { makeStyles, typography, spacing, filterList } from '../../theme';
 import EdgeFade from '../../components/EdgeFade';
 import ScreenHeader from '../../components/ScreenHeader';
-import ProductGrid from '../../components/ProductGrid';
+import FilteredProducts from '../../components/FilteredProducts';
 import Pill from '../../components/Pill';
+import { useProductFilters } from '../../hooks/useProductFilters';
 import { AREAS } from '../../data/areas';
 import { getProductsForArea } from '../../lib/catalog';
 import { useFollowedCollections } from '../../context/FollowedCollectionsContext';
-
-const countLabel = (n: number) => `${n} ${n === 1 ? 'produkt' : 'produkter'}`;
 
 export default function AreaScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -24,6 +23,7 @@ export default function AreaScreen() {
   const { isFollowed, toggleFollowed } = useFollowedCollections();
   const area = AREAS.find((a) => a.id === id);
   const products = useMemo(() => (area ? getProductsForArea(area) : []), [area]);
+  const filters = useProductFilters(products, { screen: 'area' });
 
   if (!area) {
     return (
@@ -42,15 +42,12 @@ export default function AreaScreen() {
         <ScreenHeader title={area.name}>
           <Text style={styles.description}>{area.description}</Text>
           <View style={styles.metaRow}>
-            <Text style={styles.count}>{countLabel(products.length)}</Text>
             <Pill variant="filled" selected={followed} onPress={() => toggleFollowed(area.id)}>
               {followed ? 'Följer' : 'Följ'}
             </Pill>
           </View>
         </ScreenHeader>
-        <View style={styles.grid}>
-          <ProductGrid products={products} compact />
-        </View>
+        <FilteredProducts filters={filters} style={styles.list} />
       </ScrollView>
       <EdgeFade position="top" />
     </View>
@@ -66,17 +63,12 @@ const useStyles = makeStyles((t) => ({
     ...typography.body,
     color: t.colors.textSecondary,
   },
+  // Följ står kvar under beskrivningen; antalet ligger nu i resultatraden (brief 77).
   metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
   },
-  count: {
-    ...typography.caption,
-    color: t.colors.textSecondary,
-  },
-  grid: {
-    paddingHorizontal: spacing.screenMargin,
-    marginTop: spacing.sm,
+  list: {
+    marginTop: filterList.rowTop,
   },
 }));

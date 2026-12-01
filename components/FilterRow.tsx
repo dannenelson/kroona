@@ -1,0 +1,64 @@
+// Filterraden (brief 77, designsystem.md §26, wireframes.md §10): en rad som
+// rullar i sidled. Först Filter-pillen (vald med antalsmärke när filter är
+// valda), sedan valda värden som inte är snabbval, sedan snabbvalen. Inga ×:
+// tryck väljer eller avmarkerar, vald = inverterad. Delar tillstånd med sheeten.
+import { ScrollView, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import { spacing } from '../theme';
+import Pill from './Pill';
+import CountBadge from './CountBadge';
+import { selectedFilters } from '../lib/productFilters';
+import type { ProductFilters } from '../hooks/useProductFilters';
+
+export function FilterButton({ count, onPress }: { count: number; onPress: () => void }) {
+  return (
+    <Pill
+      size="filter"
+      haptics="selection"
+      icon="filter"
+      selected={count > 0}
+      trailing={count > 0 ? () => <CountBadge count={count} /> : undefined}
+      accessibilityLabel={count > 0 ? `Filter, ${count} valda` : 'Filter'}
+      onPress={onPress}
+    >
+      Filter
+    </Pill>
+  );
+}
+
+type Props = {
+  filters: ProductFilters;
+  onOpenFilter: () => void;
+  style?: StyleProp<ViewStyle>;
+};
+
+export default function FilterRow({ filters, onOpenFilter, style }: Props) {
+  const { state, setState, picks } = filters;
+  const selected = selectedFilters(state);
+  const pickKeys = new Set(picks.map((p) => p.key));
+  const extra = selected.filter((s) => !pickKeys.has(s.key));
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row} style={[styles.scroll, style]}>
+      <FilterButton count={selected.length} onPress={onOpenFilter} />
+      {extra.map((s) => (
+        <Pill key={s.key} size="filter" haptics="selection" selected onPress={() => setState(s.remove(state))}>
+          {s.label}
+        </Pill>
+      ))}
+      {picks.map((p) => (
+        <Pill key={p.key} size="filter" haptics="selection" selected={p.selected(state)} onPress={() => setState(p.toggle(state))}>
+          {p.label}
+        </Pill>
+      ))}
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  scroll: {
+    flexGrow: 0,
+  },
+  row: {
+    paddingHorizontal: spacing.screenMargin,
+    gap: spacing.sm,
+  },
+});

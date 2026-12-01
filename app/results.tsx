@@ -1,34 +1,22 @@
 // Sökresultat (brief 53): träffar för en fritextsökning (param `q`) eller en
 // idé från Hitta (param `idea`, data/ideas.ts). Fältet överst öppnar sökläget
-// igen; filterpillar Alla / Nytt / Begagnat; bannern leder till dialogen med
-// söktermen som både första fråga och avgränsning (scope). Pris och Stil byggs inte än.
-import { useMemo, useState } from 'react';
+// igen; bannern leder till dialogen med söktermen som både första fråga och
+// avgränsning (scope). Under den filterraden, resultatraden och griden (brief 77):
+// Begagnat är ett snabbval och Nytt blev sorteringen Nyast.
+import { useMemo } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { makeStyles, useTheme, typography, spacing, radius, iconSize, touchTarget } from '../theme';
+import { makeStyles, useTheme, typography, spacing, radius, iconSize, touchTarget, filterList } from '../theme';
 import IconButton from '../components/IconButton';
 import AskBar from '../components/AskBar';
-import FilterPills from '../components/FilterPills';
-import ProductGrid from '../components/ProductGrid';
+import FilteredProducts from '../components/FilteredProducts';
 import Button from '../components/Button';
 import Icon from '../components/Icon';
 import { getIdea } from '../data/ideas';
 import { searchProducts } from '../lib/search';
-import { getProductsForFilter, hasUsedOffer } from '../lib/catalog';
-import type { Product } from '../types/product';
-
-// "Nytt" och "Begagnat" är skick: finns nytt erbjudande, finns begagnat
-// erbjudande (en produkt kan ha båda).
-const FILTERS = ['Alla', 'Nytt', 'Begagnat'] as const;
-type Filter = (typeof FILTERS)[number];
-const MATCH: Record<Filter, (p: Product) => boolean> = {
-  Alla: () => true,
-  Nytt: (p) => !p.isUsed,
-  Begagnat: (p) => hasUsedOffer(p.id),
-};
-
-const hitsLabel = (n: number) => `${n} ${n === 1 ? 'träff' : 'träffar'}`;
+import { getProductsForFilter } from '../lib/catalog';
+import { useProductFilters } from '../hooks/useProductFilters';
 
 export default function ResultsScreen() {
   const params = useLocalSearchParams<{ q?: string; idea?: string }>();
@@ -36,7 +24,6 @@ export default function ResultsScreen() {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const styles = useStyles();
-  const [filter, setFilter] = useState<Filter>('Alla');
 
   const idea = getIdea(params.idea);
   const term = idea?.title ?? (typeof params.q === 'string' ? params.q.trim() : '');
@@ -44,7 +31,7 @@ export default function ResultsScreen() {
     () => (idea ? getProductsForFilter(idea.filter) : searchProducts(term)),
     [idea, term],
   );
-  const shown = all.filter(MATCH[filter]);
+  const filters = useProductFilters(all, { screen: 'search' });
 
   const openDialog = (scoped: boolean) =>
     router.push({ pathname: '/dialog', params: scoped ? { query: term, scope: term } : { query: term } });
@@ -83,9 +70,6 @@ export default function ResultsScreen() {
           </View>
         ) : (
           <>
-            <FilterPills items={FILTERS} selected={filter} onSelect={setFilter} style={styles.pills} />
-            <Text style={styles.count}>{hitsLabel(shown.length)}</Text>
-
             <Pressable
               onPress={() => openDialog(true)}
               accessibilityRole="button"
@@ -103,13 +87,7 @@ export default function ResultsScreen() {
               <Icon name="chevron-right" color={colors.textSecondary} size={iconSize.chevron} />
             </Pressable>
 
-            {shown.length > 0 ? (
-              <View style={styles.grid}>
-                <ProductGrid products={shown} compact />
-              </View>
-            ) : (
-              <Text style={styles.filterEmpty}>Inga träffar med det filtret.</Text>
-            )}
+            <FilteredProducts filters={filters} style={styles.list} />
           </>
         )}
       </ScrollView>
@@ -132,22 +110,12 @@ const useStyles = makeStyles((t) => ({
   field: {
     flex: 1,
   },
-  pills: {
-    marginTop: spacing.sm,
-    flexGrow: 0,
-  },
-  count: {
-    ...typography.caption,
-    color: t.colors.textSecondary,
-    paddingHorizontal: spacing.screenMargin,
-    marginTop: spacing.lg,
-  },
   banner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
     marginHorizontal: spacing.screenMargin,
-    marginTop: spacing.md,
+    marginTop: spacing.sm,
     padding: spacing.md,
     borderRadius: radius.card,
     borderCurve: 'continuous',
@@ -176,15 +144,8 @@ const useStyles = makeStyles((t) => ({
     ...typography.caption,
     color: t.colors.textSecondary,
   },
-  grid: {
-    paddingHorizontal: spacing.screenMargin,
-    marginTop: spacing.sm,
-  },
-  filterEmpty: {
-    ...typography.body,
-    color: t.colors.textSecondary,
-    paddingHorizontal: spacing.screenMargin,
-    marginTop: spacing.xl,
+  list: {
+    marginTop: filterList.rowTop,
   },
   empty: {
     alignItems: 'center',

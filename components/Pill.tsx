@@ -1,6 +1,8 @@
+import type { ReactNode } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
-import { useTheme, typography, spacing, radius, motion, touchTarget, homeHeader } from '../theme';
+import { useTheme, typography, spacing, radius, motion, touchTarget, homeHeader, filterList } from '../theme';
 import Glass, { useGlass, type GlassTone } from './Glass';
+import Icon, { type IconName } from './Icon';
 import { usePressAnimation } from '../hooks/usePressAnimation';
 import { haptic } from '../utils/haptic';
 
@@ -17,6 +19,11 @@ type Props = {
   size?: 'md' | 'filter';
   /** Haptik vid tryck: 'light' (standard) eller 'selection' (som TextTabs). */
   haptics?: 'light' | 'selection';
+  /** Ikon 16 före texten (t.ex. `filter` på Filter-pillen, brief 77). */
+  icon?: IconName;
+  /** Innehåll efter texten (t.ex. CountBadge, brief 77). Får pillens innehållsfärg. */
+  trailing?: (color: string) => ReactNode;
+  accessibilityLabel?: string;
   style?: StyleProp<ViewStyle>;
 };
 
@@ -41,6 +48,9 @@ export default function Pill({
   disabled = false,
   size = 'md',
   haptics = 'light',
+  icon,
+  trailing,
+  accessibilityLabel,
   style,
 }: Props) {
   const sizeStyle = size === 'filter' ? styles.filterSize : undefined;
@@ -49,6 +59,14 @@ export default function Pill({
   const isGlass = variant === 'glass';
   const press = usePressAnimation(motion.pressedScale);
 
+  const content = (color: string) => (
+    <>
+      {icon ? <Icon name={icon} color={color} size={filterList.icon} /> : null}
+      <Text style={[styles.label, { color }]}>{children}</Text>
+      {trailing?.(color)}
+    </>
+  );
+
   // Ytbytet vid tryck tonar in som ett lager (pressed-yta eller glasets tint).
   const renderBody = () => {
     if (selected) {
@@ -56,7 +74,7 @@ export default function Pill({
       const bg = isGlass ? g.content : colors.textPrimary;
       return (
         <View style={[styles.shape, sizeStyle, { backgroundColor: bg }]}>
-          <Text style={[styles.label, { color: colors.bg }]}>{children}</Text>
+          {content(colors.bg)}
         </View>
       );
     }
@@ -66,7 +84,7 @@ export default function Pill({
           <Animated.View
             style={[StyleSheet.absoluteFill, { backgroundColor: g.borderColor, opacity: press.progress }]}
           />
-          <Text style={[styles.label, { color: g.content }]}>{children}</Text>
+          {content(g.content)}
         </Glass>
       );
     }
@@ -75,7 +93,7 @@ export default function Pill({
         <Animated.View
           style={[StyleSheet.absoluteFill, { backgroundColor: colors.pressed, opacity: press.progress }]}
         />
-        <Text style={[styles.label, { color: colors.textPrimary }]}>{children}</Text>
+        {content(colors.textPrimary)}
       </View>
     );
   };
@@ -83,6 +101,7 @@ export default function Pill({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ selected, disabled }}
       disabled={disabled}
       onPress={() => {
@@ -109,6 +128,8 @@ const styles = StyleSheet.create({
     height: PILL_HEIGHT,
     paddingHorizontal: spacing.lg,
     borderRadius: radius.full,
+    flexDirection: 'row',
+    gap: filterList.countBadgeGap,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -26,8 +26,10 @@ import Icon, { type IconName } from './Icon';
 
 export type ContextMenuItem = {
   label: string;
-  /** Ikonens namn i ikonsystemet (brief 58). */
-  icon: IconName;
+  /** Ikonens namn i ikonsystemet (brief 58). Saknas = valrad utan ikon till vänster (sorteringsmenyn, brief 77). */
+  icon?: IconName;
+  /** Valrad (brief 77): bock till höger när raden är vald. */
+  checked?: boolean;
   /** Fylld ikon (t.ex. bokmärket när produkten är sparad). */
   filled?: boolean;
   /** Raden navigerar (Öppna): ikonen (chevron) står till höger i stället för
@@ -495,6 +497,7 @@ export function MenuRow({
   return (
     <Pressable
       accessibilityRole="menuitem"
+      accessibilityState={item.checked !== undefined ? { selected: item.checked } : undefined}
       onPress={onPress}
       style={({ pressed }) => [
         styles.row,
@@ -502,8 +505,9 @@ export function MenuRow({
         (pressed || highlighted) && styles.rowPressed,
       ]}
     >
-      {/* Ikon 20 till vänster (brief 61); navigeringsrader får en tom plats där i stället. */}
-      {item.navigation ? (
+      {/* Ikon 20 till vänster (brief 61); navigeringsrader får en tom plats där i stället.
+          Valrader utan ikon (brief 77) har ingen plats alls. */}
+      {!item.icon ? null : item.navigation ? (
         <View style={styles.iconSlot} />
       ) : (
         <Icon name={item.icon} filled={item.filled} color={colors.textPrimary} size={iconSize.md} />
@@ -511,8 +515,10 @@ export function MenuRow({
       <Text style={styles.rowLabel} numberOfLines={1}>
         {item.label}
       </Text>
-      {item.navigation ? (
+      {item.navigation && item.icon ? (
         <Icon name={item.icon} color={colors.textPrimary} size={iconSize.md} />
+      ) : item.checked ? (
+        <Icon name="check" color={colors.textPrimary} size={iconSize.md} />
       ) : null}
     </Pressable>
   );

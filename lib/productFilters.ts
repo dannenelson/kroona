@@ -493,7 +493,7 @@ export function selectedFilters(state: ProductFilterState, retailers: readonly R
   list('types', (v) => TYPE_LABEL[v as FurnitureType] ?? v);
   list('genders', (v) => GENDER_LABEL[v as ClothingGender] ?? v);
   if (state.condition !== 'all') {
-    out.push({ key: 'used', label: state.condition === 'used' ? 'Begagnat' : 'Ny', remove: (s) => ({ ...s, condition: 'all', grades: [] }) });
+    out.push({ key: state.condition === 'used' ? 'used' : 'condition:new', label: state.condition === 'used' ? 'Begagnat' : 'Ny', remove: (s) => ({ ...s, condition: 'all', grades: [] }) });
   }
   state.grades.forEach((g) =>
     out.push({ key: `grade:${g}`, label: `Skick ${g}`, remove: (s) => ({ ...s, grades: s.grades.filter((x) => x !== g) }) }),

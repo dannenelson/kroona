@@ -37,7 +37,9 @@ import { useFollowToggle } from '../../hooks/useFollowToggle';
 import EdgeFade from '../../components/EdgeFade';
 import SectionTitle from '../../components/SectionTitle';
 import PartnerCard from '../../components/PartnerCard';
-import ProductGrid from '../../components/ProductGrid';
+import FilteredProducts from '../../components/FilteredProducts';
+import { useProductFilters } from '../../hooks/useProductFilters';
+import { OFFERS } from '../../data/offers';
 import ProfileHero from '../../components/ProfileHero';
 import SustainabilitySection from '../../components/partner/SustainabilitySection';
 
@@ -57,6 +59,13 @@ export default function PartnerScreen() {
   const retailer = getRetailer(id);
   const products = useMemo(() => (retailer ? getProductsForRetailer(retailer.id) : []), [retailer]);
   const collections = useMemo(() => (retailer ? getRetailerCollections(retailer.id) : []), [retailer]);
+  // Filter (brief 77): Varumärke och Butik visas aldrig. För en butik eller tjänst
+  // räknar filtren (skick, pris, lager, nedsatt) bara på dess egna erbjudanden.
+  const offers = useMemo(
+    () => (retailer && retailer.retailerType !== 'brand' ? OFFERS.filter((o) => o.retailerId === retailer.id) : OFFERS),
+    [retailer],
+  );
+  const filters = useProductFilters(products, { screen: 'partner', hideBrandAndStore: true, offers });
   // Retailer har ingen egen bild (se getRetailerCoverImage).
   const coverUrl = retailer ? getRetailerCoverImage(retailer.id) : undefined;
 
@@ -206,10 +215,8 @@ export default function PartnerScreen() {
 
           {products.length > 0 && (
             <>
-              <SectionTitle title="Produkter" leadingIcon="product" count={products.length} style={styles.sectionTitle} />
-              <View style={styles.grid}>
-                <ProductGrid products={products} compact />
-              </View>
+              <SectionTitle title="Produkter" leadingIcon="product" count={filters.shown.length} style={styles.sectionTitle} />
+              <FilteredProducts filters={filters} showCount={false} />
             </>
           )}
         </Reanimated.View>
@@ -271,9 +278,6 @@ const useStyles = makeStyles((t) => ({
   shelf: {
     paddingHorizontal: spacing.screenMargin,
     gap: spacing.gutter,
-  },
-  grid: {
-    paddingHorizontal: spacing.screenMargin,
   },
   topChrome: {
     position: 'absolute',

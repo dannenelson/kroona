@@ -4,64 +4,32 @@
 // riktigt (lib/productFilters.ts) och ett tomläge med områden när man inte
 // följer något. Ingen text förklarar varför en produkt visas.
 import { useEffect, useMemo, useState } from 'react';
-import { RefreshControl, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { makeStyles, useTheme, typography, spacing, touchTarget, followFeed, productCard } from '../../theme';
+import { makeStyles, useTheme, typography, spacing, touchTarget } from '../../theme';
 import { tabBarSpace } from '../../components/CustomTabBar';
 import { useFollowedCollections } from '../../context/FollowedCollectionsContext';
 import { useFollowedPeople } from '../../context/FollowedPeopleContext';
-import ProductCard from '../../components/ProductCard';
+import ProductListView from '../../components/ProductListView';
 import FilterPills from '../../components/FilterPills';
 import SegmentedIcons from '../../components/SegmentedIcons';
 import AreaGrid from '../../components/AreaGrid';
 import Button from '../../components/Button';
-import type { IconName } from '../../components/Icon';
+import { VIEW_MODES, useSessionViewMode } from '../../hooks/useSessionViewMode';
 import { filterOptionsWithAreas, filterProducts } from '../../lib/productFilters';
-import {
-  buildFollowFeed,
-  followsAnything,
-  getFollowedAreas,
-  layoutMasonry,
-  masonryRatio,
-  newFeedSeed,
-} from '../../lib/followFeed';
-import type { Product } from '../../types/product';
-
-type ViewMode = 'masonry' | 'single';
-const VIEW_MODES: { value: ViewMode; icon: IconName; label: string }[] = [
-  { value: 'masonry', icon: 'masonry', label: 'Masonry' },
-  { value: 'single', icon: 'one-column-grid', label: 'En kolumn' },
-];
-
-// Vyvalet hålls under sessionen (inte lagrat): överlever att fliken monteras om.
-let sessionViewMode: ViewMode = 'masonry';
-
-/** Ungefärlig texthöjd under bilden på ett M-kort (märke, två rader namn, pris, betyg),
- *  bara för att välja kortaste kolumn. */
-const CARD_TEXT_HEIGHT =
-  spacing.sm +
-  typography.label.lineHeight +
-  typography.body.lineHeight * 2 +
-  typography.body.lineHeight +
-  typography.caption.lineHeight +
-  productCard.textGap * 2 +
-  spacing.xs;
+import { buildFollowFeed, followsAnything, getFollowedAreas, newFeedSeed } from '../../lib/followFeed';
 
 export default function FeedScreen() {
   const insets = useSafeAreaInsets();
   const styles = useStyles();
   const { colors } = useTheme();
   const router = useRouter();
-  const { width } = useWindowDimensions();
   const { followedCollectionIds } = useFollowedCollections();
   const { followedPeopleIds } = useFollowedPeople();
 
-  const [viewMode, setViewModeState] = useState<ViewMode>(sessionViewMode);
-  const setViewMode = (m: ViewMode) => {
-    sessionViewMode = m;
-    setViewModeState(m);
-  };
+  // Vyvalet hålls under sessionen och delas med produktlistorna (brief 77).
+  const [viewMode, setViewMode] = useSessionViewMode();
   // Ny blandning när fliken öppnas från ingenting (montering) och vid pull-to-refresh.
   const [seed, setSeed] = useState(newFeedSeed);
   const [refreshing, setRefreshing] = useState(false);
@@ -87,7 +55,6 @@ export default function FeedScreen() {
   };
 
   const empty = !followsAnything(follow);
-  const columnWidth = (width - spacing.screenMargin * 2 - spacing.gutter) / 2;
 
   return (
     <View style={styles.container}>
@@ -119,40 +86,12 @@ export default function FeedScreen() {
             />
             {shown.length === 0 ? (
               <Text style={styles.noHits}>Inget här just nu.</Text>
-            ) : viewMode === 'masonry' ? (
-              <Masonry products={shown} columnWidth={columnWidth} />
             ) : (
-              <View style={styles.single}>
-                {shown.map((p) => (
-                  // Kortet har flex: 1; en egen ruta per kort (som ProductGrid) ger rätt höjd.
-                  <View key={p.id}>
-                    <ProductCard {...p} size="L" aspectRatio={followFeed.singleRatio} saveButton />
-                  </View>
-                ))}
-              </View>
+              <ProductListView products={shown} viewMode={viewMode} />
             )}
           </>
         )}
       </ScrollView>
-    </View>
-  );
-}
-
-/** Två kolumner; varje kort i den kolumn som för tillfället är kortast. */
-function Masonry({ products, columnWidth }: { products: Product[]; columnWidth: number }) {
-  const styles = useStyles();
-  const columns = layoutMasonry(products, (p) => columnWidth / masonryRatio(p), CARD_TEXT_HEIGHT);
-  return (
-    <View style={styles.masonry}>
-      {columns.map((col, i) => (
-        <View key={i} style={styles.column}>
-          {col.map((p) => (
-            <View key={p.id}>
-              <ProductCard {...p} aspectRatio={masonryRatio(p)} />
-            </View>
-          ))}
-        </View>
-      ))}
     </View>
   );
 }
@@ -195,19 +134,6 @@ const useStyles = makeStyles((t) => ({
   pills: {
     flexGrow: 0,
     marginBottom: spacing.lg,
-  },
-  masonry: {
-    flexDirection: 'row',
-    gap: spacing.gutter,
-    paddingHorizontal: spacing.screenMargin,
-  },
-  column: {
-    flex: 1,
-    gap: followFeed.masonryRowGap,
-  },
-  single: {
-    gap: followFeed.singleRowGap,
-    paddingHorizontal: spacing.screenMargin,
   },
   noHits: {
     ...typography.body,

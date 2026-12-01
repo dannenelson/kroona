@@ -218,3 +218,34 @@ export const findCards = {
   /** "Fråga om …" i kategorivyn (brief 54): pill 40 hög. */
   askChipHeight: 40,
 } as const;
+
+/** Filter och sortering i produktlistor (brief 77, design.md §8n). */
+export const filterList = {
+  /** Skärmens innehåll → filterrad. */
+  rowTop: spacing.lg,
+  /** Filterrad → resultatrad. */
+  rowToResult: spacing.xs,
+  /** Resultatrad → grid. */
+  resultToGrid: spacing.sm,
+  /** Dialogens chips → filterrad. */
+  dialogToRow: spacing.sm,
+  /** Antalsmärket i Filter-pillen: cirkel 18, 6 efter texten. */
+  countBadge: 18,
+  countBadgeGap: 6,
+  countBadgePadding: 5,
+  resultBarHeight: 44,
+  /** Ikoner: sortering och filter 16, stäng och chevron (sheeten) 14. */
+  icon: 16,
+  smallIcon: 14,
+  /** Filter-sheeten: rad 44, färgprov 20 med 1 px kant, "Visa alla" efter fem värden. */
+  sheetRow: 44,
+  swatch: 20,
+  swatchBorder: 1,
+  showAllAfter: 5,
+  /** Reglaget: spår 4, handtag 28, steg 100 kr. */
+  sliderTrack: 4,
+  sliderThumb: 28,
+  priceStep: 100,
+  /** Dialogens chips: 28 höga. */
+  dialogChipHeight: 28,
+} as const;
