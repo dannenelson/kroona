@@ -6,8 +6,9 @@ import React, {
   useState,
 } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { PRODUCTS } from '../data/products';
 import { Product } from '../types/product';
+import { bySlug } from '../lib/db/map';
+import { useProductsBySlugs } from '../lib/db/hooks';
 
 const STORAGE_KEY = '@kroona/savedProductIds';
 
@@ -62,15 +63,15 @@ export function SavedProductsProvider({ children }: { children: React.ReactNode 
 
   const isSaved = (id: string) => savedIds.has(id);
 
+  // Produkterna slås upp mot databasen via slug (brief 87); slugs som inte
+  // längre finns hoppas över tyst. Set behåller tilläggsordningen, även genom
+  // lagringen (JSON-listan).
+  const savedSlugs = useMemo(() => Array.from(savedIds), [savedIds]);
+  const { products: savedProductsInOrder } = useProductsBySlugs(savedSlugs);
+  // Katalogens ordning, som förut.
   const savedProducts = useMemo(
-    () => PRODUCTS.filter((product) => savedIds.has(product.id)),
-    [savedIds]
-  );
-
-  // Set behåller tilläggsordningen, även genom lagringen (JSON-listan).
-  const savedProductsInOrder = useMemo(
-    () => Array.from(savedIds).flatMap((id) => PRODUCTS.find((p) => p.id === id) ?? []),
-    [savedIds]
+    () => [...savedProductsInOrder].sort((a, b) => bySlug({ slug: a.id }, { slug: b.id })),
+    [savedProductsInOrder]
   );
 
   return (

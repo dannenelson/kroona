@@ -2,7 +2,8 @@
 // använder bara dessa; frågorna ligger i lib/db/queries.ts.
 // staleTime 5 minuter: flikbyten och tillbaka-navigering hämtar inte om.
 // Pull-to-refresh och omstart hämtar på nytt.
-import { QueryClient, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, QueryClient, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMemo } from 'react';
 import type { Area, CatalogProduct, Collection, Offer, Person, Retailer } from '../../types/catalog';
 import type { Product } from '../../types/product';
 import {
@@ -69,6 +70,27 @@ export function useProduct(slug: string | undefined) {
       return undefined;
     },
   });
+}
+
+/**
+ * Produkter för en lista slugs från lokal användardata (sparat, egna samlingar),
+ * i listans ordning. Slugs som inte längre finns hoppas över tyst. Föregående
+ * resultat visas medan en ändrad lista hämtas, så att inget blinkar.
+ */
+export function useProductsBySlugs(slugs: readonly string[]) {
+  const key = useMemo(() => [...new Set(slugs)].sort(), [slugs]);
+  const query = useQuery({
+    queryKey: queryKeys.products({ slugs: key }),
+    queryFn: () => fetchProducts({ slugs: key }),
+    enabled: key.length > 0,
+    placeholderData: keepPreviousData,
+  });
+  const products = useMemo(() => {
+    if (key.length === 0) return [];
+    const bySlug = new Map((query.data?.products ?? []).map((p) => [p.id, p]));
+    return slugs.flatMap((s) => bySlug.get(s) ?? []);
+  }, [key.length, query.data, slugs]);
+  return { ...query, products, offers: query.data?.offers ?? [] };
 }
 
 export function useRetailers() {

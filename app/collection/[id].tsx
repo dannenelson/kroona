@@ -22,11 +22,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, typography, spacing, touchTarget, edgeBlur, motion, profileHero, listRow, radius, filterList } from '../../theme';
 import { useProductFilters } from '../../hooks/useProductFilters';
 import FilteredProducts from '../../components/FilteredProducts';
-import { ALL_COLLECTIONS, getCollectionProducts, getCurator } from '../../data/collections';
+import { getCollectionProducts, getCurator } from '../../lib/collections';
+import { useCollections, usePeople, useProducts, useProductsBySlugs, useRetailers } from '../../lib/db/hooks';
+import type { ProductQuery } from '../../lib/db/queries';
+import { LoadError, ProductGridPlaceholder, ScreenPlaceholder } from '../../components/LoadState';
+import { logoFromUrl } from '../../components/RemoteLogo';
 import { useFollowedCollections } from '../../context/FollowedCollectionsContext';
 import { useSavedProducts } from '../../context/SavedProductsContext';
 import { ALL_SAVED_ID, ALL_SAVED_NAME, useUserCollections } from '../../context/UserCollectionsContext';
-import { PRODUCTS } from '../../data/products';
 import CollectionMosaic from '../../components/CollectionMosaic';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
 import { useParallaxHero } from '../../hooks/useParallaxHero';
@@ -41,7 +44,6 @@ import ProfileHero from '../../components/ProfileHero';
 import { useSnackbar } from '../../components/Snackbar';
 import Button from '../../components/Button';
 import IconButton from '../../components/IconButton';
-import { COLLECTION_LOGOS } from '../../data/logos';
 import type { Product } from '../../types/product';
 import type { IconName } from '../../components/Icon';
 
@@ -65,6 +67,8 @@ type CollectionView = {
   byBrand: boolean;
   emptyTitle: string;
   emptyHint: string;
+  /** Logotyp som ersätter titeln (Kroonas samlingar). */
+  logoUrl?: string;
 };
 
 export default function CollectionScreen() {
@@ -78,6 +82,21 @@ export default function CollectionScreen() {
   const { savedProductsInOrder: savedProducts } = useSavedProducts();
   const { getUserCollection, markCollectionOpened, removeProductFromCollection } = useUserCollections();
   const userCollection = getUserCollection(id);
+  // Katalogdata från Supabase (brief 87). Egna samlingar slås upp via slug
+  // (saknade hoppas över); kuraterade hämtar sitt urval i frågan.
+  const userProducts = useProductsBySlugs(userCollection?.productIds ?? []);
+  const collectionsQuery = useCollections();
+  const retailers = useRetailers().data ?? [];
+  const people = usePeople().data ?? [];
+  const curated = id === ALL_SAVED_ID || userCollection ? undefined : collectionsQuery.data?.all.find((x) => x.id === id);
+  const curatedQuery: ProductQuery | undefined = curated
+    ? curated.filter.type === 'brand'
+      ? { brand: curated.filter.value }
+      : curated.filter.type === 'style'
+        ? { style: curated.filter.value }
+        : { slugs: curated.filter.ids }
+    : undefined;
+  const curatedProducts = useProducts(curatedQuery ?? {}, !!curatedQuery);
   // "Fortsätt där du var" på Hem visar senast öppnade egna samling (brief 43).
   const isUserCollection = !!userCollection;
   // Redigera innehåll (egna samlingar, från menyn i Sparat): ta bort produkter, Klar avslutar.
@@ -110,9 +129,7 @@ export default function CollectionScreen() {
       return {
         id,
         name: userCollection.name,
-        products: userCollection.productIds
-          .map((pid) => PRODUCTS.find((p) => p.id === pid))
-          .filter((p): p is Product => !!p),
+        products: userProducts.products,
         // Önskelista (brief 75): alltid privat, gåva i stället för lås.
         byline:
           userCollection.kind === 'wishlist'
@@ -132,14 +149,15 @@ export default function CollectionScreen() {
             : 'Produkter du lägger här visas i den här samlingen.',
       };
     }
-    const c = ALL_COLLECTIONS.find((x) => x.id === id);
+    const c = curated;
     if (!c) return undefined;
     // Kurator (brief 29, 37): Kroona, ett varumärke (→ Partnerdetalj) eller en person (→ profil).
-    const curator = getCurator(c);
+    const curator = getCurator(c, { retailers, people });
     return {
       id,
       name: c.name,
-      products: getCollectionProducts(c),
+      products: getCollectionProducts(c, curatedProducts.data?.products ?? []),
+      logoUrl: c.logoUrl,
       imageUrl: c.imageUrl,
       // Kroona = tema, företag = kollektion, person = samling (brief 74).
       byline: curator.retailerId
@@ -158,7 +176,7 @@ export default function CollectionScreen() {
       emptyTitle: 'Samlingen är tom',
       emptyHint: '',
     };
-  }, [id, savedProducts, userCollection]);
+  }, [id, savedProducts, userCollection, userProducts.products, curated, curatedProducts.data, retailers, people]);
   const products = useMemo(() => collection?.products ?? [], [collection]);
   // Företagets samlingar (kollektioner och varumärkets alla): Varumärke och Butik visas inte.
   const company = !!collection && (collection.byBrand || collection.curatorHref?.pathname === '/partner/[id]');
@@ -199,6 +217,27 @@ export default function CollectionScreen() {
 
   const back = () => router.back();
 
+  // Kuraterad samling: väntar på samlingarna. Fel: text och Försök igen.
+  const waitingForCurated = id !== ALL_SAVED_ID && !userCollection && collectionsQuery.isLoading;
+  if (waitingForCurated) {
+    return (
+      <View style={styles.container}>
+        <ScreenPlaceholder />
+        <View style={[styles.topChrome, { paddingTop: insets.top }]}>
+          <TopBar tone="plain" left={{ name: 'back-arrow', accessibilityLabel: 'Tillbaka', onPress: back }} />
+        </View>
+      </View>
+    );
+  }
+  if (!collection && collectionsQuery.isError) {
+    return (
+      <View style={[styles.container, { paddingTop: insets.top }]}>
+        <TopBar tone="plain" left={{ name: 'back-arrow', accessibilityLabel: 'Tillbaka', onPress: back }} />
+        <LoadError onRetry={() => collectionsQuery.refetch()} />
+      </View>
+    );
+  }
+
   if (!collection) {
     return (
       <View style={[styles.container, styles.empty, { paddingTop: insets.top }]}>
@@ -208,6 +247,9 @@ export default function CollectionScreen() {
     );
   }
 
+  // Produktlistan: hämtas den första gången visas platshållare, inte "tom".
+  const productsLoading = curated ? curatedProducts.isLoading : !!userCollection && userProducts.isLoading;
+  const productsError = curated ? curatedProducts.isError : !!userCollection && userProducts.isError && !userProducts.data;
   const followed = isFollowed(collection.id);
   const { curatorHref } = collection;
 
@@ -265,7 +307,7 @@ export default function CollectionScreen() {
             )
           }
           title={collection.name}
-          logo={COLLECTION_LOGOS[collection.id]}
+          logo={logoFromUrl(collection.logoUrl)}
           subtitle={collection.byline}
           subtitleIcon={collection.bylineIcon}
           onSubtitlePress={
@@ -329,7 +371,11 @@ export default function CollectionScreen() {
             </View>
           ) : null}
 
-          {editing && isUserCollection ? null : products.length === 0 ? (
+          {editing && isUserCollection ? null : productsLoading ? (
+            <ProductGridPlaceholder />
+          ) : productsError ? (
+            <LoadError onRetry={() => (curated ? curatedProducts.refetch() : userProducts.refetch())} />
+          ) : products.length === 0 ? (
             <View style={styles.emptyState}>
               <Text style={styles.emptyTitle}>{collection.emptyTitle}</Text>
               {collection.emptyHint ? <Text style={styles.emptyHint}>{collection.emptyHint}</Text> : null}
