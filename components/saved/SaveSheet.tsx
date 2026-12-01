@@ -3,7 +3,7 @@
 //   "<produkt> lades till i sparade produkter · Ändra" (Ändra öppnar kortet)
 //   och vid borttagning "<produkt> togs bort från sparade produkter".
 //   Produkt- och samlingsnamn i fetstil (Snackbar `subject`/`object`).
-// - Långt tryck (eller "Spara i samling") = kortet "Spara i …" (Sheet
+// - Långt tryck (eller menyvalet "Spara i …") = kortet "Spara i …" (Sheet
 //   presentation 'card'): rubrik med länken "Ny samling" till höger, och en
 //   lista där "Sparade produkter" alltid ligger överst följt av egna samlingar
 //   (tryck växlar direkt, flera går). Ny samling öppnar Skapa samling i samma
@@ -38,7 +38,7 @@ export function useIsSaved(productId: string) {
   return isSaved(productId) || userCollections.some((c) => c.productIds.includes(productId));
 }
 
-/** Öppnar "Spara i …" för en produkt (långt tryck på Spara, "Spara i samling", "Ändra"). */
+/** Öppnar "Spara i …" för en produkt (långt tryck på Spara, menyvalet "Spara i …", "Ändra"). */
 export function useOpenSaveSheet() {
   const sheet = useSheet();
   const snackbar = useSnackbar();

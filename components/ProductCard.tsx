@@ -84,7 +84,7 @@ export default function ProductCard({
 }: Props) {
   const styles = useStyles();
   // Spara (brief 41): "Spara" = snabbspar till Sparade produkter ("Sparad" när
-  // den ligger där), "Spara i samling" = kortet "Spara i …". Fyllt bokmärke när
+  // den ligger där), "Spara i …" (menyvalet, brief 79) = kortet "Spara i …". Fyllt bokmärke när
   // produkten ligger i Sparade produkter eller i någon samling.
   const save = useSaveActions(id);
   const snackbar = useSnackbar();
@@ -123,7 +123,7 @@ export default function ProductCard({
   const followItem = useBrandFollowItem(brand);
   const menuItems: ContextMenuItem[] = [
     { label: save.inSavedProducts ? 'Sparad' : 'Spara', icon: 'bookmark', filled: save.saved, onPress: save.quickSave },
-    { label: 'Spara i samling', icon: 'folder-add', onPress: save.openSheet },
+    { label: 'Spara i …', icon: 'folder-add', onPress: save.openSheet },
     ...(followItem ? [followItem] : []),
     { label: 'Dela', icon: 'share', onPress: () => snackbar.show({ text: 'Delning kommer senare', thumbUri: imageUrl }) },
     ...(hasSimilar

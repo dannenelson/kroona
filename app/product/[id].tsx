@@ -210,7 +210,7 @@ export default function ProductScreen() {
   // (TopBar: skärmmarginal, spacing.sm över, 44 × 44).
   const openMoreMenu = () => {
     const items: ContextMenuItem[] = [
-      { label: 'Spara i samling', icon: 'folder-add', onPress: save.openSheet },
+      { label: 'Spara i …', icon: 'folder-add', onPress: save.openSheet },
       // Följ <märke> bara när märket har en profil (brief 71–72).
       ...(followItem ? [followItem] : []),
       // Dela är en platshållare i Fas 0 (samma som övriga menyer).

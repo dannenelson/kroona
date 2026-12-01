@@ -115,7 +115,7 @@ function Results({ params }: { params: Params }) {
               <View style={styles.bannerText}>
                 <Text style={styles.bannerTitle}>Osäker på vad du behöver?</Text>
                 <Text style={styles.bannerSubtitle} numberOfLines={2}>
-                  Få hjälp att välja till ”{term}”
+                  Få hjälp att hitta rätt
                 </Text>
               </View>
               <Icon name="chevron-right" color={colors.textSecondary} size={iconSize.chevron} />
