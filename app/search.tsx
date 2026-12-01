@@ -1,6 +1,7 @@
-// Sökläget (brief 53): fullskärm med aktivt fält. Två rader speglar texten:
-// "Sök efter" (Sökresultat direkt) och "Fråga om" (Dialog med texten som
-// första fråga). Därunder förslag som matchar texten, eller senaste sökningar
+// Sökläget (brief 53): fullskärm med aktivt fält (ikonen `find` som på Hem
+// och Hitta, brief 81). Två rader speglar texten: "Fråga om" (Dialog med texten
+// som första fråga) först, eftersom dialogen är det primära sättet (brief 81),
+// och "Sök efter" (Sökresultat direkt). Enter gör en vanlig sökning. Därunder förslag som matchar texten, eller senaste sökningar
 // när fältet är tomt. Nås från fältet på Hem, Hitta och Sökresultat.
 import { useRef, useState, type ComponentRef } from 'react';
 import { Keyboard, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
@@ -57,7 +58,7 @@ export default function SearchScreen() {
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <View style={styles.fieldRow}>
         <View style={styles.field}>
-          <Icon name="search" color={colors.textSecondary} size={iconSize.md} />
+          <Icon name="find" color={colors.textPrimary} size={iconSize.md} />
           <TextInput
             ref={inputRef}
             style={styles.input}
@@ -95,16 +96,16 @@ export default function SearchScreen() {
         {trimmed ? (
           <>
             <ActionRow
-              icon="search"
-              title={`Sök efter ”${trimmed}”`}
-              subtitle="Visa träffar direkt"
-              onPress={() => search(trimmed)}
-            />
-            <ActionRow
               icon="stars"
               title={`Fråga om ”${trimmed}”`}
               subtitle="Få hjälp att välja"
               onPress={() => ask(trimmed)}
+            />
+            <ActionRow
+              icon="search"
+              title={`Sök efter ”${trimmed}”`}
+              subtitle="Visa träffar direkt"
+              onPress={() => search(trimmed)}
             />
             {suggestions.length > 0 ? (
               <View style={styles.group}>
