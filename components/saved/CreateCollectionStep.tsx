@@ -33,20 +33,34 @@ export function makeCreateCollectionStep(onSaved: (id: string, name: string) => 
   return { title: 'Skapa samling', render: () => <CreateCollectionStep onSaved={onSaved} /> };
 }
 
+/** Skapa med en typ förvald (brief 83: "+" och tomläget i Sparat följer segmentet). */
+export function makeCreateStepOfKind(kind: UserCollection['kind']): SheetStep {
+  return {
+    title: kind === 'wishlist' ? 'Skapa önskelista' : 'Skapa samling',
+    render: () => <CreateCollectionStep initialKind={kind} />,
+  };
+}
+
 /**
  * Typ överst (brief 75: Samling | Önskelista, förvald Samling; rubriken byter
  * till "Skapa önskelista"), namn (autofokus, max 40 tecken) och "Håll
  * samlingen privat" (på som standard; låst på för önskelistor). Spara skapar
  * listan, stänger lagret och visar en snackbar "<namn> skapades · Visa".
  */
-function CreateCollectionStep({ onSaved }: { onSaved?: (id: string, name: string) => void }) {
+function CreateCollectionStep({
+  onSaved,
+  initialKind = 'collection',
+}: {
+  onSaved?: (id: string, name: string) => void;
+  initialKind?: UserCollection['kind'];
+}) {
   const styles = useStyles();
   const router = useRouter();
   const sheet = useSheet();
   const snackbar = useSnackbar();
   const { createCollection } = useUserCollections();
   const [name, setName] = useState('');
-  const [kind, setKind] = useState<UserCollection['kind']>('collection');
+  const [kind, setKind] = useState<UserCollection['kind']>(initialKind);
   const [isPrivate, setIsPrivate] = useState(true);
   const [focused, setFocused] = useState(false);
   const trimmed = name.trim();

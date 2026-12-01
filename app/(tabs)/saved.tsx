@@ -52,10 +52,18 @@ import UserCollectionCard from '../../components/saved/UserCollectionCard';
 import { useSheet } from '../../components/Sheet';
 import { useFollowToggle } from '../../hooks/useFollowToggle';
 import { useUserCollectionMenu } from '../../hooks/useUserCollectionMenu';
-import { createCollectionStep } from '../../components/saved/CreateCollectionStep';
+import { makeCreateStepOfKind } from '../../components/saved/CreateCollectionStep';
 import type { ContextMenuItem } from '../../components/ProductContextMenu';
 
 const TABS = ['Mina samlingar', 'Följer'] as const;
+/** Samlingar eller Önskelistor (brief 83), samma textsegment som typvalet i Skapa. */
+type ListKind = UserCollection['kind'];
+const LIST_KINDS: { value: ListKind; label: string; text: string }[] = [
+  { value: 'collection', label: 'Samlingar', text: 'Samlingar' },
+  { value: 'wishlist', label: 'Önskelistor', text: 'Önskelistor' },
+];
+// Valet hålls under sessionen (inte lagrat).
+let sessionListKind: ListKind = 'collection';
 type ViewMode = 'rows' | 'cards';
 const VIEW_MODES: { value: ViewMode; icon: IconName; label: string }[] = [
   { value: 'rows', icon: 'list', label: 'Rader' },
@@ -99,18 +107,21 @@ export default function SavedScreen() {
   const { savedProducts } = useSavedProducts();
   const { userCollections } = useUserCollections();
   // A–Ö i svensk ordning vid visning (brief 42); Sparade produkter ligger fast först.
-  // Två sektioner (brief 75): Samlingar och Önskelistor, var och en bara när den har innehåll.
-  const groups = useMemo(() => {
-    const sorted = sortByName(userCollections, (c) => c.name);
-    return [
-      { title: 'Samlingar', items: sorted.filter((c) => c.kind === 'collection') },
-      { title: 'Önskelistor', items: sorted.filter((c) => c.kind === 'wishlist') },
-    ].filter((g) => g.items.length > 0);
-  }, [userCollections]);
-  const collectionCount = userCollections.filter((c) => c.kind === 'collection').length;
+  // Segmentet Samlingar | Önskelistor (brief 83) väljer vilken lista som visas.
+  const [listKind, setListKindState] = useState<ListKind>(sessionListKind);
+  const setListKind = (k: ListKind) => {
+    sessionListKind = k;
+    setListKindState(k);
+  };
+  const items = useMemo(
+    () => sortByName(userCollections, (c) => c.name).filter((c) => c.kind === listKind),
+    [userCollections, listKind],
+  );
   const [tab, setTab] = useState<(typeof TABS)[number]>('Mina samlingar');
   const [viewMode, setViewMode] = useViewMode();
-  const openCreate = () => sheet.open(createCollectionStep);
+  // "+" och tomläget öppnar Skapa med typen i segmentet förvald.
+  const openCreate = () => sheet.open(makeCreateStepOfKind(listKind));
+  const wishlists = listKind === 'wishlist';
 
   const cardWidth = (width - spacing.screenMargin * 2 - spacing.gutter) / 2;
   // Redigera egna samlingar (Fas 0, lokalt): samma meny från långt tryck och
@@ -138,77 +149,69 @@ export default function SavedScreen() {
           <Text style={styles.title} accessibilityRole="header">
             Sparat
           </Text>
-          <IconButton tone="theme" name="plus" accessibilityLabel="Ny samling" onPress={openCreate} />
+          <IconButton tone="theme" name="plus" accessibilityLabel={wishlists ? 'Ny önskelista' : 'Ny samling'} onPress={openCreate} />
         </View>
         <TextTabs items={TABS} selected={tab} onSelect={setTab} style={styles.tabs} />
 
         {tab === 'Mina samlingar' ? (
           <>
+            {/* Sparade produkter överst, avdelare, sedan verktygsraden och listan (brief 83). */}
+            {viewMode === 'rows' ? (
+              <SavedProductsRow subtitle={savedSubtitle} />
+            ) : (
+              <View style={styles.grid}>
+                <UserCollectionCard
+                  id={ALL_SAVED_ID}
+                  name={ALL_SAVED_NAME}
+                  subtitle={savedSubtitle}
+                  images={[]}
+                  width={cardWidth}
+                  cover={<SavedProductsTile size={cardWidth} tileRadius={radius.collection} large />}
+                />
+              </View>
+            )}
+            <View style={styles.divider} />
             <View style={styles.toolbar}>
-              <Text style={styles.count}>{countLabel(collectionCount, 'samling', 'samlingar')}</Text>
+              <SegmentedIcons items={LIST_KINDS} selected={listKind} onSelect={setListKind} />
               <SegmentedIcons items={VIEW_MODES} selected={viewMode} onSelect={setViewMode} />
             </View>
 
-            {viewMode === 'rows' ? (
+            {items.length === 0 ? (
+              <View style={styles.empty}>
+                <Text style={styles.emptyText}>{wishlists ? 'Inga önskelistor än' : 'Inga samlingar än'}</Text>
+                <Button variant="secondary" onPress={openCreate}>
+                  {wishlists ? 'Skapa önskelista' : 'Skapa samling'}
+                </Button>
+              </View>
+            ) : viewMode === 'rows' ? (
               <View>
-                <SavedProductsRow subtitle={savedSubtitle} />
-                <View style={styles.divider} />
-                {groups.map((g) => (
-                  <View key={g.title} style={styles.listGroup}>
-                    <ListGroupTitle title={g.title} />
-                    {g.items.map((c) => (
-                      <CollectionListRow
-                        key={c.id}
-                        id={c.id}
-                        title={c.name}
-                        subtitle={visibility(c).subtitle}
-                        subtitleIcon={visibility(c).icon}
-                        images={imagesFor(c.productIds)}
-                        menuItems={collectionMenu(c, imagesFor(c.productIds)[0])}
-                        menuButton
-                      />
-                    ))}
-                  </View>
+                {items.map((c) => (
+                  <CollectionListRow
+                    key={c.id}
+                    id={c.id}
+                    title={c.name}
+                    subtitle={visibility(c).subtitle}
+                    subtitleIcon={visibility(c).icon}
+                    images={imagesFor(c.productIds)}
+                    menuItems={collectionMenu(c, imagesFor(c.productIds)[0])}
+                    menuButton
+                  />
                 ))}
               </View>
             ) : (
-              <View>
-                <View style={styles.grid}>
+              <View style={styles.grid}>
+                {items.map((c) => (
                   <UserCollectionCard
-                    id={ALL_SAVED_ID}
-                    name={ALL_SAVED_NAME}
-                    subtitle={savedSubtitle}
-                    images={[]}
+                    key={c.id}
+                    id={c.id}
+                    name={c.name}
+                    subtitle={visibility(c).subtitle}
+                    subtitleIcon={visibility(c).icon}
+                    images={imagesFor(c.productIds)}
                     width={cardWidth}
-                    cover={<SavedProductsTile size={cardWidth} tileRadius={radius.collection} large />}
+                    menuItems={collectionMenu(c, imagesFor(c.productIds)[0])}
                   />
-                </View>
-                {groups.map((g) => (
-                  <View key={g.title} style={styles.cardGroup}>
-                    <ListGroupTitle title={g.title} />
-                    <View style={styles.grid}>
-                      {g.items.map((c) => (
-                        <UserCollectionCard
-                          key={c.id}
-                          id={c.id}
-                          name={c.name}
-                          subtitle={visibility(c).subtitle}
-                          subtitleIcon={visibility(c).icon}
-                          images={imagesFor(c.productIds)}
-                          width={cardWidth}
-                          menuItems={collectionMenu(c, imagesFor(c.productIds)[0])}
-                        />
-                      ))}
-                    </View>
-                  </View>
                 ))}
-              </View>
-            )}
-
-            {userCollections.length === 0 && (
-              <View style={styles.empty}>
-                <Text style={styles.emptyText}>Samla produkter du vill komma tillbaka till.</Text>
-                <Button onPress={openCreate}>Skapa samling</Button>
               </View>
             )}
           </>
@@ -218,18 +221,6 @@ export default function SavedScreen() {
       </ScrollView>
       {/* Mjuk kant mot statusfältet (brief 82). */}
       <EdgeFade position="top" />
-    </View>
-  );
-}
-
-/** Rubrik för en grupp i Mina samlingar (brief 75), samma stil som sektionerna i Följer. */
-function ListGroupTitle({ title }: { title: string }) {
-  const styles = useStyles();
-  return (
-    <View style={styles.sectionHeader}>
-      <Text style={styles.sectionTitle} accessibilityRole="header">
-        {title}
-      </Text>
     </View>
   );
 }
@@ -580,23 +571,11 @@ const useStyles = makeStyles((t) => ({
     paddingHorizontal: spacing.screenMargin,
     paddingVertical: spacing.md,
   },
-  count: {
-    ...typography.label,
-    fontFamily: fonts.ui400,
-    color: t.colors.textSecondary,
-  },
   divider: {
     height: 1, // hårlinje som skissens avdelare
     marginHorizontal: spacing.screenMargin,
     marginVertical: spacing.xs,
     backgroundColor: t.colors.sep,
-  },
-  // Grupperna i Mina samlingar (brief 75): luft ovanför rubriken.
-  listGroup: {
-    paddingTop: spacing.sm,
-  },
-  cardGroup: {
-    paddingTop: spacing.xl,
   },
   grid: {
     flexDirection: 'row',
