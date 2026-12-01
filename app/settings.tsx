@@ -4,13 +4,14 @@
 // notiser i Fas 0). Om visar versionen. Utvecklare har dev-sidan
 // "Komponenter (dev)", som bara nås härifrån.
 import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import Constants from 'expo-constants';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, useTheme, spacing, type ThemePreference } from '../theme';
 import ScreenHeader from '../components/ScreenHeader';
-import FixedTop, { useFixedTop } from '../components/FixedTop';
+import ScreenTop, { TOP_BAR_HEIGHT, useScrollTitle } from '../components/ScreenTop';
+import Reanimated from 'react-native-reanimated';
 import SegmentedIcons from '../components/SegmentedIcons';
 import Toggle from '../components/Toggle';
 import { GroupedRow, GroupedSection } from '../components/GroupedList';
@@ -31,8 +32,7 @@ const NOTIFICATION_SETTINGS = [
 export default function SettingsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  // Fast tillbaka och rubrik (brief 83).
-  const top = useFixedTop();
+  const { scrollY, onScroll } = useScrollTitle();
   const styles = useStyles();
   const { preference, setPreference } = useTheme();
   const [toggles, setToggles] = useState<Record<string, boolean>>(() =>
@@ -42,11 +42,14 @@ export default function SettingsScreen() {
 
   return (
     <View style={styles.container}>
-      {/* Innehållet skrollar in bakom den fasta toppen (brief 83). */}
-      <ScrollView
+      {/* Allt innehåll skrollar bakom toppen, även rubriken (brief 84, som Produktdetalj). */}
+      <Reanimated.ScrollView
+        onScroll={onScroll}
+        scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingTop: top.height, paddingBottom: insets.bottom + spacing.xxl }}
+        contentContainerStyle={{ paddingTop: insets.top + TOP_BAR_HEIGHT, paddingBottom: insets.bottom + spacing.xxl }}
       >
+        <ScreenHeader title="Inställningar" />
         <View style={styles.sections}>
           <GroupedSection title="Utseende">
             <GroupedRow
@@ -81,10 +84,8 @@ export default function SettingsScreen() {
             </GroupedSection>
           ) : null}
         </View>
-      </ScrollView>
-      <FixedTop onHeight={top.setHeight}>
-        <ScreenHeader title="Inställningar" />
-      </FixedTop>
+      </Reanimated.ScrollView>
+      <ScreenTop title={'Inställningar'} scrollY={scrollY} />
     </View>
   );
 }

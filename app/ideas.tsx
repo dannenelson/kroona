@@ -1,32 +1,35 @@
 // Idéer (brief 54): alla idékort i en kolumn, fulla bredden. Tryck öppnar
 // Sökresultat. Nås via "Visa fler" på Idéer för dig (Hitta).
-import { ScrollView, View, useWindowDimensions } from 'react-native';
+import { View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, spacing } from '../theme';
 import ScreenHeader from '../components/ScreenHeader';
-import FixedTop, { useFixedTop } from '../components/FixedTop';
+import ScreenTop, { TOP_BAR_HEIGHT, useScrollTitle } from '../components/ScreenTop';
+import Reanimated from 'react-native-reanimated';
 import IdeaCard from '../components/IdeaCard';
 import { IDEAS } from '../data/ideas';
 
 export default function IdeasScreen() {
   const insets = useSafeAreaInsets();
-  // Fast tillbaka och rubrik (brief 83).
-  const top = useFixedTop();
+  const { scrollY, onScroll } = useScrollTitle();
   const { width } = useWindowDimensions();
   const styles = useStyles();
   return (
     <View style={styles.container}>
-      {/* Innehållet skrollar in bakom den fasta toppen (brief 83). */}
-      <ScrollView contentContainerStyle={{ paddingTop: top.height, paddingBottom: insets.bottom + spacing.xxl }}>
+      {/* Allt innehåll skrollar bakom toppen, även rubriken (brief 84, som Produktdetalj). */}
+      <Reanimated.ScrollView
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        contentContainerStyle={{ paddingTop: insets.top + TOP_BAR_HEIGHT, paddingBottom: insets.bottom + spacing.xxl }}
+      >
+        <ScreenHeader title="Idéer för dig" />
         <View style={styles.list}>
           {IDEAS.map((idea) => (
             <IdeaCard key={idea.id} idea={idea} width={width - spacing.screenMargin * 2} />
           ))}
         </View>
-      </ScrollView>
-      <FixedTop onHeight={top.setHeight}>
-        <ScreenHeader title="Idéer för dig" />
-      </FixedTop>
+      </Reanimated.ScrollView>
+      <ScreenTop title={'Idéer för dig'} scrollY={scrollY} />
     </View>
   );
 }

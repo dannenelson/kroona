@@ -4,13 +4,14 @@
 // tryck → Ta bort. "Rensa allt" med bekräftelse. Synk, sök i historiken och
 // namngivning är Fas 1+.
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, useTheme, typography, spacing, iconSize, touchTarget, motion } from '../theme';
 import { useArchive } from '../context/ArchiveContext';
 import { archiveDay, type ArchiveDay, type ArchiveEntry } from '../lib/archive';
 import ScreenHeader from '../components/ScreenHeader';
-import FixedTop, { useFixedTop } from '../components/FixedTop';
+import ScreenTop, { TOP_BAR_HEIGHT, useScrollTitle } from '../components/ScreenTop';
+import Reanimated from 'react-native-reanimated';
 import FilterPills from '../components/FilterPills';
 import ArchiveRow from '../components/ArchiveRow';
 import Icon from '../components/Icon';
@@ -29,8 +30,7 @@ const matches = (e: ArchiveEntry, f: Filter) =>
 
 export default function ArchiveScreen() {
   const insets = useSafeAreaInsets();
-  // Fast tillbaka, rubrik och pillar (brief 83).
-  const top = useFixedTop();
+  const { scrollY, onScroll } = useScrollTitle();
   const styles = useStyles();
   const { colors } = useTheme();
   const { entries, remove, clear } = useArchive();
@@ -46,11 +46,19 @@ export default function ArchiveScreen() {
 
   return (
     <View style={styles.container}>
-      {/* Innehållet skrollar in bakom den fasta toppen (brief 83): tillbaka, rubrik och pillar. */}
-      <ScrollView
+      {/* Allt innehåll skrollar bakom toppen, även rubriken och pillarna (brief 84, som Produktdetalj). */}
+      <Reanimated.ScrollView
+        onScroll={onScroll}
+        scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingTop: top.height, paddingBottom: insets.bottom + spacing.xxl }}
+        contentContainerStyle={{ paddingTop: insets.top + TOP_BAR_HEIGHT, paddingBottom: insets.bottom + spacing.xxl }}
       >
+        <ScreenHeader title="Arkiv" />
+        {entries.length > 0 ? (
+          <View style={styles.toolbar}>
+            <FilterPills items={FILTERS} selected={filter} onSelect={setFilter} style={styles.pills} />
+          </View>
+        ) : null}
         {entries.length === 0 ? (
           <View style={styles.empty}>
             <Icon name="history" color={colors.textTertiary} size={iconSize.lg * 2} />
@@ -83,15 +91,8 @@ export default function ArchiveScreen() {
             </Pressable>
           </>
         )}
-      </ScrollView>
-      <FixedTop onHeight={top.setHeight}>
-        <ScreenHeader title="Arkiv" />
-        {entries.length > 0 ? (
-          <View style={styles.toolbar}>
-            <FilterPills items={FILTERS} selected={filter} onSelect={setFilter} style={styles.pills} />
-          </View>
-        ) : null}
-      </FixedTop>
+      </Reanimated.ScrollView>
+      <ScreenTop title={'Arkiv'} scrollY={scrollY} />
     </View>
   );
 }

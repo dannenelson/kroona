@@ -3,13 +3,14 @@
 // När skärmen öppnas markeras allt som läst och pricken på klockan försvinner.
 // Inga riktiga notiser eller push i Fas 0.
 import { useEffect } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, useTheme, typography, spacing, radius, iconSize, touchTarget } from '../theme';
 import { useNotifications } from '../context/NotificationsContext';
 import type { AppNotification } from '../data/notifications';
 import ScreenHeader from '../components/ScreenHeader';
-import FixedTop, { useFixedTop } from '../components/FixedTop';
+import ScreenTop, { TOP_BAR_HEIGHT, useScrollTitle } from '../components/ScreenTop';
+import Reanimated from 'react-native-reanimated';
 import Icon from '../components/Icon';
 
 const GROUPS: { key: AppNotification['group']; title: string }[] = [
@@ -19,8 +20,7 @@ const GROUPS: { key: AppNotification['group']; title: string }[] = [
 
 export default function NotificationsScreen() {
   const insets = useSafeAreaInsets();
-  // Fast tillbaka och rubrik (brief 83).
-  const top = useFixedTop();
+  const { scrollY, onScroll } = useScrollTitle();
   const styles = useStyles();
   const { colors } = useTheme();
   const { notifications, markAllRead } = useNotifications();
@@ -29,11 +29,14 @@ export default function NotificationsScreen() {
 
   return (
     <View style={styles.container}>
-      {/* Innehållet skrollar in bakom den fasta toppen (brief 83). */}
-      <ScrollView
+      {/* Allt innehåll skrollar bakom toppen, även rubriken (brief 84, som Produktdetalj). */}
+      <Reanimated.ScrollView
+        onScroll={onScroll}
+        scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingTop: top.height, paddingBottom: insets.bottom + spacing.xxl }}
+        contentContainerStyle={{ paddingTop: insets.top + TOP_BAR_HEIGHT, paddingBottom: insets.bottom + spacing.xxl }}
       >
+        <ScreenHeader title="Notiser" />
         {notifications.length === 0 ? (
           <View style={styles.empty}>
             <Icon name="notification" color={colors.textTertiary} size={iconSize.lg * 2} />
@@ -76,10 +79,8 @@ export default function NotificationsScreen() {
             );
           })
         )}
-      </ScrollView>
-      <FixedTop onHeight={top.setHeight}>
-        <ScreenHeader title="Notiser" />
-      </FixedTop>
+      </Reanimated.ScrollView>
+      <ScreenTop title={'Notiser'} scrollY={scrollY} />
     </View>
   );
 }

@@ -9,11 +9,10 @@
 // sökfältet och bannern, och dialogens tolkning som vanliga valda filter. Ändringar
 // följer inte med tillbaka. Ingen skärm öppnar den än (dev-sidans "Visa exempel").
 import { useMemo } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { makeStyles, useTheme, typography, spacing, radius, iconSize, touchTarget, filterList } from '../theme';
-import IconButton from '../components/IconButton';
+import { makeStyles, useTheme, typography, spacing, radius, iconSize, touchTarget, filterList, control } from '../theme';
 import AskBar from '../components/AskBar';
 import FilteredProducts from '../components/FilteredProducts';
 import Button from '../components/Button';
@@ -24,8 +23,12 @@ import { getProductsForFilter } from '../lib/catalog';
 import { useProductFilters } from '../hooks/useProductFilters';
 import { ideaFilterState, parseFilterState } from '../lib/productFilters';
 import ScreenHeader from '../components/ScreenHeader';
-import FixedTop, { useFixedTop } from '../components/FixedTop';
+import ScreenTop, { SCREEN_TITLE_THRESHOLD, TOP_BAR_HEIGHT, useScrollTitle } from '../components/ScreenTop';
+import Reanimated from 'react-native-reanimated';
 import { PRODUCTS } from '../data/products';
+
+/** Sökfältet har passerat under toppen (radens luft + fältets höjd). */
+const FIELD_THRESHOLD = spacing.sm + control.fieldHeight;
 
 type Params = { q?: string; idea?: string; dialog?: string; filters?: string };
 
@@ -38,7 +41,7 @@ export default function ResultsScreen() {
 function Results({ params }: { params: Params }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const top = useFixedTop();
+  const { scrollY, onScroll } = useScrollTitle();
   const { colors } = useTheme();
   const styles = useStyles();
 
@@ -68,11 +71,36 @@ function Results({ params }: { params: Params }) {
 
   return (
     <View style={styles.container}>
-      {/* Innehållet skrollar in bakom den fasta toppen: tillbaka och fält eller rubrik (brief 83). */}
-      <ScrollView
+      {/* Allt innehåll skrollar bakom toppen, även fältet eller rubriken; söktermen tonar in
+          i toppen (brief 84, som Produktdetalj). */}
+      <Reanimated.ScrollView
+        onScroll={onScroll}
+        scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingTop: top.height, paddingBottom: insets.bottom + spacing.xxl }}
+        contentContainerStyle={{ paddingTop: insets.top + TOP_BAR_HEIGHT, paddingBottom: insets.bottom + spacing.xxl }}
       >
+        {fromDialog ? (
+          // Tillbaka går till dialogen där man var (den ligger under i stacken).
+          <ScreenHeader title="Förslag från dialogen" />
+        ) : (
+          <View style={styles.topRow}>
+            {/* Sök om (brief 54): sökläget ERSÄTTER resultatet, och den nya sökningen
+                ersätter i sin tur sökläget, så att tillbaka går dit man var före
+                första sökningen. "Avbryt" i sökläget återställer detta resultat. */}
+            <AskBar
+              inline
+              icon="search"
+              value={term}
+              style={styles.field}
+              onPress={() =>
+                router.replace({
+                  pathname: '/search',
+                  params: idea ? { q: term, fromIdea: idea.id } : { q: term, fromQ: term },
+                })
+              }
+            />
+          </View>
+        )}
         {all.length === 0 ? (
           <View style={styles.empty}>
             <Text style={styles.emptyTitle}>Inga träffar på ”{term}”</Text>
@@ -104,32 +132,12 @@ function Results({ params }: { params: Params }) {
             <FilteredProducts filters={filters} style={styles.list} />
           </>
         )}
-      </ScrollView>
-      <FixedTop onHeight={top.setHeight}>
-        {fromDialog ? (
-          // Tillbaka går till dialogen där man var (den ligger under i stacken).
-          <ScreenHeader title="Förslag från dialogen" />
-        ) : (
-        <View style={styles.topRow}>
-          <IconButton name="back-arrow" tone="theme" accessibilityLabel="Tillbaka" onPress={() => router.back()} />
-          {/* Sök om (brief 54): sökläget ERSÄTTER resultatet, och den nya sökningen
-              ersätter i sin tur sökläget, så att tillbaka går dit man var före
-              första sökningen. "Avbryt" i sökläget återställer detta resultat. */}
-          <AskBar
-            inline
-            icon="search"
-            value={term}
-            style={styles.field}
-            onPress={() =>
-              router.replace({
-                pathname: '/search',
-                params: idea ? { q: term, fromIdea: idea.id } : { q: term, fromQ: term },
-              })
-            }
-          />
-        </View>
-        )}
-      </FixedTop>
+      </Reanimated.ScrollView>
+      <ScreenTop
+        title={fromDialog ? 'Förslag från dialogen' : term}
+        scrollY={scrollY}
+        threshold={fromDialog ? SCREEN_TITLE_THRESHOLD : FIELD_THRESHOLD}
+      />
     </View>
   );
 }

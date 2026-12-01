@@ -3,7 +3,7 @@
 // Fas 0 (data/user.ts): avatar, namn, @handle, räknare och en lista. Raderna
 // öppnar det som finns (Sparade produkter, Sparat, Inställningar); Hjälp har
 // ingen sida än och visar en platshållare. Ingen inloggning eller redigering.
-import { ScrollView, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, typography, spacing, profileAvatar } from '../theme';
@@ -12,15 +12,18 @@ import { useSavedProducts } from '../context/SavedProductsContext';
 import { useFollowedCollections } from '../context/FollowedCollectionsContext';
 import { useFollowedPeople } from '../context/FollowedPeopleContext';
 import { ALL_SAVED_ID } from '../context/UserCollectionsContext';
-import TopBar from '../components/TopBar';
-import FixedTop, { useFixedTop } from '../components/FixedTop';
+import ScreenTop, { TOP_BAR_HEIGHT, useScrollTitle } from '../components/ScreenTop';
+import Reanimated from 'react-native-reanimated';
 import Avatar from '../components/Avatar';
 import { GroupedRow, GroupedSection } from '../components/GroupedList';
+
+/** Namnet har passerat under toppen: innehållets luft, avataren, avstånd och namnraden. */
+const NAME_THRESHOLD = spacing.lg + profileAvatar + spacing.lg + typography.title1.lineHeight;
 
 export default function MeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const top = useFixedTop();
+  const { scrollY, onScroll } = useScrollTitle();
   const styles = useStyles();
   const { savedProducts } = useSavedProducts();
   const { followedCollectionIds } = useFollowedCollections();
@@ -29,10 +32,12 @@ export default function MeScreen() {
 
   return (
     <View style={styles.container}>
-      {/* Innehållet skrollar in bakom den fasta tillbaka-knappen (brief 83). */}
-      <ScrollView
+      {/* Allt innehåll skrollar bakom toppen; namnet tonar in där (brief 84, som Produktdetalj). */}
+      <Reanimated.ScrollView
+        onScroll={onScroll}
+        scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingTop: top.height, paddingBottom: insets.bottom + spacing.xxl }}
+        contentContainerStyle={{ paddingTop: insets.top + TOP_BAR_HEIGHT, paddingBottom: insets.bottom + spacing.xxl }}
       >
         <View style={styles.content}>
           <View style={styles.head}>
@@ -64,10 +69,8 @@ export default function MeScreen() {
             />
           </GroupedSection>
         </View>
-      </ScrollView>
-      <FixedTop onHeight={top.setHeight}>
-        <TopBar left={{ name: 'back-arrow', accessibilityLabel: 'Tillbaka', onPress: () => router.back() }} />
-      </FixedTop>
+      </Reanimated.ScrollView>
+      <ScreenTop title={DUMMY_USER.fullName} scrollY={scrollY} threshold={NAME_THRESHOLD} />
     </View>
   );
 }

@@ -263,13 +263,9 @@ export const typingDots = {
   dimOpacity: 0.35,
 } as const;
 
-/** ScreenHeader (brief 83): rubriken spacing.sm under toppbaren, och den fasta
- *  toppen har spacing.sm luft under sig innan kantblurren tar vid. */
+/** ScreenHeader: den stora rubriken spacing.sm under toppbaren (brief 83, 84). */
 export const screenHeader = {
   titleTop: spacing.sm,
-  bottom: spacing.sm,
-  /** Toningen under den fasta toppen (bakgrund → genomskinligt, med kantblur). */
-  fade: spacing.xl,
 } as const;
 
 /** Flikarnas rubrikrad (brief 83): samma y-position och höjd på Hem, Följer,

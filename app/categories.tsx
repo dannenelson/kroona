@@ -3,12 +3,13 @@
 // Å, Ä, Ö sist). Korten är som kategorikorten på Hitta (samma bildformat och
 // titelstil, bredden delad på tre inom skärmmarginalen). Nås via "Visa fler"
 // på Kategorier (Hitta).
-import { ScrollView, View, useWindowDimensions } from 'react-native';
+import { View, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, spacing, radius, findCards } from '../theme';
 import { CATEGORIES } from '../data/categories';
-import FixedTop, { useFixedTop } from '../components/FixedTop';
+import ScreenTop, { TOP_BAR_HEIGHT, useScrollTitle } from '../components/ScreenTop';
+import Reanimated from 'react-native-reanimated';
 import ScreenHeader from '../components/ScreenHeader';
 import EditorialCard from '../components/EditorialCard';
 
@@ -18,8 +19,7 @@ const SORTED = [...CATEGORIES].sort((a, b) => a.name.localeCompare(b.name, 'sv')
 export default function CategoriesScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  // Fast tillbaka och rubrik (brief 83).
-  const top = useFixedTop();
+  const { scrollY, onScroll } = useScrollTitle();
   const { width } = useWindowDimensions();
   const styles = useStyles();
   // Samma bildformat som på Hitta (findCards.category), bredden delad på tre.
@@ -27,8 +27,13 @@ export default function CategoriesScreen() {
   const cardHeight = (cardWidth * findCards.category.height) / findCards.category.width;
   return (
     <View style={styles.container}>
-      {/* Innehållet skrollar in bakom den fasta toppen (brief 83). */}
-      <ScrollView contentContainerStyle={{ paddingTop: top.height, paddingBottom: insets.bottom + spacing.xxl }}>
+      {/* Allt innehåll skrollar bakom toppen, även rubriken (brief 84, som Produktdetalj). */}
+      <Reanimated.ScrollView
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        contentContainerStyle={{ paddingTop: insets.top + TOP_BAR_HEIGHT, paddingBottom: insets.bottom + spacing.xxl }}
+      >
+        <ScreenHeader title="Kategorier" />
         <View style={styles.grid}>
           {SORTED.map((c) => (
             <EditorialCard
@@ -41,10 +46,8 @@ export default function CategoriesScreen() {
             />
           ))}
         </View>
-      </ScrollView>
-      <FixedTop onHeight={top.setHeight}>
-        <ScreenHeader title="Kategorier" />
-      </FixedTop>
+      </Reanimated.ScrollView>
+      <ScreenTop title={'Kategorier'} scrollY={scrollY} />
     </View>
   );
 }

@@ -1,8 +1,6 @@
 import type { ReactNode } from 'react';
 import { Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
 import { makeStyles, typography, spacing, homeHeader, screenHeader } from '../theme';
-import TopBar from './TopBar';
 
 type Props = {
   title: string;
@@ -14,16 +12,15 @@ type Props = {
 };
 
 /**
- * Topp för list- och filtervyer utan bild (brief 54: Kategorivy, Alla
- * kategorier, Alla områden, Områdesdetalj, Idéer): tillbakaknapp i TopBar och
- * rubrik i `screenTitle` (Familjen Grotesk 28). Safe area hanteras av skärmen.
+ * Stor rubrik överst i innehållet på skärmar under flikarna (brief 54, 84):
+ * `screenTitle` (Familjen Grotesk 28) som skrollar med innehållet. Tillbaka och
+ * den lilla rubriken som tonar in ligger i ScreenTop (samma mönster som
+ * Produktdetalj); innehållet börjar under toppbaren (`TOP_BAR_HEIGHT`).
  */
 export default function ScreenHeader({ title, children, action }: Props) {
-  const router = useRouter();
   const styles = useStyles();
   return (
     <View>
-      <TopBar left={{ name: 'back-arrow', accessibilityLabel: 'Tillbaka', onPress: () => router.back() }} />
       <View style={styles.body}>
         <View style={styles.titleRow}>
           <Text style={styles.title} accessibilityRole="header">

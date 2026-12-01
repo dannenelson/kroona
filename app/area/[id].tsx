@@ -3,11 +3,12 @@
 // visas i Sparat → Följer → Områden) och produktlistan med filter (brief 77)
 // under. Nås från områdeskorten på Hem och Hitta och från Alla områden.
 import { useMemo } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, typography, spacing, filterList } from '../../theme';
-import FixedTop, { useFixedTop } from '../../components/FixedTop';
+import ScreenTop, { TOP_BAR_HEIGHT, useScrollTitle } from '../../components/ScreenTop';
+import Reanimated from 'react-native-reanimated';
 import ScreenHeader from '../../components/ScreenHeader';
 import FilteredProducts from '../../components/FilteredProducts';
 import Pill from '../../components/Pill';
@@ -19,7 +20,7 @@ import { useFollowedCollections } from '../../context/FollowedCollectionsContext
 export default function AreaScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
-  const top = useFixedTop();
+  const { scrollY, onScroll } = useScrollTitle();
   const styles = useStyles();
   const { isFollowed, toggleFollowed } = useFollowedCollections();
   const area = AREAS.find((a) => a.id === id);
@@ -28,8 +29,9 @@ export default function AreaScreen() {
 
   if (!area) {
     return (
-      <View style={[styles.container, { paddingTop: insets.top }]}>
+      <View style={[styles.container, { paddingTop: insets.top + TOP_BAR_HEIGHT }]}>
         <ScreenHeader title="Området finns inte" />
+        <ScreenTop title="Området finns inte" scrollY={scrollY} />
       </View>
     );
   }
@@ -38,9 +40,14 @@ export default function AreaScreen() {
 
   return (
     <View style={styles.container}>
-      {/* Innehållet skrollar in bakom den fasta toppen (brief 83). */}
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: top.height, paddingBottom: insets.bottom + spacing.xxl }}>
-        {/* Beskrivning och Följ skrollar med; tillbaka och rubrik ligger fast (brief 83). */}
+      {/* Allt innehåll skrollar bakom toppen, även rubriken (brief 84, som Produktdetalj). */}
+      <Reanimated.ScrollView
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingTop: insets.top + TOP_BAR_HEIGHT, paddingBottom: insets.bottom + spacing.xxl }}
+      >
+        <ScreenHeader title={area.name} />
         <View style={styles.intro}>
           <Text style={styles.description}>{area.description}</Text>
           <View style={styles.metaRow}>
@@ -50,10 +57,8 @@ export default function AreaScreen() {
           </View>
         </View>
         <FilteredProducts filters={filters} style={styles.list} />
-      </ScrollView>
-      <FixedTop onHeight={top.setHeight}>
-        <ScreenHeader title={area.name} />
-      </FixedTop>
+      </Reanimated.ScrollView>
+      <ScreenTop title={area.name} scrollY={scrollY} />
     </View>
   );
 }
@@ -63,7 +68,9 @@ const useStyles = makeStyles((t) => ({
     flex: 1,
     backgroundColor: t.colors.bg,
   },
+  // Beskrivning och Följ under rubriken (samma luft som i ScreenHeader tidigare).
   intro: {
+    paddingTop: spacing.md,
     paddingHorizontal: spacing.screenMargin,
     gap: spacing.md,
   },

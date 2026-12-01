@@ -3,11 +3,12 @@
 // kategorin. Filterraden (brief 77) har nivå 3 som snabbval (kön för Kläder, typ
 // för Möbler och Elektronik, kategori för Begagnat). Nås från Kategorier på Hitta och Alla kategorier.
 import { useMemo } from 'react';
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, spacing, filterList } from '../../theme';
-import FixedTop, { useFixedTop } from '../../components/FixedTop';
+import ScreenTop, { TOP_BAR_HEIGHT, useScrollTitle } from '../../components/ScreenTop';
+import Reanimated from 'react-native-reanimated';
 import ScreenHeader from '../../components/ScreenHeader';
 import FilteredProducts from '../../components/FilteredProducts';
 import Pill from '../../components/Pill';
@@ -26,8 +27,7 @@ export default function CategoryScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  // Fast tillbaka, rubrik och Fråga AI (brief 83).
-  const top = useFixedTop();
+  const { scrollY, onScroll } = useScrollTitle();
   const styles = useStyles();
   const category = getCategory(id);
   const products = useMemo(() => (category ? getCategoryProducts(category) : []), [category]);
@@ -35,19 +35,22 @@ export default function CategoryScreen() {
 
   if (!category) {
     return (
-      <View style={[styles.container, { paddingTop: insets.top }]}>
+      <View style={[styles.container, { paddingTop: insets.top + TOP_BAR_HEIGHT }]}>
         <ScreenHeader title="Kategorin finns inte" />
+        <ScreenTop title="Kategorin finns inte" scrollY={scrollY} />
       </View>
     );
   }
 
   return (
     <View style={styles.container}>
-      {/* Innehållet skrollar in bakom den fasta toppen (brief 83). */}
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: top.height, paddingBottom: insets.bottom + spacing.xxl }}>
-        <FilteredProducts filters={filters} style={styles.list} />
-      </ScrollView>
-      <FixedTop onHeight={top.setHeight}>
+      {/* Allt innehåll skrollar bakom toppen, även rubriken (brief 84, som Produktdetalj). */}
+      <Reanimated.ScrollView
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingTop: insets.top + TOP_BAR_HEIGHT, paddingBottom: insets.bottom + spacing.xxl }}
+      >
         <ScreenHeader
           title={category.name}
           action={
@@ -61,7 +64,9 @@ export default function CategoryScreen() {
             </Pill>
           }
         />
-      </FixedTop>
+        <FilteredProducts filters={filters} style={styles.list} />
+      </Reanimated.ScrollView>
+      <ScreenTop title={category.name} scrollY={scrollY} />
     </View>
   );
 }
