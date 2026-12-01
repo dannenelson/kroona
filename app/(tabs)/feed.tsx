@@ -12,6 +12,7 @@ import { tabBarSpace } from '../../components/CustomTabBar';
 import { useFollowedCollections } from '../../context/FollowedCollectionsContext';
 import { useFollowedPeople } from '../../context/FollowedPeopleContext';
 import ProductListView from '../../components/ProductListView';
+import TabHeader from '../../components/TabHeader';
 import EdgeFade from '../../components/EdgeFade';
 import FilterPills from '../../components/FilterPills';
 import SegmentedIcons from '../../components/SegmentedIcons';
@@ -68,12 +69,12 @@ export default function FeedScreen() {
           )
         }
       >
-        <View style={styles.header}>
-          <Text style={styles.title} accessibilityRole="header">
-            Följer
-          </Text>
-          {empty ? null : <SegmentedIcons items={VIEW_MODES} selected={viewMode} onSelect={setViewMode} />}
-        </View>
+        {/* Rubrikraden på samma plats som de andra flikarna (brief 83). */}
+        <TabHeader
+          title="Följer"
+          right={empty ? null : <SegmentedIcons items={VIEW_MODES} selected={viewMode} onSelect={setViewMode} />}
+          style={styles.header}
+        />
 
         {empty ? (
           <EmptyFollow onAllAreas={() => router.push('/areas')} />
@@ -123,12 +124,7 @@ const useStyles = makeStyles((t) => ({
   },
   // Samma rad som Sparats rubrik (titel vänster, kontroll höger, 44 hög).
   header: {
-    minHeight: touchTarget + spacing.md * 2,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.screenMargin,
-    paddingVertical: spacing.md,
+    marginBottom: spacing.md,
   },
   title: {
     ...typography.title1,

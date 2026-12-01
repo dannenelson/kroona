@@ -39,6 +39,7 @@ import {
   PROFILE_BOUNDARY_GROUP,
 } from '../../components/product/productTransition';
 import Avatar from '../../components/Avatar';
+import TabHeader from '../../components/TabHeader';
 import EdgeFade from '../../components/EdgeFade';
 import BrandLogo from '../../components/BrandLogo';
 import TextTabs from '../../components/TextTabs';
@@ -145,12 +146,14 @@ export default function SavedScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingTop: insets.top, paddingBottom: tabBarSpace(insets.bottom), flexGrow: 1 }}
       >
-        <View style={styles.header}>
-          <Text style={styles.title} accessibilityRole="header">
-            Sparat
-          </Text>
-          <IconButton tone="theme" name="plus" accessibilityLabel={wishlists ? 'Ny önskelista' : 'Ny samling'} onPress={openCreate} />
-        </View>
+        {/* Rubrikraden på samma plats som de andra flikarna (brief 83). */}
+        <TabHeader
+          title="Sparat"
+          right={
+            <IconButton tone="theme" name="plus" accessibilityLabel={wishlists ? 'Ny önskelista' : 'Ny samling'} onPress={openCreate} />
+          }
+          style={styles.header}
+        />
         <TextTabs items={TABS} selected={tab} onSelect={setTab} style={styles.tabs} />
 
         {tab === 'Mina samlingar' ? (
@@ -551,11 +554,7 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.colors.bg,
   },
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.screenMargin,
-    paddingVertical: spacing.md,
+    marginBottom: spacing.md,
   },
   title: {
     ...typography.title1,

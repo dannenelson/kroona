@@ -1,7 +1,7 @@
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useNotifications } from '../context/NotificationsContext';
-import { makeStyles, typography, spacing, touchTarget, iconSize, homeHeader } from '../theme';
+import { makeStyles, typography, spacing, touchTarget, homeHeader, tabBar, tabHeader } from '../theme';
 import { DUMMY_USER } from '../data/user';
 import { sessionGreetingFor } from '../lib/greetings';
 import Avatar from './Avatar';
@@ -25,7 +25,7 @@ export default function Header() {
         <View style={[StyleSheet.absoluteFill, styles.center]} pointerEvents="none">
           <KroonaLogo height={homeHeader.logoHeight} />
         </View>
-        {/* Avatar 40 (brief 51), träffyta 44 via hitSlop. Öppnar Profil, som glider
+        {/* Avatar 44 (brief 83, tidigare 40), träffyta 44. Öppnar Profil, som glider
             in från vänster (brief 64). */}
         <Pressable
           accessibilityRole="button"
@@ -42,7 +42,7 @@ export default function Header() {
           accessibilityLabel={hasUnread ? 'Notiser, olästa' : 'Notiser'}
           onPress={() => router.push('/notifications')}
         >
-          <NotificationIcon size={iconSize.lg} unread={hasUnread} />
+          <NotificationIcon size={tabBar.iconSize} unread={hasUnread} />
         </Pressable>
       </View>
       {/* Varierande hälsning (lib/greetings.ts), samma hela sessionen. Alla rader
@@ -55,7 +55,9 @@ export default function Header() {
 }
 
 const useStyles = makeStyles((t) => ({
+  // Toppraden på samma höjd som flikarnas rubrikrad (brief 83).
   wrapper: {
+    paddingTop: tabHeader.top,
     paddingHorizontal: spacing.screenMargin,
     gap: spacing.xl, // toppraden → hälsning 24 (brief 49)
   },
@@ -75,7 +77,7 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'center',
     justifyContent: 'center',
     // Ikonens kant (inte träffytans) linjerar med skärmmarginalen.
-    marginRight: -(touchTarget - iconSize.lg) / 2,
+    marginRight: -(touchTarget - tabBar.iconSize) / 2,
   },
   // Initialerna skalas upp med avataren (body 15 vid 32 → headline 17 vid 40).
   initials: {

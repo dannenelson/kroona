@@ -142,7 +142,7 @@ export const tabBar = {
  *  filterpillar 36. */
 export const homeHeader = {
   rowHeight: 44,
-  avatar: 40, // 32 före brief 51
+  avatar: 44, // 32 före brief 51, 40 före brief 83
   logoHeight: 12,
   logoTrademarkMinHeight: 40,
   filterPillHeight: 36,
@@ -270,4 +270,12 @@ export const screenHeader = {
   bottom: spacing.sm,
   /** Toningen under den fasta toppen (bakgrund → genomskinligt, med kantblur). */
   fade: spacing.xl,
+} as const;
+
+/** Flikarnas rubrikrad (brief 83): samma y-position och höjd på Hem, Följer,
+ *  Hitta och Sparat. spacing.sm under safe area (som TopBar på skärmarna under),
+ *  fast höjd 44, innehållet centreras. */
+export const tabHeader = {
+  top: spacing.sm,
+  rowHeight: touchTarget,
 } as const;

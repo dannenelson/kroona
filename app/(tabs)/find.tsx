@@ -9,6 +9,7 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, typography, spacing, radius, findCards } from '../../theme';
 import AskBar from '../../components/AskBar';
+import TabHeader from '../../components/TabHeader';
 import EdgeFade from '../../components/EdgeFade';
 import SectionTitle from '../../components/SectionTitle';
 import EditorialCard from '../../components/EditorialCard';
@@ -42,10 +43,9 @@ export default function FindScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingTop: insets.top, paddingBottom: tabBarSpace(insets.bottom) + spacing.xxl }}
       >
+        {/* Rubrikraden på samma plats som de andra flikarna (brief 83). */}
+        <TabHeader title="Hitta" style={styles.header} />
         <View style={styles.top}>
-          <Text style={styles.title} accessibilityRole="header">
-            Hitta
-          </Text>
           <View style={styles.field}>
             <AskBar inline placeholder="Ställ en fråga eller sök" />
             <Text style={styles.help}>
@@ -123,9 +123,11 @@ const useStyles = makeStyles((t) => ({
     flex: 1,
     backgroundColor: t.colors.bg,
   },
+  header: {
+    marginBottom: spacing.md,
+  },
   top: {
     paddingHorizontal: spacing.screenMargin,
-    paddingTop: spacing.md,
     gap: spacing.lg,
   },
   title: {
