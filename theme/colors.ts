@@ -81,7 +81,7 @@ export const darkColors: ColorRoles = {
   textTertiary: raw.grey500,
   menu: 'rgba(44,46,52,0.80)',
   scrim: 'rgba(8,9,11,0.40)',
-  sheetScrim: 'rgba(8,9,11,0.72)',
+  sheetScrim: 'rgba(8,9,11,0.88)', // 0.72 före brief 80
   sheetCard: 'rgba(31,34,39,0.96)', // ink850 vid 0,96
   sheetCardScrim: 'rgba(8,9,11,0.60)',
   imageEdge: 'rgba(255,255,255,0.12)',
@@ -107,7 +107,7 @@ export const lightColors: ColorRoles = {
   menu: 'rgba(255,255,255,0.82)',
   scrim: 'rgba(21,23,27,0.12)',
   // Ljust tema: ljus slöja (paper50), så att mörk text och fält förblir läsbara.
-  sheetScrim: 'rgba(245,246,248,0.80)',
+  sheetScrim: 'rgba(245,246,248,0.90)', // 0.80 före brief 80
   sheetCard: 'rgba(255,255,255,0.96)', // white vid 0,96
   sheetCardScrim: 'rgba(21,23,27,0.40)',
   imageEdge: 'rgba(21,23,27,0.10)',
