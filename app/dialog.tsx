@@ -10,7 +10,6 @@
 // (botten som flikfältets). Listan har marginaler som motsvarar topp och fält.
 import { Component, ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   FlatList,
   KeyboardAvoidingView,
   Platform,
@@ -30,6 +29,8 @@ import TopBar from '../components/TopBar';
 import Pill from '../components/Pill';
 import Icon from '../components/Icon';
 import DialogInput from '../components/DialogInput';
+import TypingDots from '../components/TypingDots';
+import MarkdownText from '../components/MarkdownText';
 import EdgeFade from '../components/EdgeFade';
 import { useArchive } from '../context/ArchiveContext';
 
@@ -46,7 +47,6 @@ interface ChatMessage {
   productIds?: string[];
 }
 
-const LOADING_ID = '__loading__';
 
 function genId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -109,6 +109,9 @@ export default function DialogScreen() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputText, setInputText] = useState('');
   const [loading, setLoading] = useState(false);
+  // Svarets id bestäms när frågan skickas (brief 81): skriver-indikatorn och
+  // svaret är samma rad i listan, så att punkterna byts mot texten i samma bubbla.
+  const [replyId, setReplyId] = useState(genId);
   const router = useRouter();
   const params = useLocalSearchParams<{ query?: string; scope?: string; id?: string }>();
   const { getDialog, saveDialog, ready: archiveReady } = useArchive();
@@ -151,6 +154,8 @@ export default function DialogScreen() {
     const baseMessages = resetConversation ? [] : messages;
     const nextMessages = [...baseMessages, userMessage];
 
+    const id = genId();
+    setReplyId(id);
     setMessages(nextMessages);
     setInputText('');
     setLoading(true);
@@ -171,14 +176,14 @@ export default function DialogScreen() {
 
       setMessages((prev) => [
         ...prev,
-        { id: genId(), role: 'assistant', text: result.text, productIds },
+        { id, role: 'assistant', text: result.text, productIds },
       ]);
     } catch (err) {
       console.error('[Dialog] askClaude() misslyckades', err);
       setMessages((prev) => [
         ...prev,
         {
-          id: genId(),
+          id,
           role: 'error',
           text: 'Kunde inte nå dialogen just nu. Kontrollera uppkopplingen och försök igen.',
         },
@@ -214,7 +219,9 @@ export default function DialogScreen() {
 
   const starters = scope ? SCOPED_STARTERS : GENERAL_STARTERS;
 
-  const data = loading ? [...messages, { id: LOADING_ID, role: 'assistant' as ChatRole, text: '' }] : messages;
+  const data: (ChatMessage & { typing?: boolean })[] = loading
+    ? [...messages, { id: replyId, role: 'assistant', text: '', typing: true }]
+    : messages;
 
   return (
     <View style={styles.container}>
@@ -230,14 +237,6 @@ export default function DialogScreen() {
             data={data}
             keyExtractor={(item) => item.id}
             renderItem={({ item }) => {
-              if (item.id === LOADING_ID) {
-                return (
-                  <View style={[styles.bubble, styles.bubbleAssistant]}>
-                    <ActivityIndicator color={colors.textSecondary} />
-                  </View>
-                );
-              }
-
               const products = resolveProducts(item.productIds);
               // Svar med produkter tar hela bredden, så att produktkorten får en
               // bredd (raden krymper annars till bubblans innehåll, och vid tom
@@ -253,7 +252,7 @@ export default function DialogScreen() {
                     withProducts && styles.messageRowWithProducts,
                   ]}
                 >
-                  {hasText || !withProducts ? (
+                  {item.typing || hasText || !withProducts ? (
                     <View
                       style={[
                         styles.bubble,
@@ -263,11 +262,16 @@ export default function DialogScreen() {
                         withProducts && styles.bubbleInWideRow,
                       ]}
                     >
-                      <Text
-                        style={[styles.bubbleText, item.role === 'error' && styles.bubbleTextError]}
-                      >
-                        {item.text}
-                      </Text>
+                      {item.typing ? (
+                        <TypingDots />
+                      ) : item.role === 'assistant' ? (
+                        // Fet text och punktlistor (brief 81).
+                        <MarkdownText text={item.text} style={styles.bubbleText} />
+                      ) : (
+                        <Text style={[styles.bubbleText, item.role === 'error' && styles.bubbleTextError]}>
+                          {item.text}
+                        </Text>
+                      )}
                     </View>
                   ) : null}
                   {products.length > 0 && (
