@@ -276,7 +276,7 @@ Byggd i `app/product/[id].tsx` med delar i `components/product/` (SaveButton, Fa
 - **Pull-to-refresh** ger ny blandning. Inget tomt utrymme bakom flikfältet (`tabBarSpace`).
 - **Tomläge:** "Följ något som du gillar" (`title2`), undertext (`body`, `textSecondary`), fyra områdeskort (`AreaGrid`), "Se alla områden" (Button primary, `cta`). Inga pillar eller vyväljare.
 
-## 8n. Filter och sortering (designunderlag 2026-12-01, ej byggt)
+## 8n. Filter och sortering (byggt i brief 77, 2026-12-01)
 Skärmarna i `wireframes.md` §10, komponenterna i `designsystem.md` §26. Alla värden 🔵 tills de prövats på enhet.
 
 | Token | Värde |
@@ -292,6 +292,8 @@ Skärmarna i `wireframes.md` §10, komponenterna i `designsystem.md` §26. Alla 
 | `filterSheet.showAllAfter` | 5 värden |
 | `rangeSlider` | spår 4 (`surfaceRaised`), spann `textPrimary`, handtag 28 (`textPrimary`, skugga `glassButton`), träffyta 44, steg 100 kr |
 | `dialogChips` | höjd 28, `surface` + 1 px `border`, `label` `textSecondary`, `stars` 16 |
+
+**I koden (brief 77):** `filterList` i `theme/spacing.ts`: `rowTop` 16, `rowToResult` 4, `resultToGrid` 8, `dialogToRow` 8, `countBadge` 18 (`countBadgeGap` 6, `countBadgePadding` 5 vid två siffror), `resultBarHeight` 44, `icon` 16, `smallIcon` 14, `sheetRow` 44, `swatch` 20 (`swatchBorder` 1), `showAllAfter` 5, `sliderTrack` 4, `sliderThumb` 28, `priceStep` 100, `dialogChipHeight` 28. Sorteringen och vyväljaren står med `spacing.md` emellan. Sektioner i sheeten: `spacing.md` till värdena, `spacing.xl` + `sep` mellan. Färgprovens hex ligger i `data/colors.ts` (innehåll, inte UI-färg).
 
 **Rörelse:** sheeten som §8h. Värden växlar direkt. Siffran i "Visa N produkter" byts utan räkneanimation (lugnt). CountBadge poppar när antalet ökar. Minska rörelse: inga pop.
 

@@ -306,7 +306,7 @@ Gäller alla ikon-knappar och pills som sitter direkt på fotografi eller på te
 - Steget sätter `swipeToClose: false` (listan skrollar) och kan ha `onClose` för en sammanfattande snackbar när lagret stängs.
 - **Sheet-footer och blur (brief 39):** `SheetContent` tar `header` (fasta element under titeln), `footer` (CTA) och `edgeToEdge` (barnet är en skrollande lista). Innehållet skrollar bakom header, fasta element och CTA och blurras progressivt där med `EdgeFade` (variant `clear`, bara blur). Listan hämtar marginalerna med `useSheetInsets()`. Två CTA:er i foten ligger alltid på en rad (sekundär vänster, primär höger), centrerade som grupp, `spacing.sm` emellan; knapparnas sidpadding är `control.ctaPaddingX` (28).
 
-## 26. Filter och sortering (tillagt 2026-12-01, designunderlag, ej byggt)
+## 26. Filter och sortering (tillagt 2026-12-01, ✅ byggt i brief 77)
 Skärmarna i `wireframes.md` §10, mått i `design.md` §8n, beslut i `spec-forslag.md` G.
 
 - **FilterRow** (`components/FilterRow.tsx`, ny): horisontell scroll inom skärmmarginalen, `gap` 8, Pill `filter` 36. Barn i ordning: FilterButton, valda värden som inte är snabbval, snabbval. Selection-haptik som Pill. Inga ×, inga gruppetiketter.
@@ -323,6 +323,7 @@ Skärmarna i `wireframes.md` §10, mått i `design.md` §8n, beslut i `spec-fors
   - **Valda filter:** Pill 34 i `surfaceRaised` med `close` 14 efter texten. Tryck tar bort.
   - **Visa alla (N):** textlänk `label` `textSecondary` + `chevron-down` 14 efter fem värden, expanderar på plats.
 - **DialogChips** (`components/DialogChips.tsx`, ny): rad över filterraden med `stars` 16 i `textSecondary` och chips 28 höga (`surface`, 1 px `border`, `label` `textSecondary`). Chipsen saknar egen tryckrespons; hela raden är tryckbar (`motion.pressedOpacity`) och öppnar dialogen. Etikett "Dialogens tolkning: under 1 000 kr, svart. Öppna dialogen för att ändra."
+- **Filer (brief 77):** `components/FilterRow.tsx` (med `FilterButton`), `CountBadge.tsx`, `ResultBar.tsx` (sorteringsmenyn via `AnchoredMenu`; `MenuRow` har valrader utan ikon med `checked`), `FilteredProducts.tsx` (filterrad + resultatrad + grid + tomläge), `ProductListView.tsx` (masonry / en kolumn, delad med Följer), `FilterSheet.tsx` (`useFilterSheet()`), `RangeSlider.tsx`, `DialogChips.tsx`. Tillståndet per skärm: `hooks/useProductFilters.ts`; vyvalet: `hooks/useSessionViewMode.ts`. `Pill` har fått `icon` och `trailing`. Tokens: `filterList` i `theme/spacing.ts`.
 - **Tillstånd:** `lib/productFilters.ts` utökas med `ProductFilterState` (skick, skickgrad, pris från/till, i lager, nedsatt, storlek, färg, material, varumärke, butik, stil, kön, minsta index) och `sort`. Ett tillstånd per skärminstans, som snabbval och sheet skriver till. Hjälpare: `availableFacets(products)` (filter med minst två värden), `countFor(state)` ("Visa N" och antal per värde), `quickPicks(products, screen)`.
 
 ## Öppna frågor — sammanfattat

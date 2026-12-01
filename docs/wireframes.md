@@ -163,7 +163,7 @@ Vid stängning, om något lagts till: snackbar "**<produkt>** lades till i **<sa
 
 ---
 
-## 10. Filter och sortering i produktlistor — ⬜ Ej byggd (designunderlag 2026-12-01)
+## 10. Filter och sortering i produktlistor — ✅ Byggd (brief 77, 2026-12-01)
 **Gäller:** Kategorivy, Sökresultat, Områdesdetalj, Samlingsdetalj och Partnerdetalj. Inte Hem eller Följer (deras pillar är oförändrade). Komponenter i `designsystem.md` §26, mått i `design.md` §8n, beslut i `spec-forslag.md` G.
 **Varför:** i dag finns bara en pill-rad per skärm och inga kombinerbara filter. Ikonen `filter` används inte, och Pris och Stil i Sökresultat är inte byggda. Prisjakts mönster (Filter-knapp med antal, valbara snabbval utan ×, antal per värde, "Visa N produkter") är förebilden, men på en rad och utan accentfärger.
 
@@ -207,6 +207,17 @@ Helskärms-Sheet, rubrik "Filter", X till höger (stänger utan att ändra någo
 - **Områdesdetalj:** under beskrivning och Följ.
 - **Samlingsdetalj:** filterraden ersätter text-flikarna (Alla, kategorier, stilar, Nytt; kategori och stil finns i sheeten). Rubriken "Produkter · N" ligger kvar och N följer filtret; resultatraden visar då bara sortering och vy. Inget filter i redigeringsläget. Varumärke och Butik visas inte när samlingen är ett företags.
 - **Partnerdetalj:** som Samlingsdetalj under "Produkter · N". Varumärke och Butik visas aldrig.
+
+### Avvikelser i bygget (brief 77)
+- **Kategorivy, nivå 3:** kläder saknar typ i datan, så snabbvalen är kön (Dam, Herr, Unisex) för Kläder, typ för Möbler och Elektronik och kategori för Begagnat. Antalet står i resultatraden; raden med "Fråga om …" har bara pillen.
+- **Sökresultat:** bannern ligger överst under fältet, före filterraden, så att filterraden, resultatraden och griden hänger ihop.
+- **Områdesdetalj:** antalet flyttade från raden med Följ till resultatraden.
+- **Material** grupperas i filtret (Läder, Ull, Trä, Rotting, Metall, Textil, Plast) eftersom `facts.material` är fritext; en produkt kan höra till flera.
+- **Erbjudandenivå:** Skick, skick A–F, Butik, I lager och Nedsatt gäller samma erbjudande, och priset är det lägsta bland de erbjudanden som klarar dem. På Partnerdetalj för en butik eller tjänst räknas bara dess egna erbjudanden.
+- **Filter-pillens märke** räknar alla valda filter, även valda snabbval.
+- **Idékort:** maxpris och material blir valda filter; kategori, typ, stil och nyheter är listans urval (det finns inget sådant filter i sheeten).
+- **Dialogens chips:** dialogen öppnar inte Sökresultat än. Sökresultat visar chipsen med param `chips` (exempel på dev-sidan), och tryck går tillbaka.
+- **Skor** har EU-storlekar (36–45) i dummydatan; de visas efter XS–XL.
 
 ### Fas och data
 Designen hör till Fas 0. Dummydatan bär i dag pris, ny/begagnat, varumärke, butik, kategori, stil och hållbarhet. Storlek, färg, material, kön, lager och nedsatt kräver attribut som kommer med varianter och erbjudanden i Fas 0.5 (Nedsatt kräver ordinarie pris på erbjudandet). **Beslut (Daniel, 2026-12-01):** dummyattribut läggs in i Fas 0 (storlek, färg, material, kön, lager och ordinarie pris för nedsatt), märkta `// DUMMYDATA`, så att alla filter syns i demot. De ersätts av riktig data i Fas 0.5.
