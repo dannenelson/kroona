@@ -227,8 +227,6 @@ export const filterList = {
   rowToResult: spacing.sm,
   /** Resultatrad → grid. */
   resultToGrid: spacing.sm,
-  /** Dialogens chips → filterrad. */
-  dialogToRow: spacing.sm,
   /** Antalsmärket i Filter-pillen: cirkel 18, 6 efter texten. */
   countBadge: 18,
   countBadgeGap: 6,
@@ -246,6 +244,4 @@ export const filterList = {
   sliderTrack: 4,
   sliderThumb: 28,
   priceStep: 100,
-  /** Dialogens chips: 28 höga. */
-  dialogChipHeight: 28,
 } as const;

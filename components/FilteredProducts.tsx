@@ -15,18 +15,15 @@ import { cardPriceFor, sortOptions } from '../lib/productFilters';
 
 type Props = {
   filters: ProductFilters;
-  /** Innehåll över filterraden (Sökresultat från dialogen: DialogChips). */
-  above?: React.ReactNode;
   style?: StyleProp<ViewStyle>;
 };
 
-export default function FilteredProducts({ filters, above, style }: Props) {
+export default function FilteredProducts({ filters, style }: Props) {
   const styles = useStyles();
   const [viewMode, setViewMode] = useSessionViewMode();
   const openFilterSheet = useFilterSheet();
   return (
     <View style={style}>
-      {above ? <View style={styles.above}>{above}</View> : null}
       <FilterRow filters={filters} onOpenFilter={() => openFilterSheet(filters)} />
       <ResultBar
         count={filters.shown.length}
@@ -61,9 +58,6 @@ export default function FilteredProducts({ filters, above, style }: Props) {
 }
 
 const useStyles = makeStyles((t) => ({
-  above: {
-    marginBottom: filterList.dialogToRow,
-  },
   resultBar: {
     marginTop: filterList.rowToResult,
   },

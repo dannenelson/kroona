@@ -572,3 +572,31 @@ export function ideaFilterState(filter: IdeaFilter): { base: IdeaFilter; state: 
   const materials = material ? MATERIAL_GROUPS.filter((g) => g.match.test(material)).map((g) => g.label) : [];
   return { base, state: { ...EMPTY_FILTER_STATE, priceMax: maxPrice, materials } };
 }
+
+/**
+ * Filtertillstånd från JSON (brief 79: dialogens tolkning som vanliga valda
+ * filter, t.ex. `{"priceMax":1500,"colors":["Svart"],"inStock":true}`). Okända
+ * fält och fel typer ignoreras; resten är tomt.
+ */
+export function parseFilterState(json: string): ProductFilterState {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(json);
+  } catch {
+    return EMPTY_FILTER_STATE;
+  }
+  if (typeof raw !== 'object' || raw === null) return EMPTY_FILTER_STATE;
+  const r = raw as Record<string, unknown>;
+  const out: ProductFilterState = { ...EMPTY_FILTER_STATE };
+  const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+  if (r.condition === 'new' || r.condition === 'used') out.condition = r.condition;
+  for (const key of ['grades', 'sizes', 'colors', 'materials', 'brands', 'retailers', 'styles', 'genders', 'types', 'categories'] as const) {
+    (out as unknown as Record<string, unknown>)[key] = strings(r[key]);
+  }
+  if (typeof r.priceMin === 'number') out.priceMin = r.priceMin;
+  if (typeof r.priceMax === 'number') out.priceMax = r.priceMax;
+  if (r.inStock === true) out.inStock = true;
+  if (r.onSale === true) out.onSale = true;
+  if (r.minIndex === 3 || r.minIndex === 4) out.minIndex = r.minIndex;
+  return out;
+}

@@ -3,9 +3,11 @@
 // igen; bannern leder till dialogen med söktermen som både första fråga och
 // avgränsning (scope). Under den filterraden, resultatraden och griden (brief 77):
 // Begagnat är ett snabbval och Nytt blev sorteringen Nyast. Från ett idékort
-// blir idéns maxpris och material vanliga valda filter. Från dialogen (param
-// `chips`, tolkningen avdelad med |) visas DialogChips över filterraden; ingen
-// skärm öppnar Sökresultat från dialogen än (Fas 0: chipsen är bara visuella).
+// blir idéns maxpris och material vanliga valda filter.
+// Från dialogen (brief 79, param `dialog=1` och `filters` som JSON): rubriken
+// "Förslag från dialogen" med tillbaka (till dialogen där man var) i stället för
+// sökfältet och bannern, och dialogens tolkning som vanliga valda filter. Ändringar
+// följer inte med tillbaka. Ingen skärm öppnar den än (dev-sidans "Visa exempel").
 import { useMemo } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -20,11 +22,19 @@ import { getIdea } from '../data/ideas';
 import { searchProducts } from '../lib/search';
 import { getProductsForFilter } from '../lib/catalog';
 import { useProductFilters } from '../hooks/useProductFilters';
-import { ideaFilterState } from '../lib/productFilters';
-import DialogChips from '../components/DialogChips';
+import { ideaFilterState, parseFilterState } from '../lib/productFilters';
+import ScreenHeader from '../components/ScreenHeader';
+import { PRODUCTS } from '../data/products';
 
+type Params = { q?: string; idea?: string; dialog?: string; filters?: string };
+
+/** Nytt urval (andra parametrar på samma skärm) = nytt filtertillstånd. */
 export default function ResultsScreen() {
-  const params = useLocalSearchParams<{ q?: string; idea?: string; chips?: string }>();
+  const params = useLocalSearchParams<Params>();
+  return <Results key={[params.q, params.idea, params.dialog, params.filters].join('|')} params={params} />;
+}
+
+function Results({ params }: { params: Params }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
@@ -32,21 +42,34 @@ export default function ResultsScreen() {
 
   const idea = getIdea(params.idea);
   const term = idea?.title ?? (typeof params.q === 'string' ? params.q.trim() : '');
+  const fromDialog = params.dialog === '1';
   const all = useMemo(
-    () => (idea ? getProductsForFilter(ideaFilterState(idea.filter).base) : searchProducts(term)),
-    [idea, term],
+    () =>
+      idea
+        ? getProductsForFilter(ideaFilterState(idea.filter).base)
+        : fromDialog && !term
+          ? PRODUCTS
+          : searchProducts(term),
+    [idea, term, fromDialog],
   );
   const filters = useProductFilters(all, {
     screen: 'search',
-    initialState: idea ? ideaFilterState(idea.filter).state : undefined,
+    initialState: idea
+      ? ideaFilterState(idea.filter).state
+      : fromDialog && typeof params.filters === 'string'
+        ? parseFilterState(params.filters)
+        : undefined,
   });
-  const dialogChips = typeof params.chips === 'string' ? params.chips.split('|').filter(Boolean) : [];
 
   const openDialog = (scoped: boolean) =>
     router.push({ pathname: '/dialog', params: scoped ? { query: term, scope: term } : { query: term } });
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
+      {fromDialog ? (
+        // Tillbaka går till dialogen där man var (den ligger under i stacken).
+        <ScreenHeader title="Förslag från dialogen" />
+      ) : (
       <View style={styles.topRow}>
         <IconButton name="back-arrow" tone="theme" accessibilityLabel="Tillbaka" onPress={() => router.back()} />
         {/* Sök om (brief 54): sökläget ERSÄTTER resultatet, och den nya sökningen
@@ -65,6 +88,7 @@ export default function ResultsScreen() {
           }
         />
       </View>
+      )}
 
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -79,6 +103,7 @@ export default function ResultsScreen() {
           </View>
         ) : (
           <>
+            {fromDialog ? null : (
             <Pressable
               onPress={() => openDialog(true)}
               accessibilityRole="button"
@@ -95,17 +120,9 @@ export default function ResultsScreen() {
               </View>
               <Icon name="chevron-right" color={colors.textSecondary} size={iconSize.chevron} />
             </Pressable>
+            )}
 
-            <FilteredProducts
-              filters={filters}
-              style={styles.list}
-              above={
-                dialogChips.length > 0 ? (
-                  // Tillbaka till dialogen där man var (den ligger under i stacken).
-                  <DialogChips chips={dialogChips} onPress={() => router.back()} />
-                ) : undefined
-              }
-            />
+            <FilteredProducts filters={filters} style={styles.list} />
           </>
         )}
       </ScrollView>

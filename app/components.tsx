@@ -113,12 +113,15 @@ export default function ComponentsScreen() {
           </View>
         </Section>
 
-        <Section title="Sökresultat från dialogen (brief 77)">
-          <Caption>Dialogen öppnar inte Sökresultat än. Här syns dialogens tolkning som chips över filterraden.</Caption>
+        <Section title="Förslag från dialogen (brief 79)">
+          <Caption>Dialogen öppnar inte listan än. Här öppnas den med dialogens tolkning som valda filter (under 1 500 kr, svart, i lager).</Caption>
           <View style={styles.detailLinks}>
             <Pill
               onPress={() =>
-                router.push({ pathname: '/results', params: { q: 'sneaker', chips: 'Under 1 500 kr|Svart|I lager' } })
+                router.push({
+                  pathname: '/results',
+                  params: { dialog: '1', filters: JSON.stringify({ priceMax: 1500, colors: ['Svart'], inStock: true }) },
+                })
               }
             >
               Visa exempel
