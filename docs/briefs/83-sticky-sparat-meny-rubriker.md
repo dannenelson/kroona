@@ -1,4 +1,4 @@
-# 83 – Fasta rubriker, Samlingar/Önskelistor i Sparat, fastnad kontextmeny och rubrikernas läge (Fas 0)
+# 83 – Samlingar/Önskelistor i Sparat, fastnad kontextmeny och rubrikernas läge (Fas 0)
 
 Efter Daniels test på enheten (2026-12-01). Fyra delar. Committa och pusha efter varje del när tsc och Metro är gröna.
 
@@ -9,9 +9,9 @@ Efter Daniels test på enheten (2026-12-01). Fyra delar. Committa och pusha efte
 3. Kontextmenyn vid långt tryck (`hooks/useLongPressMenu`, lagret i `app/_layout`): vad som kan öppna två menyer samtidigt, och vad som stänger menyn vid navigering eller flikbyte.
 4. Rubrikerna på flikarna Följer, Hitta och Sparat och på `ScreenHeader`-skärmarna: höjd, avstånd från safe area och vad som ligger på raden (knapp, vyväljare). Mät den faktiska y-positionen för rubriktexten på varje skärm och rapportera.
 
-## Del 1: Fast tillbaka och rubrik
+## Del 1: Toppen på Arkiv, Idéer, Notiser, Inställningar och Profil
 
-**Beslut (Daniel):** tillbaka-knappen och rubriken ligger fast (sticky) på Arkiv, Idéer, Notiser, Inställningar och Profil, som på andra sidor. Innehållet skrollar in bakom kantblurren under dem. Arkivets pillar (Alla / Dialoger / Sökningar) ligger också fast, under rubriken. Kantblurren täcker hela den fasta toppen (ingen hård kant, `design.md` §0). Listans början ligger under den fasta toppen.
+**Ingen ändring av beteendet (Daniel):** rubriken skrollar med innehållet in under kantblurren, som brief 82 byggde det, och tillbaka-knappen ligger fast som på Kategorivy. Rubriken ska **inte** vara fast (sticky). Det Daniel saknade var att rubrikerna ligger på samma plats på alla sidor, och det löses i del 4. Hoppa över del 1 om inventeringen visar att inget behöver göras, och skriv det i rapporten.
 
 ## Del 2: Samlingar och Önskelistor i Sparat
 
@@ -42,7 +42,7 @@ Med många samlingar måste man skrolla långt för att hitta önskelistorna. **
 ## Verifiering
 
 - tsc och Metro gröna efter varje del.
-- Del 1: skrolla på de fem skärmarna, toppen står still, kanten är mjuk.
+- Del 1: rubriken skrollar med, tillbaka står still, kanten är mjuk.
 - Del 2: växla Samlingar/Önskelistor, tomlägen, "+" med rätt typ förvald.
 - Del 3: långt tryck och byt flik eller skärm samtidigt, upprepa; inget fastnar.
 - Del 4: skärmdumpar av Följer, Hitta och Sparat (och två ScreenHeader-skärmar) där rubriken ligger på samma pixelrad. Rapportera y-positionerna före och efter.
@@ -50,7 +50,7 @@ Med många samlingar måste man skrolla långt för att hitta önskelistorna. **
 
 ## Dokument
 
-- `docs/design.md` §0 (fast topp), §8i (Sparat), §8k (Hem-toppen), §8m och §8l (rubrikrad).
+- `docs/design.md` §8i (Sparat), §8k (Hem-toppen), §8m och §8l (rubrikrad).
 - `docs/designsystem.md` §13 och §15 (Sparat), §20 (`ScreenHeader`).
 - `docs/wireframes.md` §5, §7, §8 och §10 där det berörs.
 
