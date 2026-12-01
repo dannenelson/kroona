@@ -2,6 +2,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -9,6 +10,7 @@ import {
 } from 'react';
 import {
   Animated,
+  BackHandler,
   Image,
   Pressable,
   StyleSheet,
@@ -18,6 +20,7 @@ import {
   type ImageSourcePropType,
 } from 'react-native';
 import { BlurView } from 'expo-blur';
+import { usePathname } from 'expo-router';
 import { haptic } from '../utils/haptic';
 import { useSafeAreaInsets, type EdgeInsets } from 'react-native-safe-area-context';
 import { makeStyles, useTheme, edgeBlur, typography, spacing, radius, motion, iconSize } from '../theme';
@@ -228,8 +231,30 @@ export function ContextMenuProvider({ children }: { children: ReactNode }) {
       useNativeDriver: true,
     }).start();
 
-    // Mät om originalet och låt kopian landa exakt där.
+    // Mät om originalet och låt kopian landa exakt där. Brief 83: har originalet
+    // försvunnit (navigering, flikbyte, listan ritades om) kommer mätningen aldrig
+    // tillbaka eller ger noll; då tonas kopian ut ändå, så att inget fastnar.
+    let measured = false;
+    const fadeOut = () => {
+      Animated.timing(progress, {
+        toValue: 0,
+        duration: motion.menuFadeDuration,
+        useNativeDriver: true,
+      }).start(done);
+    };
+    const fallback = setTimeout(() => {
+      if (measured) return;
+      measured = true;
+      fadeOut();
+    }, motion.menuFadeDuration);
     req.measure((rect) => {
+      if (measured) return;
+      measured = true;
+      clearTimeout(fallback);
+      if (rect.width === 0 && rect.height === 0) {
+        fadeOut();
+        return;
+      }
       setHome(rect);
       if (reduceMotion) {
         Animated.timing(progress, {
@@ -313,6 +338,25 @@ export function ContextMenuProvider({ children }: { children: ReactNode }) {
     }
     // Annars: släppt där man höll in, menyn står kvar för tryck.
   }, [state, select, close]);
+
+  // Brief 83: menyn stängs när skärmen den öppnades från lämnas (navigering,
+  // flikbyte) och med Androids bakåt. Bara en meny åt gången (open ignorerar
+  // nya anrop medan en är öppen).
+  const pathname = usePathname();
+  const openedAt = useRef<string | null>(null);
+  useEffect(() => {
+    if (request && openedAt.current === null) openedAt.current = pathname;
+    if (!request) openedAt.current = null;
+    else if (openedAt.current !== pathname) close();
+  }, [pathname, request, close]);
+  useEffect(() => {
+    if (!request) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      close();
+      return true;
+    });
+    return () => sub.remove();
+  }, [request, close]);
 
   const api = useMemo(() => ({ open, move, release, close }), [open, move, release, close]);
 
