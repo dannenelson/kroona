@@ -81,6 +81,8 @@ export interface Retailer {
   presence: { online: boolean; stores: string[] };
   /** Initial(er) som logotyp tills riktiga logotyper finns. */
   initial: string;
+  /** Logotyp (adress till en SVG i Storage, brief 87). Saknas: initialer. */
+  logoUrl?: string;
   /** Förvald följd i demot (bara data, logiken byggs senare). */
   defaultFollowed?: boolean;
   /** DUMMYDATA (brief 74): antal följare exklusive användaren. Riktig räkning är Fas 1+. */
@@ -180,4 +182,33 @@ export interface Person {
   initial: string;
   /** Antal följare (dummy). */
   followers: number;
+}
+
+/** Urvalet i en samling (brief 29): varumärke, stil eller utvalda produkter. */
+export type CollectionFilter =
+  | { type: 'brand'; value: string }
+  | { type: 'style'; value: ProductStyle }
+  /** Utvalda produkter (varumärkens kollektioner, brief 29). */
+  | { type: 'products'; ids: string[] };
+
+/** Vem som kuraterat samlingen (brief 29): Kroona (teman), ett varumärke
+ *  (kollektioner) eller en användare. */
+export type CollectionCurator = { kind: 'kroona' | 'retailer' | 'user'; id?: string };
+
+/** Kuraterad samling (Kroonas, företagens och personernas). */
+export interface Collection {
+  id: string;
+  /** Följbar (brief 12): kind + id. */
+  kind: 'collection';
+  /** Förvald följd i demot (bara data, logiken byggs senare). */
+  defaultFollowed?: boolean;
+  /** DUMMY (brief 74): antal följare exklusive användaren. Riktig räkning är Fas 1+. */
+  followers: number;
+  name: string;
+  tag: string;
+  imageUrl: string;
+  filter: CollectionFilter;
+  curator: CollectionCurator;
+  /** Logotyp som ersätter titeln på kortet (adress till en SVG, brief 87). */
+  logoUrl?: string;
 }

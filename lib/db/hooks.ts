@@ -1,0 +1,122 @@
+// Hooks för katalogdata (brief 87), med TanStack Query. Skärmar och komponenter
+// använder bara dessa; frågorna ligger i lib/db/queries.ts.
+// staleTime 5 minuter: flikbyten och tillbaka-navigering hämtar inte om.
+// Pull-to-refresh och omstart hämtar på nytt.
+import { QueryClient, useQueries, useQuery } from '@tanstack/react-query';
+import type { Area, CatalogProduct, Collection, Offer, Person, Retailer } from '../../types/catalog';
+import type { Product } from '../../types/product';
+import {
+  fetchAreas,
+  fetchCategoryCards,
+  fetchCollections,
+  fetchPeople,
+  fetchProducts,
+  fetchRetailers,
+  fetchSvg,
+  type ProductQuery,
+} from './queries';
+
+export const STALE_TIME = 5 * 60 * 1000;
+
+export const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: STALE_TIME,
+      gcTime: 30 * 60 * 1000,
+      retry: 1,
+    },
+  },
+});
+
+export const queryKeys = {
+  products: (q: ProductQuery) => ['products', q] as const,
+  retailers: ['retailers'] as const,
+  collections: ['collections'] as const,
+  areas: ['areas'] as const,
+  people: ['people'] as const,
+  categoryCards: ['categoryCards'] as const,
+  svg: (url: string) => ['svg', url] as const,
+};
+
+/** Produktlista filtrerad i frågan. `enabled: false` väntar (t.ex. tills urvalet är känt). */
+export function useProducts(query: ProductQuery = {}, enabled = true) {
+  return useQuery({ queryKey: queryKeys.products(query), queryFn: () => fetchProducts(query), enabled });
+}
+
+export function useRetailers() {
+  return useQuery({ queryKey: queryKeys.retailers, queryFn: fetchRetailers });
+}
+
+export function useCollections() {
+  return useQuery({ queryKey: queryKeys.collections, queryFn: fetchCollections });
+}
+
+export function useAreas() {
+  return useQuery({ queryKey: queryKeys.areas, queryFn: fetchAreas });
+}
+
+export function usePeople() {
+  return useQuery({ queryKey: queryKeys.people, queryFn: fetchPeople });
+}
+
+export function useCategoryCards() {
+  return useQuery({ queryKey: queryKeys.categoryCards, queryFn: fetchCategoryCards });
+}
+
+/** SVG-text för en logotyp; cachas som övriga frågor. */
+export function useSvg(url: string | undefined) {
+  return useQuery({ queryKey: queryKeys.svg(url ?? ''), queryFn: () => fetchSvg(url!), enabled: !!url });
+}
+
+/**
+ * Hela katalogen på en gång, för det som söker över allt: dialogens
+ * systemprompt, sökningen, Följer-flödet och Hems personliga hyllor.
+ * TODO Fas 1: paginering och sökning i databasen.
+ */
+export type Catalog = {
+  catalog: CatalogProduct[];
+  products: Product[];
+  offers: Offer[];
+  retailers: Retailer[];
+  /** Kroonas samlingar och varumärkenas regelsamlingar. */
+  collections: Collection[];
+  retailerCollections: Collection[];
+  peopleCollections: Collection[];
+  allCollections: Collection[];
+  areas: Area[];
+  people: Person[];
+};
+
+export function useCatalog() {
+  return useQueries({
+    queries: [
+      { queryKey: queryKeys.products({}), queryFn: () => fetchProducts({}) },
+      { queryKey: queryKeys.retailers, queryFn: fetchRetailers },
+      { queryKey: queryKeys.collections, queryFn: fetchCollections },
+      { queryKey: queryKeys.areas, queryFn: fetchAreas },
+      { queryKey: queryKeys.people, queryFn: fetchPeople },
+    ],
+    combine: (results) => {
+      const [products, retailers, collections, areas, people] = results;
+      const data: Catalog | undefined =
+        products.data && retailers.data && collections.data && areas.data && people.data
+          ? {
+              ...products.data,
+              retailers: retailers.data,
+              collections: collections.data.collections,
+              retailerCollections: collections.data.retailerCollections,
+              peopleCollections: collections.data.peopleCollections,
+              allCollections: collections.data.all,
+              areas: areas.data,
+              people: people.data,
+            }
+          : undefined;
+      return {
+        data,
+        isLoading: results.some((r) => r.isLoading),
+        isError: results.some((r) => r.isError),
+        refetch: () => Promise.all(results.map((r) => r.refetch())),
+      };
+    },
+  });
+}

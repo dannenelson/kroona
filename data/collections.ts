@@ -1,4 +1,5 @@
-import type { Product, ProductStyle } from '../types/product';
+import type { Product } from '../types/product';
+import type { Collection } from '../types/catalog';
 import { getProductsForCollection, getProductsForRetailer } from '../lib/catalog';
 import { RETAILERS } from './retailers';
 import { getPerson } from './people';
@@ -7,30 +8,8 @@ import { CATALOG } from './products';
 // Samlingarnas omslag tas från en av produkternas bilder (brief 48).
 const PRODUCTS_BY_ID: Record<string, string> = Object.fromEntries(CATALOG.map((p) => [p.id, p.imageUrl]));
 
-export type CollectionFilter =
-  | { type: 'brand'; value: string }
-  | { type: 'style'; value: ProductStyle }
-  /** Utvalda produkter (varumärkens kollektioner, brief 29). */
-  | { type: 'products'; ids: string[] };
-
-/** Vem som kuraterat samlingen (brief 29): Kroona (teman), ett varumärke
- *  (kollektioner) eller en användare (egna samlingar, byggs senare). */
-export type CollectionCurator = { kind: 'kroona' | 'retailer' | 'user'; id?: string };
-
-export interface Collection {
-  id: string;
-  /** Följbar (brief 12): kind + id. */
-  kind: 'collection';
-  /** Förvald följd i demot (bara data, logiken byggs senare). */
-  defaultFollowed?: boolean;
-  /** DUMMYDATA (brief 74): antal följare exklusive användaren. Riktig räkning är Fas 1+. */
-  followers: number;
-  name: string;
-  tag: string;
-  imageUrl: string;
-  filter: CollectionFilter;
-  curator: CollectionCurator;
-}
+// Typerna ligger i types/catalog.ts sedan brief 87 (appen läser samlingarna från Supabase).
+export type { Collection, CollectionCurator, CollectionFilter } from '../types/catalog';
 
 const img = (id: string) => PRODUCTS_BY_ID[id];
 

@@ -35,6 +35,8 @@ import { FollowedCollectionsProvider } from '../context/FollowedCollectionsConte
 import { UserCollectionsProvider } from '../context/UserCollectionsContext';
 import { FollowedPeopleProvider } from '../context/FollowedPeopleContext';
 import { ContextMenuProvider } from '../components/ProductContextMenu';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { queryClient } from '../lib/db/hooks';
 import { SnackbarProvider } from '../components/Snackbar';
 import { SheetProvider } from '../components/Sheet';
 import { AnchoredMenuProvider } from '../components/AnchoredMenu';
@@ -89,6 +91,8 @@ function AppShell() {
   return (
     <NavigationThemeProvider value={navigationTheme}>
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    {/* Katalogdata från Supabase (brief 87): cache och hämtning för alla skärmar. */}
+    <QueryClientProvider client={queryClient}>
     <SavedProductsProvider>
       <UserCollectionsProvider>
       <FollowedCollectionsProvider>
@@ -145,6 +149,7 @@ function AppShell() {
       </FollowedCollectionsProvider>
       </UserCollectionsProvider>
     </SavedProductsProvider>
+    </QueryClientProvider>
     </View>
     </NavigationThemeProvider>
   );
