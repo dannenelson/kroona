@@ -5,6 +5,9 @@
 // Arkiv (brief 66): dialogen sparas lokalt när den fått minst ett svar och
 // uppdateras efter varje svar; `id` öppnar en sparad dialog med hela
 // historiken, och den kan fortsätta.
+// Kantblur (brief 80): meddelandena skrollar bakom toppen (tillbaka och
+// avgränsning) och bakom inmatningsfältet nederst, med EdgeFade topp och botten
+// (botten som flikfältets). Listan har marginaler som motsvarar topp och fält.
 import { Component, ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -31,6 +34,7 @@ import ProductGrid from '../components/ProductGrid';
 import TopBar from '../components/TopBar';
 import Pill from '../components/Pill';
 import Icon from '../components/Icon';
+import EdgeFade from '../components/EdgeFade';
 import { useArchive } from '../context/ArchiveContext';
 
 // Startförslag när konversationen är tom (brief 53).
@@ -103,6 +107,9 @@ export default function DialogScreen() {
   const { colors } = useTheme();
   const styles = useStyles();
   const listRef = useRef<FlatList>(null);
+  // Höjd på toppen och fältet: listans marginaler, så att allt kan skrollas fram (brief 80).
+  const [topHeight, setTopHeight] = useState(0);
+  const [inputHeight, setInputHeight] = useState(0);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputText, setInputText] = useState('');
   const [loading, setLoading] = useState(false);
@@ -214,122 +221,138 @@ export default function DialogScreen() {
   const data = loading ? [...messages, { id: LOADING_ID, role: 'assistant' as ChatRole, text: '' }] : messages;
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
-      <TopBar left={{ name: 'back-arrow', accessibilityLabel: 'Tillbaka', onPress: () => router.back() }} />
-      {scope ? (
-        <View style={styles.scopeRow}>
-          <Pill>{scope}</Pill>
-        </View>
-      ) : null}
+    <View style={styles.container}>
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
-        <FlatList
-          ref={listRef}
-          data={data}
-          keyExtractor={(item) => item.id}
-          renderItem={({ item }) => {
-            if (item.id === LOADING_ID) {
+        {/* Ytan krymper med tangentbordet; listan fyller den och skrollar bakom fältet. */}
+        <View style={styles.flex}>
+          <FlatList
+            style={StyleSheet.absoluteFill}
+            ref={listRef}
+            data={data}
+            keyExtractor={(item) => item.id}
+            renderItem={({ item }) => {
+              if (item.id === LOADING_ID) {
+                return (
+                  <View style={[styles.bubble, styles.bubbleAssistant]}>
+                    <ActivityIndicator color={colors.textSecondary} />
+                  </View>
+                );
+              }
+
+              const products = resolveProducts(item.productIds);
+              // Svar med produkter tar hela bredden, så att produktkorten får en
+              // bredd (raden krymper annars till bubblans innehåll, och vid tom
+              // text till bara bubblans padding). Bubblan behåller sin max-bredd.
+              const withProducts = products.length > 0;
+              const hasText = item.text.trim().length > 0;
+
               return (
-                <View style={[styles.bubble, styles.bubbleAssistant]}>
-                  <ActivityIndicator color={colors.textSecondary} />
+                <View
+                  style={[
+                    styles.messageRow,
+                    item.role === 'user' ? styles.messageRowUser : styles.messageRowAssistant,
+                    withProducts && styles.messageRowWithProducts,
+                  ]}
+                >
+                  {hasText || !withProducts ? (
+                    <View
+                      style={[
+                        styles.bubble,
+                        item.role === 'user' && styles.bubbleUser,
+                        item.role === 'assistant' && styles.bubbleAssistant,
+                        item.role === 'error' && styles.bubbleError,
+                        withProducts && styles.bubbleInWideRow,
+                      ]}
+                    >
+                      <Text
+                        style={[styles.bubbleText, item.role === 'error' && styles.bubbleTextError]}
+                      >
+                        {item.text}
+                      </Text>
+                    </View>
+                  ) : null}
+                  {products.length > 0 && (
+                    <ProductGridErrorBoundary>
+                      <ProductGrid products={products} compact />
+                    </ProductGridErrorBoundary>
+                  )}
                 </View>
               );
+            }}
+            ListEmptyComponent={
+              <View style={styles.emptyState}>
+                <Icon name="stars" color={colors.textPrimary} size={iconSize.lg} />
+                <Text style={styles.emptyTitle}>Vad letar du efter?</Text>
+                <Text style={styles.emptyHint}>
+                  {scope
+                    ? `Berätta mer, så hjälper jag dig välja inom ${scope}.`
+                    : 'Berätta om kläder eller möbler du har i åtanke, så hjälper jag dig hitta rätt.'}
+                </Text>
+                <View style={styles.starters}>
+                  {starters.map((s) => (
+                    <Pill key={s} onPress={() => sendMessage(s)}>
+                      {s}
+                    </Pill>
+                  ))}
+                </View>
+              </View>
             }
-
-            const products = resolveProducts(item.productIds);
-            // Svar med produkter tar hela bredden, så att produktkorten får en
-            // bredd (raden krymper annars till bubblans innehåll, och vid tom
-            // text till bara bubblans padding). Bubblan behåller sin max-bredd.
-            const withProducts = products.length > 0;
-            const hasText = item.text.trim().length > 0;
-
-            return (
-              <View
-                style={[
-                  styles.messageRow,
-                  item.role === 'user' ? styles.messageRowUser : styles.messageRowAssistant,
-                  withProducts && styles.messageRowWithProducts,
-                ]}
-              >
-                {hasText || !withProducts ? (
-                  <View
-                    style={[
-                      styles.bubble,
-                      item.role === 'user' && styles.bubbleUser,
-                      item.role === 'assistant' && styles.bubbleAssistant,
-                      item.role === 'error' && styles.bubbleError,
-                      withProducts && styles.bubbleInWideRow,
-                    ]}
-                  >
-                    <Text
-                      style={[styles.bubbleText, item.role === 'error' && styles.bubbleTextError]}
-                    >
-                      {item.text}
-                    </Text>
-                  </View>
-                ) : null}
-                {products.length > 0 && (
-                  <ProductGridErrorBoundary>
-                    <ProductGrid products={products} compact />
-                  </ProductGridErrorBoundary>
-                )}
-              </View>
-            );
-          }}
-          ListEmptyComponent={
-            <View style={styles.emptyState}>
-              <Icon name="stars" color={colors.textPrimary} size={iconSize.lg} />
-              <Text style={styles.emptyTitle}>Vad letar du efter?</Text>
-              <Text style={styles.emptyHint}>
-                {scope
-                  ? `Berätta mer, så hjälper jag dig välja inom ${scope}.`
-                  : 'Berätta om kläder eller möbler du har i åtanke, så hjälper jag dig hitta rätt.'}
-              </Text>
-              <View style={styles.starters}>
-                {starters.map((s) => (
-                  <Pill key={s} onPress={() => sendMessage(s)}>
-                    {s}
-                  </Pill>
-                ))}
-              </View>
-            </View>
-          }
-          contentContainerStyle={{
-            paddingTop: spacing.sm,
-            paddingHorizontal: spacing.screenMargin,
-            paddingBottom: spacing.lg,
-            flexGrow: 1,
-            gap: spacing.lg,
-          }}
-          onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        />
-
-        <View style={[styles.inputRow, { paddingBottom: insets.bottom + spacing.sm }]}>
-          <TextInput
-            style={styles.input}
-            value={inputText}
-            onChangeText={setInputText}
-            placeholder="Skriv eller prata"
-            placeholderTextColor={colors.textSecondary}
-            multiline
+            contentContainerStyle={{
+              paddingTop: topHeight + spacing.sm,
+              paddingHorizontal: spacing.screenMargin,
+              paddingBottom: inputHeight + spacing.lg,
+              flexGrow: 1,
+              gap: spacing.lg,
+            }}
+            onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
           />
-          {/* Skicka (brief 57): ikonen `send` i stället för texten "Skicka", samma inverterade yta. */}
-          <TouchableOpacity
-            style={[styles.sendButton, (loading || !inputText.trim()) && styles.sendButtonDisabled]}
-            onPress={handleSend}
-            disabled={loading || !inputText.trim()}
-            accessibilityRole="button"
-            accessibilityLabel="Skicka"
-            hitSlop={(touchTarget - SEND_HEIGHT) / 2}
+
+          <EdgeFade position="bottom" />
+          <View
+            style={[styles.inputRow, { paddingBottom: insets.bottom + spacing.sm }]}
+            onLayout={(e) => setInputHeight(e.nativeEvent.layout.height)}
           >
-            <Icon name="send" color={colors.bg} size={iconSize.lg} />
-          </TouchableOpacity>
+            <TextInput
+              style={styles.input}
+              value={inputText}
+              onChangeText={setInputText}
+              placeholder="Skriv eller prata"
+              placeholderTextColor={colors.textSecondary}
+              multiline
+            />
+            {/* Skicka (brief 57): ikonen `send` i stället för texten "Skicka", samma inverterade yta. */}
+            <TouchableOpacity
+              style={[styles.sendButton, (loading || !inputText.trim()) && styles.sendButtonDisabled]}
+              onPress={handleSend}
+              disabled={loading || !inputText.trim()}
+              accessibilityRole="button"
+              accessibilityLabel="Skicka"
+              hitSlop={(touchTarget - SEND_HEIGHT) / 2}
+            >
+              <Icon name="send" color={colors.bg} size={iconSize.lg} />
+            </TouchableOpacity>
+          </View>
         </View>
       </KeyboardAvoidingView>
+
+      <EdgeFade position="top" height={topHeight + spacing.lg} />
+      <View
+        style={[styles.top, { paddingTop: insets.top }]}
+        pointerEvents="box-none"
+        onLayout={(e) => setTopHeight(e.nativeEvent.layout.height)}
+      >
+        <TopBar left={{ name: 'back-arrow', accessibilityLabel: 'Tillbaka', onPress: () => router.back() }} />
+        {scope ? (
+          <View style={styles.scopeRow}>
+            <Pill>{scope}</Pill>
+          </View>
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -341,6 +364,13 @@ const useStyles = makeStyles((t) => ({
   },
   flex: {
     flex: 1,
+  },
+  // Toppen ligger fast ovanpå listan (brief 80).
+  top: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
   },
   scopeRow: {
     flexDirection: 'row',
@@ -421,15 +451,18 @@ const useStyles = makeStyles((t) => ({
   bubbleTextError: {
     color: t.colors.warning,
   },
+  // Fältet ligger fast nederst ovanpå kantblurren (brief 80): ingen egen
+  // bakgrund eller kant, listan skrollar bakom.
   inputRow: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
     flexDirection: 'row',
     gap: spacing.sm,
     alignItems: 'flex-end',
     paddingHorizontal: spacing.screenMargin,
     paddingTop: spacing.md,
-    backgroundColor: t.colors.bg,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: t.colors.border,
   },
   input: {
     flex: 1,
