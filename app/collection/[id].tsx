@@ -19,7 +19,7 @@ import Reanimated, {
 import Transition, { useScreenAnimation } from 'react-native-screen-transitions';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { makeStyles, typography, spacing, touchTarget, edgeBlur, motion, profileHero, listRow, radius } from '../../theme';
+import { makeStyles, typography, spacing, touchTarget, edgeBlur, motion, profileHero, listRow, radius, filterList } from '../../theme';
 import { useProductFilters } from '../../hooks/useProductFilters';
 import FilteredProducts from '../../components/FilteredProducts';
 import { ALL_COLLECTIONS, getCollectionProducts, getCurator } from '../../data/collections';
@@ -380,8 +380,9 @@ const useStyles = makeStyles((t) => ({
     paddingHorizontal: spacing.screenMargin,
   },
   // Temats bakgrund: hero-bilden glider in bakom innehållet (parallax).
+  // Hero → filterraden (brief 79).
   body: {
-    paddingTop: spacing.lg,
+    paddingTop: filterList.rowTop,
     gap: spacing.md,
     backgroundColor: t.colors.bg,
   },

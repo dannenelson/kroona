@@ -6,7 +6,7 @@ import { useMemo } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { makeStyles, spacing } from '../../theme';
+import { makeStyles, spacing, filterList } from '../../theme';
 import EdgeFade from '../../components/EdgeFade';
 import ScreenHeader from '../../components/ScreenHeader';
 import FilteredProducts from '../../components/FilteredProducts';
@@ -69,8 +69,8 @@ const useStyles = makeStyles((t) => ({
     flex: 1,
     backgroundColor: t.colors.bg,
   },
-  // Filterraden där Fråga-pillen låg (brief 78): samma avstånd under rubriken.
+  // Rubriken → filterraden (brief 79: 24, samma som övriga listor).
   list: {
-    marginTop: spacing.md,
+    marginTop: filterList.rowTop,
   },
 }));

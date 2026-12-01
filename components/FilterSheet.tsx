@@ -47,8 +47,7 @@ export function useFilterSheet() {
   return (filters: ProductFilters) =>
     sheet.open({
       title: 'Filter',
-      // Skrollande innehåll: swipe nedåt skulle tävla med listan.
-      swipeToClose: false,
+      // Swipe nedåt stänger när listan står på toppen (brief 79, Sheet + SheetScrollView).
       render: () => (
         <FilterSheetBody
           filters={filters}

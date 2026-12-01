@@ -17,6 +17,10 @@
 //   skroll uppåt växer kortet först, skroll nedåt på listans topp krymper det
 //   och stänger under 2/3 (en kontinuerlig gest, UI-tråden). Listor i kortet
 //   använder <SheetScrollView>, som kopplas till kortets gest.
+// Helskärm (brief 79): swipe nedåt stänger. Med en <SheetScrollView> i steget
+// gäller det bara när listan står på toppen; längre ned skrollar draget listan.
+// Kontroller som själva tar emot drag (t.ex. RangeSlider) låser gesten med
+// useSheetDragLock().
 import {
   createContext,
   useCallback,
@@ -108,7 +112,7 @@ const SheetLayoutContext = createContext(0);
 /** 'card' inne i kort-sheeten (brief 40), annars 'fullscreen'. */
 const SheetPresentationContext = createContext<'fullscreen' | 'card'>('fullscreen');
 
-/** Kortets gest och skroll, för <SheetScrollView> (brief 40). */
+/** Sheetens gest och skroll, för <SheetScrollView> (kort: brief 40, helskärm: brief 79). */
 type CardScroll = {
   pan: PanGesture;
   scrollRef: ReturnType<typeof useAnimatedRef<Reanimated.ScrollView>>;
@@ -118,9 +122,18 @@ type CardScroll = {
 const SheetCardScrollContext = createContext<CardScroll | null>(null);
 
 /**
- * Skrollande lista i ett steg. I kort-sheeten kopplas den till kortets gest:
+ * Låset för stängningsgesten (brief 79): en kontroll som tar emot drag sätter
+ * värdet till true medan fingret är nere, så att draget inte stänger sheeten.
+ */
+const SheetDragLockContext = createContext<SharedValue<boolean> | null>(null);
+export function useSheetDragLock() {
+  return useContext(SheetDragLockContext);
+}
+
+/**
+ * Skrollande lista i ett steg, kopplad till sheetens gest. I kort-sheeten:
  * skroll uppåt växer kortet först, skroll nedåt på toppen krymper/stänger det.
- * I helskärm är den en vanlig ScrollView.
+ * I helskärm (brief 79): drag nedåt på toppen flyttar lagret och stänger vid släpp.
  */
 export function SheetScrollView(props: ScrollViewProps) {
   const card = useContext(SheetCardScrollContext);
@@ -195,8 +208,14 @@ export function SheetProvider({ children }: { children: ReactNode }) {
   const presentationRef = useRef(presentation);
   presentationRef.current = presentation;
   const shown = useRef(new Animated.Value(0)).current;
-  const drag = useRef(new Animated.Value(0)).current;
   const stepIn = useRef(new Animated.Value(1)).current;
+  // Swipe nedåt (helskärm, brief 79): lagrets förskjutning och listans skroll på UI-tråden.
+  const drag = useSharedValue(0);
+  const lastY = useSharedValue(0);
+  const scrollY = useSharedValue(0);
+  const hasScroll = useSharedValue(false);
+  const scrollRef = useAnimatedRef<Reanimated.ScrollView>();
+  const dragLock = useSharedValue(false);
 
   // Stegbyte: animationen startar när det nya steget har monterats (effekten
   // nedan) och körs med JS-driver: med native driver kopplades det nymonterade
@@ -215,7 +234,7 @@ export function SheetProvider({ children }: { children: ReactNode }) {
     (step: SheetStep) => {
       setSteps([step]);
       setCardClosing(false);
-      drag.setValue(0);
+      drag.value = 0;
       stepIn.setValue(1);
       shown.setValue(0);
       Animated.timing(shown, { toValue: 1, duration: motion.sheet.open, useNativeDriver: true }).start();
@@ -234,7 +253,7 @@ export function SheetProvider({ children }: { children: ReactNode }) {
       ({ finished }) => {
         if (!finished) return;
         setSteps([]);
-        drag.setValue(0);
+        drag.value = 0;
       },
     );
   }, [drag, shown]);
@@ -274,22 +293,46 @@ export function SheetProvider({ children }: { children: ReactNode }) {
 
   const step = steps[steps.length - 1];
 
-  // Swipe nedåt stänger: lagret följer fingret, släpp efter `dismissDistance`.
+  // Swipe nedåt stänger (= X): lagret följer fingret, släpp efter `dismissDistance`
+  // eller med fart. Med en SheetScrollView bara när listan står på toppen (brief 79):
+  // samma koppling som kort-sheeten, listan låses på toppen medan lagret dras.
   const swipe = usePanGesture({
     enabled: !!step && step.swipeToClose !== false,
-    activeOffsetY: motion.dismissActivationDistance,
+    activeOffsetY: [-motion.dismissActivationDistance, motion.dismissActivationDistance],
     failOffsetX: [-motion.dismissActivationDistance, motion.dismissActivationDistance],
-    runOnJS: true,
-    disableReanimated: true,
-    onUpdate: (e) => drag.setValue(Math.max(0, e.translationY)),
+    onBegin: () => {
+      'worklet';
+      lastY.value = 0;
+    },
+    onUpdate: (e) => {
+      'worklet';
+      const dy = e.translationY - lastY.value;
+      lastY.value = e.translationY;
+      if (dragLock.value) return;
+      const atTop = !hasScroll.value || scrollY.value <= 0;
+      if (drag.value > 0 || (dy > 0 && atTop)) {
+        drag.value = Math.max(0, drag.value + dy);
+        if (drag.value > 0 && hasScroll.value) scrollTo(scrollRef, 0, 0, false);
+      }
+    },
     onDeactivate: (e) => {
-      if (e.translationY > motion.sheet.dismissDistance) {
-        close();
+      'worklet';
+      if (drag.value <= 0) return;
+      if (drag.value > motion.sheet.dismissDistance || e.velocityY > motion.sheetCard.snapVelocity) {
+        scheduleOnRN(close);
       } else {
-        Animated.spring(drag, { toValue: 0, ...motion.spring, useNativeDriver: true }).start();
+        drag.value = withSpring(0, motion.spring);
       }
     },
   });
+  const sheetScroll = useMemo(
+    () => ({ pan: swipe, scrollRef, scrollY, hasScroll }),
+    [swipe, scrollRef, scrollY, hasScroll],
+  );
+  const dragStyle = useAnimatedStyle(() => ({ transform: [{ translateY: drag.value }] }));
+  const backdropDragStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(drag.value, [0, motion.sheet.dismissDistance * 2], [1, 0], 'clamp'),
+  }));
 
   const setTitle = useCallback((title: string) => {
     setSteps((prev) =>
@@ -313,11 +356,6 @@ export function SheetProvider({ children }: { children: ReactNode }) {
   const stepShift = reduceMotion
     ? 0
     : stepIn.interpolate({ inputRange: [0, 1], outputRange: [direction * motion.sheet.stepShift, 0] });
-  const dragFade = drag.interpolate({
-    inputRange: [0, motion.sheet.dismissDistance * 2],
-    outputRange: [1, 0],
-    extrapolate: 'clamp',
-  });
 
   return (
     <SheetContext.Provider value={api}>
@@ -339,17 +377,16 @@ export function SheetProvider({ children }: { children: ReactNode }) {
       )}
       {step && presentation === 'fullscreen' && (
         <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
-          <Animated.View
-            pointerEvents="none"
-            style={[StyleSheet.absoluteFill, { opacity: Animated.multiply(shown, dragFade) }]}
-          >
-            <BlurView
-              tint={scheme}
-              intensity={edgeBlur.menuBackdropIntensity}
-              blurMethod="dimezisBlurViewSdk31Plus"
-              style={StyleSheet.absoluteFill}
-            />
-            <View style={[StyleSheet.absoluteFill, styles.scrim]} />
+          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: shown }]}>
+            <Reanimated.View style={[StyleSheet.absoluteFill, backdropDragStyle]}>
+              <BlurView
+                tint={scheme}
+                intensity={edgeBlur.menuBackdropIntensity}
+                blurMethod="dimezisBlurViewSdk31Plus"
+                style={StyleSheet.absoluteFill}
+              />
+              <View style={[StyleSheet.absoluteFill, styles.scrim]} />
+            </Reanimated.View>
           </Animated.View>
 
           <GestureDetector gesture={swipe}>
@@ -358,37 +395,43 @@ export function SheetProvider({ children }: { children: ReactNode }) {
                 styles.content,
                 {
                   opacity: shown,
-                  transform: [{ translateY: Animated.add(rise, drag) }],
+                  transform: [{ translateY: rise }],
                 },
               ]}
             >
-              {/* Stegets innehåll fyller hela lagret och kan skrolla bakom headern
-                  (blurras där, se SheetContent); headern ligger ovanpå. */}
-              <SheetLayoutContext.Provider value={headerBottom}>
-                <KeyboardAvoidingView behavior="padding" style={styles.flex}>
-                  <Animated.View
-                    key={steps.length}
-                    style={[styles.flex, { opacity: stepIn, transform: [{ translateX: stepShift }] }]}
-                  >
-                    {step.render()}
-                  </Animated.View>
-                </KeyboardAvoidingView>
-              </SheetLayoutContext.Provider>
-              <View style={[styles.header, { top: insets.top + spacing.sm }]} pointerEvents="box-none">
-                {/* Tillbaka alltid till vänster (bara i senare steg), X alltid till
-                    höger. Lika breda sidor, så att titeln står still mellan stegen. */}
-                <View style={styles.headerSide}>
-                  {steps.length > 1 ? (
-                    <IconButton tone="theme" name="back-arrow" accessibilityLabel="Tillbaka" onPress={pop} />
-                  ) : null}
+              <Reanimated.View style={[styles.flex, dragStyle]}>
+                {/* Stegets innehåll fyller hela lagret och kan skrolla bakom headern
+                    (blurras där, se SheetContent); headern ligger ovanpå. */}
+                <SheetLayoutContext.Provider value={headerBottom}>
+                  <SheetCardScrollContext.Provider value={sheetScroll}>
+                    <SheetDragLockContext.Provider value={dragLock}>
+                      <KeyboardAvoidingView behavior="padding" style={styles.flex}>
+                        <Animated.View
+                          key={steps.length}
+                          style={[styles.flex, { opacity: stepIn, transform: [{ translateX: stepShift }] }]}
+                        >
+                          {step.render()}
+                        </Animated.View>
+                      </KeyboardAvoidingView>
+                    </SheetDragLockContext.Provider>
+                  </SheetCardScrollContext.Provider>
+                </SheetLayoutContext.Provider>
+                <View style={[styles.header, { top: insets.top + spacing.sm }]} pointerEvents="box-none">
+                  {/* Tillbaka alltid till vänster (bara i senare steg), X alltid till
+                      höger. Lika breda sidor, så att titeln står still mellan stegen. */}
+                  <View style={styles.headerSide}>
+                    {steps.length > 1 ? (
+                      <IconButton tone="theme" name="back-arrow" accessibilityLabel="Tillbaka" onPress={pop} />
+                    ) : null}
+                  </View>
+                  <Text style={styles.title} numberOfLines={1} accessibilityRole="header">
+                    {step.title}
+                  </Text>
+                  <View style={styles.headerSide}>
+                    <IconButton tone="theme" name="close" accessibilityLabel="Stäng" onPress={close} />
+                  </View>
                 </View>
-                <Text style={styles.title} numberOfLines={1} accessibilityRole="header">
-                  {step.title}
-                </Text>
-                <View style={styles.headerSide}>
-                  <IconButton tone="theme" name="close" accessibilityLabel="Stäng" onPress={close} />
-                </View>
-              </View>
+              </Reanimated.View>
             </Animated.View>
           </GestureDetector>
         </View>

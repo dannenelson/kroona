@@ -16,7 +16,7 @@ import Reanimated, {
 import Transition, { useScreenAnimation } from 'react-native-screen-transitions';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { makeStyles, typography, spacing, touchTarget, edgeBlur, motion, logo, profileHero } from '../../theme';
+import { makeStyles, typography, spacing, touchTarget, edgeBlur, motion, logo, profileHero, filterList, sectionTitleIcon } from '../../theme';
 import BrandLogo from '../../components/BrandLogo';
 import { getProductsForRetailer, getRetailer } from '../../lib/catalog';
 import {
@@ -217,7 +217,7 @@ export default function PartnerScreen() {
             <>
               {/* Antalet står i resultatraden (brief 78), inte i rubriken. */}
               <SectionTitle title="Produkter" leadingIcon="product" style={styles.sectionTitle} />
-              <FilteredProducts filters={filters} />
+              <FilteredProducts filters={filters} style={styles.products} />
             </>
           )}
         </Reanimated.View>
@@ -267,6 +267,10 @@ const useStyles = makeStyles((t) => ({
     paddingHorizontal: spacing.screenMargin,
     paddingTop: spacing.xxl,
     paddingBottom: spacing.sm,
+  },
+  // Rubriken "Produkter" → filterraden: totalt filterList.rowTop (brief 79).
+  products: {
+    marginTop: filterList.rowTop - spacing.sm - sectionTitleIcon.marginBottom,
   },
   textBlock: {
     paddingHorizontal: spacing.screenMargin,

@@ -221,10 +221,10 @@ export const findCards = {
 
 /** Filter och sortering i produktlistor (brief 77, design.md §8n). */
 export const filterList = {
-  /** Skärmens innehåll → filterrad. */
-  rowTop: spacing.lg,
-  /** Filterrad → resultatrad. */
-  rowToResult: spacing.xs,
+  /** Skärmens innehåll → filterrad (24 sedan brief 79, var 16). */
+  rowTop: spacing.xl,
+  /** Filterrad → resultatrad (8 sedan brief 79, var 4). */
+  rowToResult: spacing.sm,
   /** Resultatrad → grid. */
   resultToGrid: spacing.sm,
   /** Dialogens chips → filterrad. */

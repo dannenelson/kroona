@@ -6,6 +6,7 @@ import { useRef, useState } from 'react';
 import { PanResponder, View, type LayoutChangeEvent } from 'react-native';
 import { makeStyles, useTheme, filterList, touchTarget, radius } from '../theme';
 import { haptic } from '../utils/haptic';
+import { useSheetDragLock } from './Sheet';
 
 type Props = {
   min: number;
@@ -22,6 +23,13 @@ const THUMB = filterList.sliderThumb;
 export default function RangeSlider({ min, max, step, low, high, onChange, accessibilityLabel }: Props) {
   const styles = useStyles();
   const [width, setWidth] = useState(0);
+  // I en sheet: draget på reglaget får inte starta stängningsgesten (brief 79).
+  const dragLock = useSheetDragLock();
+  const lockRef = useRef(dragLock);
+  lockRef.current = dragLock;
+  const setLocked = (locked: boolean) => {
+    if (lockRef.current) lockRef.current.value = locked;
+  };
   // Senaste värden i refs: PanResponder skapas en gång.
   const latest = useRef({ low, high, width, min, max, step, onChange });
   latest.current = { low, high, width, min, max, step, onChange };
@@ -37,7 +45,10 @@ export default function RangeSlider({ min, max, step, low, high, onChange, acces
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: () => {
         start = latest.current[which];
+        setLocked(true);
       },
+      onPanResponderRelease: () => setLocked(false),
+      onPanResponderTerminate: () => setLocked(false),
       onPanResponderMove: (_, g) => {
         const s = latest.current;
         const span = Math.max(s.max - s.min, 1);
