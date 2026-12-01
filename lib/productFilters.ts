@@ -1,7 +1,7 @@
 // Delade produktfilter (brief 59): Följers pillar (Alla, Kläder, Möbler,
 // Begagnat och följda områden). Skrivna för att kunna återanvändas av Hems
 // pillar senare (de rörs inte än). Rena funktioner, all data som argument.
-import type { Area, Offer, OfferConditionGrade, Retailer } from '../types/catalog';
+import type { Area, IdeaFilter, Offer, OfferConditionGrade, Retailer } from '../types/catalog';
 import type { ClothingGender, FurnitureType, Product, ProductCategory, ProductStyle } from '../types/product';
 import { AREAS } from '../data/areas';
 import { OFFERS } from '../data/offers';
@@ -518,4 +518,15 @@ export function selectedFilters(state: ProductFilterState, retailers: readonly R
 /** Antal valda filter (märket på Filter-pillen). */
 export function selectedCount(state: ProductFilterState): number {
   return selectedFilters(state).length;
+}
+
+/**
+ * Idékortets urval i Sökresultat (brief 77): maxpris och material blir vanliga
+ * valda filter som går att ändra; kategori, typ, stil och nyheter är listans
+ * urval (det finns inga sådana filter i sheeten).
+ */
+export function ideaFilterState(filter: IdeaFilter): { base: IdeaFilter; state: ProductFilterState } {
+  const { maxPrice, material, ...base } = filter;
+  const materials = material ? MATERIAL_GROUPS.filter((g) => g.match.test(material)).map((g) => g.label) : [];
+  return { base, state: { ...EMPTY_FILTER_STATE, priceMax: maxPrice, materials } };
 }

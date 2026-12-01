@@ -113,6 +113,19 @@ export default function ComponentsScreen() {
           </View>
         </Section>
 
+        <Section title="Sökresultat från dialogen (brief 77)">
+          <Caption>Dialogen öppnar inte Sökresultat än. Här syns dialogens tolkning som chips över filterraden.</Caption>
+          <View style={styles.detailLinks}>
+            <Pill
+              onPress={() =>
+                router.push({ pathname: '/results', params: { q: 'sneaker', chips: 'Under 1 500 kr|Svart|I lager' } })
+              }
+            >
+              Visa exempel
+            </Pill>
+          </View>
+        </Section>
+
         <Section title="Hyllrubrik med Visa fler (brief 53)">
           {/* Exempel; i appen har Idéer, Kategorier och Områden länken (brief 54). */}
           <SectionTitle title="Idéer för dig" cta={{ onPress: () => {} }} />

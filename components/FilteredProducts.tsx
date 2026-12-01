@@ -8,6 +8,7 @@ import FilterRow from './FilterRow';
 import ResultBar from './ResultBar';
 import ProductListView from './ProductListView';
 import Button from './Button';
+import { useFilterSheet } from './FilterSheet';
 import { useSessionViewMode } from '../hooks/useSessionViewMode';
 import type { ProductFilters } from '../hooks/useProductFilters';
 
@@ -15,17 +16,19 @@ type Props = {
   filters: ProductFilters;
   /** Antalet visas i rubriken i stället (Samlings- och Partnerdetalj). */
   showCount?: boolean;
-  /** Öppnar Filter-sheeten (del 3). */
-  onOpenFilter?: () => void;
+  /** Innehåll över filterraden (Sökresultat från dialogen: DialogChips). */
+  above?: React.ReactNode;
   style?: StyleProp<ViewStyle>;
 };
 
-export default function FilteredProducts({ filters, showCount = true, onOpenFilter, style }: Props) {
+export default function FilteredProducts({ filters, showCount = true, above, style }: Props) {
   const styles = useStyles();
   const [viewMode, setViewMode] = useSessionViewMode();
+  const openFilterSheet = useFilterSheet();
   return (
     <View style={style}>
-      <FilterRow filters={filters} onOpenFilter={onOpenFilter ?? (() => {})} />
+      {above ? <View style={styles.above}>{above}</View> : null}
+      <FilterRow filters={filters} onOpenFilter={() => openFilterSheet(filters)} />
       <ResultBar
         count={filters.shown.length}
         showCount={showCount}
@@ -56,6 +59,9 @@ export default function FilteredProducts({ filters, showCount = true, onOpenFilt
 }
 
 const useStyles = makeStyles((t) => ({
+  above: {
+    marginBottom: filterList.dialogToRow,
+  },
   resultBar: {
     marginTop: filterList.rowToResult,
   },

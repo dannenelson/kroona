@@ -2,7 +2,10 @@
 // idé från Hitta (param `idea`, data/ideas.ts). Fältet överst öppnar sökläget
 // igen; bannern leder till dialogen med söktermen som både första fråga och
 // avgränsning (scope). Under den filterraden, resultatraden och griden (brief 77):
-// Begagnat är ett snabbval och Nytt blev sorteringen Nyast.
+// Begagnat är ett snabbval och Nytt blev sorteringen Nyast. Från ett idékort
+// blir idéns maxpris och material vanliga valda filter. Från dialogen (param
+// `chips`, tolkningen avdelad med |) visas DialogChips över filterraden; ingen
+// skärm öppnar Sökresultat från dialogen än (Fas 0: chipsen är bara visuella).
 import { useMemo } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -17,9 +20,11 @@ import { getIdea } from '../data/ideas';
 import { searchProducts } from '../lib/search';
 import { getProductsForFilter } from '../lib/catalog';
 import { useProductFilters } from '../hooks/useProductFilters';
+import { ideaFilterState } from '../lib/productFilters';
+import DialogChips from '../components/DialogChips';
 
 export default function ResultsScreen() {
-  const params = useLocalSearchParams<{ q?: string; idea?: string }>();
+  const params = useLocalSearchParams<{ q?: string; idea?: string; chips?: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
@@ -28,10 +33,14 @@ export default function ResultsScreen() {
   const idea = getIdea(params.idea);
   const term = idea?.title ?? (typeof params.q === 'string' ? params.q.trim() : '');
   const all = useMemo(
-    () => (idea ? getProductsForFilter(idea.filter) : searchProducts(term)),
+    () => (idea ? getProductsForFilter(ideaFilterState(idea.filter).base) : searchProducts(term)),
     [idea, term],
   );
-  const filters = useProductFilters(all, { screen: 'search' });
+  const filters = useProductFilters(all, {
+    screen: 'search',
+    initialState: idea ? ideaFilterState(idea.filter).state : undefined,
+  });
+  const dialogChips = typeof params.chips === 'string' ? params.chips.split('|').filter(Boolean) : [];
 
   const openDialog = (scoped: boolean) =>
     router.push({ pathname: '/dialog', params: scoped ? { query: term, scope: term } : { query: term } });
@@ -87,7 +96,16 @@ export default function ResultsScreen() {
               <Icon name="chevron-right" color={colors.textSecondary} size={iconSize.chevron} />
             </Pressable>
 
-            <FilteredProducts filters={filters} style={styles.list} />
+            <FilteredProducts
+              filters={filters}
+              style={styles.list}
+              above={
+                dialogChips.length > 0 ? (
+                  // Tillbaka till dialogen där man var (den ligger under i stacken).
+                  <DialogChips chips={dialogChips} onPress={() => router.back()} />
+                ) : undefined
+              }
+            />
           </>
         )}
       </ScrollView>
