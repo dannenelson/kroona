@@ -24,6 +24,10 @@ export type ProductFiltersOptions = {
   hideBrandAndStore?: boolean;
   /** Erbjudandena filtren räknar på (t.ex. bara butikens egna på Partnerdetalj). */
   offers?: readonly Offer[];
+  /** Egen lista (Sparade produkter, egna samlingar, önskelistor): sorteringen
+   *  Senast sparad är förvald i stället för Rekommenderat (brief 78). Listan ska
+   *  vara i den ordning produkterna lades till. */
+  ownList?: boolean;
   /** Förvalda filter (t.ex. idékortets, brief 77 del 3). */
   initialState?: ProductFilterState;
 };
@@ -45,7 +49,7 @@ export type ProductFilters = {
 export function useProductFilters(products: readonly Product[], options: ProductFiltersOptions): ProductFilters {
   const offers = options.offers ?? OFFERS;
   const [state, setState] = useState<ProductFilterState>(options.initialState ?? EMPTY_FILTER_STATE);
-  const [sort, setSort] = useState<SortKey>('recommended');
+  const [sort, setSort] = useState<SortKey>(options.ownList ? 'recentlySaved' : 'recommended');
   const shown = useMemo(
     () => sortProducts(applyFilters(products, state, offers), sort, state, offers),
     [products, state, sort, offers],

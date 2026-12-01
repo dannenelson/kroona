@@ -1,7 +1,6 @@
-// Resultatraden (brief 77, designsystem.md §26): "N produkter" till vänster,
-// sortering och vyväljaren till höger. Sorteringen öppnar en förankrad meny
-// (AnchoredMenu) med bock på vald rad. `showCount={false}` när rubriken redan
-// visar antalet (Samlings- och Partnerdetalj).
+// Resultatraden (brief 77, designsystem.md §26): "N produkter" till vänster
+// (alltid, på alla produktlistor sedan brief 78), sortering och vyväljaren
+// till höger. Sorteringen öppnar en förankrad meny (AnchoredMenu) med bock på vald rad.
 import { useRef, type ComponentRef } from 'react';
 import { Pressable, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { makeStyles, useTheme, typography, spacing, touchTarget, filterList, motion } from '../theme';
@@ -9,14 +8,14 @@ import Icon from './Icon';
 import SegmentedIcons from './SegmentedIcons';
 import { useAnchoredMenu } from './AnchoredMenu';
 import { VIEW_MODES, type ViewMode } from '../hooks/useSessionViewMode';
-import { sortOptions, type FilterScreen, type SortKey } from '../lib/productFilters';
+import type { SortKey } from '../lib/productFilters';
 
 export const productCountLabel = (n: number) => `${n} ${n === 1 ? 'produkt' : 'produkter'}`;
 
 type Props = {
   count: number;
-  showCount?: boolean;
-  screen: FilterScreen;
+  /** Valen i menyn (sortOptions). */
+  options: { key: SortKey; label: string }[];
   sort: SortKey;
   onSort: (sort: SortKey) => void;
   viewMode: ViewMode;
@@ -24,12 +23,11 @@ type Props = {
   style?: StyleProp<ViewStyle>;
 };
 
-export default function ResultBar({ count, showCount = true, screen, sort, onSort, viewMode, onViewMode, style }: Props) {
+export default function ResultBar({ count, options, sort, onSort, viewMode, onViewMode, style }: Props) {
   const styles = useStyles();
   const { colors } = useTheme();
   const menu = useAnchoredMenu();
   const sortRef = useRef<ComponentRef<typeof View>>(null);
-  const options = sortOptions(screen);
   const current = options.find((o) => o.key === sort) ?? options[0];
 
   const openSort = () =>
@@ -42,13 +40,9 @@ export default function ResultBar({ count, showCount = true, screen, sort, onSor
 
   return (
     <View style={[styles.bar, style]}>
-      {showCount ? (
-        <Text style={styles.count} accessibilityLiveRegion="polite">
-          {productCountLabel(count)}
-        </Text>
-      ) : (
-        <View />
-      )}
+      <Text style={styles.count} accessibilityLiveRegion="polite">
+        {productCountLabel(count)}
+      </Text>
       <View style={styles.right}>
         <Pressable
           ref={sortRef}

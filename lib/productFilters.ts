@@ -122,10 +122,21 @@ export const EMPTY_FILTER_STATE: ProductFilterState = {
   categories: [],
 };
 
-export type SortKey = 'recommended' | 'priceAsc' | 'priceDesc' | 'newest';
+export type SortKey = 'recommended' | 'recentlySaved' | 'priceAsc' | 'priceDesc' | 'newest';
 
-/** Sorteringsval i menyn. I Sökresultat heter Rekommenderat "Relevans". */
-export function sortOptions(screen: FilterScreen): { key: SortKey; label: string }[] {
+/**
+ * Sorteringsval i menyn. I Sökresultat heter Rekommenderat "Relevans". Egna
+ * listor (Sparade produkter, egna samlingar, önskelistor, brief 78): Senast
+ * sparad (förvald), Lägst pris, Högst pris.
+ */
+export function sortOptions(screen: FilterScreen, ownList = false): { key: SortKey; label: string }[] {
+  if (ownList) {
+    return [
+      { key: 'recentlySaved', label: 'Senast sparad' },
+      { key: 'priceAsc', label: 'Lägst pris' },
+      { key: 'priceDesc', label: 'Högst pris' },
+    ];
+  }
   return [
     { key: 'recommended', label: screen === 'search' ? 'Relevans' : 'Rekommenderat' },
     { key: 'priceAsc', label: 'Lägst pris' },
@@ -256,6 +267,8 @@ export function sortProducts(
   offers: readonly Offer[] = OFFERS,
 ): Product[] {
   if (sort === 'recommended') return [...products];
+  // Senast sparad: listan lagras i den ordning produkterna lades till, nyast sist.
+  if (sort === 'recentlySaved') return [...products].reverse();
   const keyed = products.map((p, i) => ({ p, i, price: priceFor(p, state, offers) ?? p.price }));
   keyed.sort((a, b) => {
     if (sort === 'priceAsc') return a.price - b.price || a.i - b.i;

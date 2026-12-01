@@ -4,8 +4,9 @@
 // Partnerdetalj och Sparat ("Sparade produkter" med id `saved` och egna samlingar,
 // brief 32). Ligger i rotens stack som Produktdetalj, med samma hierarkirörelse: kortets bild zoomar till covern, drag nedåt överst och
 // kantswipe stänger (collectionScreenOptions i components/product/productTransition.ts).
-// Filter (brief 77): filterraden ersätter text-flikarna; antalet i rubriken följer
-// filtret. Inget filter i redigeringsläget.
+// Filter (brief 77): filterraden ersätter text-flikarna och kommer direkt under
+// hero; antalet står i resultatraden (brief 78). Egna listor sorteras Senast
+// sparad. Inget filter i redigeringsläget.
 import { useEffect, useMemo, useState } from 'react';
 import { Image, Text, View, useWindowDimensions } from 'react-native';
 import Reanimated, {
@@ -40,7 +41,6 @@ import ProfileHero from '../../components/ProfileHero';
 import { useSnackbar } from '../../components/Snackbar';
 import Button from '../../components/Button';
 import IconButton from '../../components/IconButton';
-import SectionTitle from '../../components/SectionTitle';
 import { COLLECTION_LOGOS } from '../../data/logos';
 import type { Product } from '../../types/product';
 import type { IconName } from '../../components/Icon';
@@ -75,7 +75,7 @@ export default function CollectionScreen() {
   const { width } = useWindowDimensions();
   const styles = useStyles();
   const { isFollowed, toggleFollowed } = useFollowedCollections();
-  const { savedProducts } = useSavedProducts();
+  const { savedProductsInOrder: savedProducts } = useSavedProducts();
   const { getUserCollection, markCollectionOpened, removeProductFromCollection } = useUserCollections();
   const userCollection = getUserCollection(id);
   // "Fortsätt där du var" på Hem visar senast öppnade egna samling (brief 43).
@@ -162,7 +162,12 @@ export default function CollectionScreen() {
   const products = useMemo(() => collection?.products ?? [], [collection]);
   // Företagets samlingar (kollektioner och varumärkets alla): Varumärke och Butik visas inte.
   const company = !!collection && (collection.byBrand || collection.curatorHref?.pathname === '/partner/[id]');
-  const filters = useProductFilters(products, { screen: 'collection', hideBrandAndStore: company });
+  const filters = useProductFilters(products, {
+    screen: 'collection',
+    hideBrandAndStore: company,
+    // Sparade produkter och egna listor ligger i tilläggsordning.
+    ownList: id === ALL_SAVED_ID || !!userCollection,
+  });
 
   // Lägre cover (brief 65): `profileHero`, samma som företagsprofilen.
   const coverHeight = (width / profileHero.aspect) * profileHero.heightShare;
@@ -281,12 +286,6 @@ export default function CollectionScreen() {
         />
 
         <Reanimated.View style={[styles.body, revealStyle]}>
-          <SectionTitle
-            title="Produkter"
-            count={editing ? products.length : filters.shown.length}
-            style={styles.sectionTitle}
-          />
-
           {editing && isUserCollection ? (
             <View style={styles.editList}>
               <View style={styles.editHeader}>
@@ -336,7 +335,7 @@ export default function CollectionScreen() {
               {collection.emptyHint ? <Text style={styles.emptyHint}>{collection.emptyHint}</Text> : null}
             </View>
           ) : (
-            <FilteredProducts filters={filters} showCount={false} />
+            <FilteredProducts filters={filters} />
           )}
         </Reanimated.View>
       </Transition.ScrollView>
@@ -385,11 +384,6 @@ const useStyles = makeStyles((t) => ({
     paddingTop: spacing.lg,
     gap: spacing.md,
     backgroundColor: t.colors.bg,
-  },
-  sectionTitle: {
-    paddingHorizontal: spacing.screenMargin,
-    paddingTop: spacing.lg,
-    marginBottom: 0,
   },
   editList: {
     paddingHorizontal: spacing.screenMargin,

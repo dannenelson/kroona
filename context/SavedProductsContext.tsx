@@ -12,7 +12,10 @@ import { Product } from '../types/product';
 const STORAGE_KEY = '@kroona/savedProductIds';
 
 type SavedProductsContextValue = {
+  /** Katalogens ordning. */
   savedProducts: Product[];
+  /** I den ordning de sparades, äldst först (brief 78: sorteringen Senast sparad). */
+  savedProductsInOrder: Product[];
   isSaved: (id: string) => boolean;
   toggleSaved: (id: string) => void;
 };
@@ -64,8 +67,14 @@ export function SavedProductsProvider({ children }: { children: React.ReactNode 
     [savedIds]
   );
 
+  // Set behåller tilläggsordningen, även genom lagringen (JSON-listan).
+  const savedProductsInOrder = useMemo(
+    () => Array.from(savedIds).flatMap((id) => PRODUCTS.find((p) => p.id === id) ?? []),
+    [savedIds]
+  );
+
   return (
-    <SavedProductsContext.Provider value={{ savedProducts, isSaved, toggleSaved }}>
+    <SavedProductsContext.Provider value={{ savedProducts, savedProductsInOrder, isSaved, toggleSaved }}>
       {children}
     </SavedProductsContext.Provider>
   );

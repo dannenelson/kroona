@@ -215,8 +215,9 @@ export default function PartnerScreen() {
 
           {products.length > 0 && (
             <>
-              <SectionTitle title="Produkter" leadingIcon="product" count={filters.shown.length} style={styles.sectionTitle} />
-              <FilteredProducts filters={filters} showCount={false} />
+              {/* Antalet står i resultatraden (brief 78), inte i rubriken. */}
+              <SectionTitle title="Produkter" leadingIcon="product" style={styles.sectionTitle} />
+              <FilteredProducts filters={filters} />
             </>
           )}
         </Reanimated.View>
