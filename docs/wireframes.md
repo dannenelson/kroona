@@ -105,13 +105,13 @@ Varumärkesidentitet täcks av Partnerdetalj.
 ## 7. Hitta — ✅ Byggd (brief 53–54, 66 och uppföljningar)
 **Roll:** hitta produkter på tre sätt: sök, dialog och kategorier.
 
-1. Rubrik "Hitta", fältet **"Ställ en fråga eller sök"** och hjälpraden (→ Sökläget: "Sök efter …" eller "Fråga om …", förslag, senaste sökningar)
+1. Rubrik "Hitta", fältet **"Ställ en fråga eller sök"** och hjälpraden (→ Sökläget: "Fråga om …" först, sedan "Sök efter …" (brief 81), förslag, senaste sökningar; fältet har `find`)
 2. **Idéer för dig** (idékort → Sökresultat), Visa fler → Idéer
 3. **Tidigare:** de 3 senaste dialogerna och sökningarna (ikon `stars`/`search`, "Dialog · Idag"), Visa fler → **Arkiv**
 4. **Kategorier:** fyra kort 109 × 150 (Kläder, Möbler, Elektronik, Begagnat) i en rad som rullar i sidled, Visa fler → **Alla kategorier** (3-kolumnsgrid, A–Ö)
 5. **Områden och stilar:** 2-kolumnsgrid, Visa fler → Alla områden
 
-**Dialog** (egen skärm): med eller utan avgränsning (pill), startförslag, inline produktkort i två kolumner. Sparas lokalt när den fått ett svar och kan återupptas med hela historiken.
+**Dialog** (egen skärm): toppen "Fråga AI" med avgränsningen som undertext (brief 81, tidigare pill), startförslag, inline produktkort i två kolumner. Fältet "Ställ en fråga" i AskBar-stil med avstängd mikrofon och skicka-knappen inne i fältet. Skriver-indikator med tre hoppande punkter som byts mot svaret i samma bubbla; svaret visar fet text och punktlistor. Sparas lokalt när den fått ett svar och kan återupptas med hela historiken.
 **Arkiv** (`app/archive.tsx`): Idag / Igår / Tidigare, pillar Alla / Dialoger / Sökningar, långt tryck Öppna/Ta bort, Rensa allt (bekräftas), tomläge med `history`.
 
 **Ej byggt:** jämförelse i dialogen, röst (mikrofonen är bara ikon), sök i historiken (Fas 1+).
