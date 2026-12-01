@@ -1,6 +1,6 @@
-# 79 – Mer luft, swipe på Filter-sheeten, träfflista från dialogen och "Spara i …" (Fas 0)
+# 79 – Mer luft, swipe på Filter-sheeten, träfflista från dialogen, "Spara i …" och bannerns text (Fas 0)
 
-Efter Daniels test på enheten (2026-12-01). Fyra punkter i tre delar. Committa per del när tsc och Metro är gröna. Uppdatera dokumenten där briefen ändrar något (listan längst ned). `docs/spec-forslag.md` G6 är redan uppdaterad.
+Efter Daniels test på enheten (2026-12-01). Fem punkter i tre delar. Committa per del när tsc och Metro är gröna. Uppdatera dokumenten där briefen ändrar något (listan längst ned). `docs/spec-forslag.md` G6 är redan uppdaterad.
 
 ## Inventera först (kort)
 
@@ -28,7 +28,9 @@ Efter Daniels test på enheten (2026-12-01). Fyra punkter i tre delar. Committa 
 - **Ta bort `DialogChips`** (komponent, tokens i §8n, användningen). Dev-sidans "Visa exempel" öppnar listan med förifyllda filter i stället.
 - Vanlig sökning (inte från dialogen) är oförändrad: sökfältet och bannern står kvar.
 
-## Del 3: "Spara i …"
+## Del 3: "Spara i …" och bannerns text
+
+- **Bannern i Sökresultat** ("Osäker på vad du behöver?"): undertexten "Få hjälp att välja till ”<sökord>”" blir **"Få hjälp att hitta rätt"** (utan sökordet; det står redan i sökfältet). Rubriken och resten är oförändrade.
 
 - Menyvalet **"Spara i samling" heter "Spara i …"** i produktkortets kontextmeny och i mer-menyn på Produktdetalj (`components/ProductCard.tsx`, `app/product/[id].tsx`). Samma ikon (`folder-add`). Uppdatera kommentarerna som nämner "Spara i samling".
 
@@ -44,7 +46,7 @@ Efter Daniels test på enheten (2026-12-01). Fyra punkter i tre delar. Committa 
 
 - `docs/wireframes.md` §10 (avsnittet om dialogen skrivs om, avstånd), §1 och §8b ("Spara i …").
 - `docs/designsystem.md` §26 (ta bort DialogChips, Sökresultat från dialogen), §12/§13 (menyval), Sheet-swipe.
-- `docs/design.md` §8n (avstånd, ta bort `dialogChips`), §8h (Sheet: swipe med skrollande lista), §0 och §3 (menytexten).
+- `docs/design.md` §8l (bannerns text), §8n (avstånd, ta bort `dialogChips`), §8h (Sheet: swipe med skrollande lista), §0 och §3 (menytexten).
 
 ## Gör inte
 
