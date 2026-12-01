@@ -206,10 +206,14 @@ async function main() {
   // --- Kategorier och stilar ---------------------------------------------
   // Rötter ur data/categories.ts utom Begagnat (ingen kategori i databasen).
   const roots = CATEGORIES.filter((c) => c.id !== 'begagnat');
-  const rootId = await upsert(
-    'categories',
-    roots.map((c, i) => ({ slug: c.id, name: c.name, parent_id: null, position: i })),
-  );
+  // Kortbilden är en produktbild (redan uppladdad); annars laddas filen upp.
+  const categoryImage = async (file: string, slug: string) =>
+    imageUrlByFile.get(file) ?? (await upload(file, `categories/${slug}`));
+  const rootRows: Row[] = [];
+  for (const [i, c] of roots.entries()) {
+    rootRows.push({ slug: c.id, name: c.name, parent_id: null, position: i, image_url: await categoryImage(c.image, c.id) });
+  }
+  const rootId = await upsert('categories', rootRows);
   // Löv: möbeltyperna under Möbler, teknik under Elektronik.
   const types = Object.keys(TYPE_LABEL) as FurnitureType[];
   const leafId = await upsert(
@@ -219,6 +223,7 @@ async function main() {
       name: TYPE_LABEL[t],
       parent_id: rootId.get(t === 'teknik' ? 'elektronik' : 'mobler'),
       position: i,
+      image_url: null,
     })),
   );
   const categoryId = new Map([...rootId, ...leafId]);

@@ -93,6 +93,10 @@ async function main() {
     await pg.query<{ tablename: string }>(`select tablename from pg_tables where schemaname = 'public' and not rowsecurity`)
   ).rows.map((r) => r.tablename);
   report(withoutRls.length === 0, 'RLS påslaget på alla tabeller i public', withoutRls.join(', '));
+  report(
+    (await count(`select count(*)::int as n from public.categories where parent_id is null and image_url is null`)) === 0,
+    'varje rotkategori har en bild',
+  );
 
   // --- Testdata för åtkomstreglerna ---------------------------------------
   const userA = await createTestUser(admin, 'a');
