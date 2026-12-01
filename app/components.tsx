@@ -6,7 +6,9 @@ import { View, Text, ScrollView, ImageBackground, Image } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, useTheme, overlay, typography, letterSpacing, spacing, radius, touchTarget, iconSize, logo } from '../theme';
-import { PRODUCTS } from '../data/products';
+import { useCatalog, type Catalog } from '../lib/db/hooks';
+import { ScreenPlaceholder } from '../components/LoadState';
+import { logoFromUrl } from '../components/RemoteLogo';
 import IconButton from '../components/IconButton';
 import Pill from '../components/Pill';
 import TextTabs from '../components/TextTabs';
@@ -20,10 +22,9 @@ import SectionTitle from '../components/SectionTitle';
 import Icon from '../components/Icon';
 import { iconRegistry, type IconName } from '../components/iconRegistry';
 import { brandIconRegistry, type BrandIconName } from '../components/brandIconRegistry';
-import { ALL_RETAILER_LOGO_FILES, ALL_COLLECTION_LOGO_FILES, LOGO_ASPECT } from '../data/logos';
+import { LOGO_ASPECT, type LogoComponent } from '../lib/db/logos';
 import { setGestureDebug, useGestureDebug } from '../utils/devGestureDebug'; // TEMP-DEBUG-GEST
 
-const [P1, P2, P3] = PRODUCTS;
 // Alla ikoner i registren (brief 58), för granskning av systemet.
 // Ikongalleriet: -filled-filerna visas som fylld halva bredvid sin ikon, inte som egna rutor.
 const ICON_NAMES = (Object.keys(iconRegistry) as IconName[]).filter((n) => !n.endsWith('-filled'));
@@ -42,12 +43,6 @@ const FILLED_ICONS = new Set<IconName>([
   'star',
 ]);
 const BRAND_NAMES = Object.keys(brandIconRegistry) as BrandIconName[];
-// Ljusaste och mörkaste produktfotot (uppmätt medelluminans 0,69 resp. 0,45),
-// för att pröva läsbarheten hos glas på foto i båda teman.
-const PHOTOS = [
-  { label: 'ljust foto', source: { uri: P3.imageUrl } },
-  { label: 'mörkare foto', source: { uri: P1.imageUrl } },
-] as const;
 const DEMO_RATING = { rating: 4.8, reviewCount: 312 };
 // Provhöjder för logotypen (brief 45): toppens storlek (ca 18–20) och större.
 const LOGO_HEIGHTS = [18, 20, 28, 40] as const;
@@ -63,7 +58,31 @@ const PRESS_TABS = ['Alla', 'Kläder', 'Möbler'] as const;
 const TABS = ['Alla', 'Kläder', 'Möbler', 'Begagnat', 'Belysning', 'Textil', 'Dekor'] as const;
 type Tab = (typeof TABS)[number];
 
+// Dev-sidan läser produkter och logotyper från lib/db som resten av appen (brief 87).
 export default function ComponentsScreen() {
+  const catalog = useCatalog().data;
+  if (!catalog) return <ScreenPlaceholder />;
+  return <ComponentsGallery catalog={catalog} />;
+}
+
+type NamedLogo = { name: string; Logo: LogoComponent };
+const namedLogos = (items: readonly { name: string; logoUrl?: string }[]): NamedLogo[] =>
+  items.flatMap((x) => {
+    const Logo = logoFromUrl(x.logoUrl);
+    return Logo ? [{ name: x.name, Logo }] : [];
+  });
+
+function ComponentsGallery({ catalog }: { catalog: Catalog }) {
+  const PRODUCTS = catalog.products;
+  const [P1, P2, P3] = PRODUCTS;
+  // Ljusaste och mörkaste produktfotot (uppmätt medelluminans 0,69 resp. 0,45),
+  // för att pröva läsbarheten hos glas på foto i båda teman.
+  const PHOTOS = [
+    { label: 'ljust foto', source: { uri: P3.imageUrl } },
+    { label: 'mörkare foto', source: { uri: P1.imageUrl } },
+  ] as const;
+  const ALL_RETAILER_LOGO_FILES = namedLogos(catalog.retailers);
+  const ALL_COLLECTION_LOGO_FILES = namedLogos(catalog.collections);
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const styles = useStyles();

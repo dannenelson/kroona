@@ -3,7 +3,6 @@
 import { useMemo, useState } from 'react';
 import type { Offer } from '../types/catalog';
 import type { Product } from '../types/product';
-import { OFFERS } from '../data/offers';
 import {
   EMPTY_FILTER_STATE,
   applyFilters,
@@ -22,8 +21,9 @@ export type ProductFiltersOptions = {
   level?: CategoryLevel;
   /** Varumärke och Butik visas inte (Partnerdetalj och företagets samlingar). */
   hideBrandAndStore?: boolean;
-  /** Erbjudandena filtren räknar på (t.ex. bara butikens egna på Partnerdetalj). */
-  offers?: readonly Offer[];
+  /** Erbjudandena filtren räknar på, från lib/db (t.ex. bara butikens egna på Partnerdetalj).
+   *  `undefined` medan de hämtas. */
+  offers: readonly Offer[] | undefined;
   /** Egen lista (Sparade produkter, egna samlingar, önskelistor): sorteringen
    *  Senast sparad är förvald i stället för Rekommenderat (brief 78). Listan ska
    *  vara i den ordning produkterna lades till. */
@@ -46,8 +46,10 @@ export type ProductFilters = {
   offers: readonly Offer[];
 };
 
+const NO_OFFERS: readonly Offer[] = [];
+
 export function useProductFilters(products: readonly Product[], options: ProductFiltersOptions): ProductFilters {
-  const offers = options.offers ?? OFFERS;
+  const offers = options.offers ?? NO_OFFERS;
   const [state, setState] = useState<ProductFilterState>(options.initialState ?? EMPTY_FILTER_STATE);
   const [sort, setSort] = useState<SortKey>(options.ownList ? 'recentlySaved' : 'recommended');
   const shown = useMemo(

@@ -7,6 +7,7 @@ import { spacing } from '../theme';
 import Pill from './Pill';
 import CountBadge from './CountBadge';
 import { selectedFilters } from '../lib/productFilters';
+import { useRetailers } from '../lib/db/hooks';
 import type { ProductFilters } from '../hooks/useProductFilters';
 
 export function FilterButton({ count, onPress }: { count: number; onPress: () => void }) {
@@ -33,7 +34,9 @@ type Props = {
 
 export default function FilterRow({ filters, onOpenFilter, style }: Props) {
   const { state, setState, picks } = filters;
-  const selected = selectedFilters(state);
+  // Butikernas namn till pillarna kommer från lib/db (brief 87).
+  const retailers = useRetailers().data ?? [];
+  const selected = selectedFilters(state, retailers);
   const pickKeys = new Set(picks.map((p) => p.key));
   const extra = selected.filter((s) => !pickKeys.has(s.key));
   return (

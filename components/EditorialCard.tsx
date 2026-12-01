@@ -17,7 +17,7 @@ import {
   spacing,
   logo as logoTokens,
 } from '../theme';
-import { LOGO_ASPECT, type LogoComponent } from '../data/logos';
+import { LOGO_ASPECT, type LogoComponent } from '../lib/db/logos';
 import { softHyphenate } from '../lib/softHyphenate';
 
 // Paketets klasstyper passar inte React 19:s JSX-typer (samma som i EdgeFade).

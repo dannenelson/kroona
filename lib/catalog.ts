@@ -3,10 +3,7 @@
 // egna data. Produktlistor returneras i kortformatet (Product) som ProductCard läser.
 import type { Area, IdeaFilter, Offer, OfferCondition, Retailer } from '../types/catalog';
 import type { Product } from '../types/product';
-import type { Collection } from '../data/collections';
-import { PRODUCTS } from '../data/products';
-import { OFFERS } from '../data/offers';
-import { RETAILERS } from '../data/retailers';
+import type { Collection } from '../types/catalog';
 
 export { toCardProduct } from './cardProduct';
 
@@ -16,7 +13,7 @@ const byPrice = (a: Offer, b: Offer) => a.price - b.price;
 export function getOffers(
   productId: string,
   opts: { condition?: OfferCondition; sort?: 'price' } = {},
-  offers: readonly Offer[] = OFFERS,
+  offers: readonly Offer[],
 ): Offer[] {
   const list = offers.filter(
     (o) => o.productId === productId && (!opts.condition || o.condition === opts.condition),
@@ -28,7 +25,7 @@ export function getOffers(
 export function getNewOffers(
   productId: string,
   sort: 'price' | 'none' = 'price',
-  offers: readonly Offer[] = OFFERS,
+  offers: readonly Offer[],
 ): Offer[] {
   return getOffers(productId, { condition: 'new', sort: sort === 'price' ? 'price' : undefined }, offers);
 }
@@ -39,8 +36,8 @@ export function getNewOffers(
  */
 export function getUsedOffersByService(
   productId: string,
-  offers: readonly Offer[] = OFFERS,
-  retailers: readonly Retailer[] = RETAILERS,
+  offers: readonly Offer[],
+  retailers: readonly Retailer[],
 ): { retailer: Retailer; offers: Offer[] }[] {
   const used = getOffers(productId, { condition: 'used', sort: 'price' }, offers);
   const groups = new Map<string, Offer[]>();
@@ -60,22 +57,22 @@ export function getProductImages(product: { imageUrl: string; images?: string[] 
 
 export function getLowestPrice(
   productId: string,
-  condition?: OfferCondition,
-  offers: readonly Offer[] = OFFERS,
+  condition: OfferCondition | undefined,
+  offers: readonly Offer[],
 ): number | undefined {
   const prices = getOffers(productId, { condition }, offers).map((o) => o.price);
   return prices.length ? Math.min(...prices) : undefined;
 }
 
 /** Om produkten finns begagnad (för en signal på korten senare). */
-export function hasUsedOffer(productId: string, offers: readonly Offer[] = OFFERS): boolean {
+export function hasUsedOffer(productId: string, offers: readonly Offer[]): boolean {
   return offers.some((o) => o.productId === productId && o.condition === 'used');
 }
 
 /** Återförsäljare efter id. */
 export function getRetailer(
   retailerId: string,
-  retailers: readonly Retailer[] = RETAILERS,
+  retailers: readonly Retailer[],
 ): Retailer | undefined {
   return retailers.find((r) => r.id === retailerId);
 }
@@ -86,7 +83,7 @@ export function getRetailer(
  */
 export function getRetailerForBrand(
   brand: string,
-  retailers: readonly Retailer[] = RETAILERS,
+  retailers: readonly Retailer[],
 ): Retailer | undefined {
   return retailers.find((r) => r.retailerType === 'brand' && r.brandName === brand);
 }
@@ -97,9 +94,9 @@ export function getRetailerForBrand(
  */
 export function getProductsForRetailer(
   retailerId: string,
-  products: readonly Product[] = PRODUCTS,
-  offers: readonly Offer[] = OFFERS,
-  retailers: readonly Retailer[] = RETAILERS,
+  products: readonly Product[],
+  offers: readonly Offer[],
+  retailers: readonly Retailer[],
 ): Product[] {
   const retailer = getRetailer(retailerId, retailers);
   if (!retailer) return [];
@@ -113,7 +110,7 @@ export function getProductsForRetailer(
 /** Produkter i en samling (varumärke, stil eller utvalda produkter). */
 export function getProductsForCollection(
   collection: Collection,
-  products: readonly Product[] = PRODUCTS,
+  products: readonly Product[],
 ): Product[] {
   const { filter } = collection;
   if (filter.type === 'products') return products.filter((p) => filter.ids.includes(p.id));
@@ -123,7 +120,7 @@ export function getProductsForCollection(
 }
 
 /** Produkter i ett område: kategori, stilar och/eller möbeltyper (alla villkor som anges). */
-export function getProductsForArea(area: Area, products: readonly Product[] = PRODUCTS): Product[] {
+export function getProductsForArea(area: Area, products: readonly Product[]): Product[] {
   return getProductsForFilter(area.filter, products);
 }
 
@@ -131,7 +128,7 @@ export function getProductsForArea(area: Area, products: readonly Product[] = PR
  * Produkter för ett urval (område eller idé, brief 53): alla villkor som anges
  * måste gälla. Pris är kortets pris (lägsta nya, annars lägsta begagnade).
  */
-export function getProductsForFilter(filter: IdeaFilter, products: readonly Product[] = PRODUCTS): Product[] {
+export function getProductsForFilter(filter: IdeaFilter, products: readonly Product[]): Product[] {
   const { category, styles, types, newOnly, maxPrice, material } = filter;
   const mat = material?.toLowerCase();
   return products.filter(
@@ -152,7 +149,7 @@ export function getProductsForFilter(filter: IdeaFilter, products: readonly Prod
 export function getSimilarProducts(
   productId: string,
   limit = 8,
-  products: readonly Product[] = PRODUCTS,
+  products: readonly Product[],
 ): Product[] {
   const base = products.find((p) => p.id === productId);
   if (!base) return [];

@@ -13,7 +13,7 @@ import Reanimated from 'react-native-reanimated';
 import Transition from 'react-native-screen-transitions';
 import { LinearGradient } from 'expo-linear-gradient';
 import { makeStyles, typography, spacing, overlay, motion, iconSize, logo as logoTokens } from '../theme';
-import { LOGO_ASPECT, type LogoComponent } from '../data/logos';
+import { LOGO_ASPECT, type LogoComponent } from '../lib/db/logos';
 import Pill from './Pill';
 import Icon, { type IconName } from './Icon';
 import { formatFollowers } from '../utils/format';

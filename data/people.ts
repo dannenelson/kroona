@@ -49,7 +49,3 @@ export const PEOPLE: Person[] = [
     followers: 3080,
   },
 ];
-
-export function getPerson(id: string): Person | undefined {
-  return PEOPLE.find((p) => p.id === id);
-}

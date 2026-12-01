@@ -3,9 +3,6 @@
 // pillar senare (de rörs inte än). Rena funktioner, all data som argument.
 import type { Area, IdeaFilter, Offer, OfferConditionGrade, Retailer } from '../types/catalog';
 import type { ClothingGender, FurnitureType, Product, ProductCategory, ProductStyle } from '../types/product';
-import { AREAS } from '../data/areas';
-import { OFFERS } from '../data/offers';
-import { RETAILERS } from '../data/retailers';
 import { COLOR_ORDER } from '../data/colors';
 import { formatPrice } from '../utils/format';
 import { VISIBLE_CONDITION_GRADES, conditionGradeChipLabel } from './conditionGrade';
@@ -43,8 +40,8 @@ export function filterOptionsWithAreas(areas: readonly Area[]): FilterOption[] {
 export function matchesFilter(
   product: Product,
   filter: ProductFilter,
-  areas: readonly Area[] = AREAS,
-  offers: readonly Offer[] = OFFERS,
+  areas: readonly Area[],
+  offers: readonly Offer[],
 ): boolean {
   switch (filter.kind) {
     case 'all':
@@ -64,8 +61,8 @@ export function matchesFilter(
 export function filterProducts(
   products: readonly Product[],
   filter: ProductFilter,
-  areas: readonly Area[] = AREAS,
-  offers: readonly Offer[] = OFFERS,
+  areas: readonly Area[],
+  offers: readonly Offer[],
 ): Product[] {
   return products.filter((p) => matchesFilter(p, filter, areas, offers));
 }
@@ -209,7 +206,7 @@ function facetValues(product: Product, facet: ListFacet, offers: readonly Offer[
 }
 
 /** Erbjudandena som klarar villkoren på erbjudandenivå (skick, grad, butik, lager, nedsatt). */
-export function matchingOffers(product: Product, state: ProductFilterState, offers: readonly Offer[] = OFFERS): Offer[] {
+export function matchingOffers(product: Product, state: ProductFilterState, offers: readonly Offer[]): Offer[] {
   return offers.filter(
     (o) =>
       o.productId === product.id &&
@@ -244,7 +241,7 @@ export type CardPrice = { price: number; used: boolean; originalPrice?: number }
  * erbjudandena (med "Begagnat" och ordinarie pris när det gäller), annars
  * produktens vanliga pris (lägsta nya, annars lägsta begagnade).
  */
-export function cardPriceFor(product: Product, state: ProductFilterState, offers: readonly Offer[] = OFFERS): CardPrice {
+export function cardPriceFor(product: Product, state: ProductFilterState, offers: readonly Offer[]): CardPrice {
   if (!hasOfferFilter(state)) return { price: product.price, used: false };
   const best = [...matchingOffers(product, state, offers)].sort((a, b) => a.price - b.price)[0];
   if (!best) return { price: product.price, used: false };
@@ -252,7 +249,7 @@ export function cardPriceFor(product: Product, state: ProductFilterState, offers
 }
 
 /** Lägsta pris bland de matchande erbjudandena (undefined = inget matchar). */
-export function priceFor(product: Product, state: ProductFilterState, offers: readonly Offer[] = OFFERS): number | undefined {
+export function priceFor(product: Product, state: ProductFilterState, offers: readonly Offer[]): number | undefined {
   const prices = matchingOffers(product, state, offers).map((o) => o.price);
   return prices.length ? Math.min(...prices) : undefined;
 }
@@ -276,13 +273,13 @@ function matchesState(product: Product, state: ProductFilterState, offers: reado
 export function applyFilters(
   products: readonly Product[],
   state: ProductFilterState,
-  offers: readonly Offer[] = OFFERS,
+  offers: readonly Offer[],
 ): Product[] {
   return products.filter((p) => matchesState(p, state, offers));
 }
 
 /** Antal produkter som tillståndet ger ("Visa N produkter"). */
-export function countFor(products: readonly Product[], state: ProductFilterState, offers: readonly Offer[] = OFFERS): number {
+export function countFor(products: readonly Product[], state: ProductFilterState, offers: readonly Offer[]): number {
   return applyFilters(products, state, offers).length;
 }
 
@@ -295,7 +292,7 @@ export function sortProducts(
   products: readonly Product[],
   sort: SortKey,
   state: ProductFilterState = EMPTY_FILTER_STATE,
-  offers: readonly Offer[] = OFFERS,
+  offers: readonly Offer[],
 ): Product[] {
   if (sort === 'recommended') return [...products];
   // Senast sparad: listan lagras i den ordning produkterna lades till, nyast sist.
@@ -349,8 +346,8 @@ export function facetValueCounts(
   products: readonly Product[],
   state: ProductFilterState,
   facet: ListFacet,
-  offers: readonly Offer[] = OFFERS,
-  retailers: readonly Retailer[] = RETAILERS,
+  offers: readonly Offer[],
+  retailers: readonly Retailer[],
 ): FacetValue[] {
   const all = new Set<string>();
   const totals = new Map<string, number>();
@@ -376,7 +373,7 @@ export function countWith(
   products: readonly Product[],
   state: ProductFilterState,
   patch: Partial<ProductFilterState>,
-  offers: readonly Offer[] = OFFERS,
+  offers: readonly Offer[],
 ): number {
   return countFor(products, { ...state, ...patch }, offers);
 }
@@ -403,7 +400,7 @@ export type FacetAvailability = {
 export function availableFacets(
   products: readonly Product[],
   opts: { hideBrandAndStore?: boolean } = {},
-  offers: readonly Offer[] = OFFERS,
+  offers: readonly Offer[],
 ): FacetAvailability {
   const ids = new Set(products.map((p) => p.id));
   const own = offers.filter((o) => ids.has(o.productId));
@@ -485,7 +482,7 @@ export function quickPicks(
   products: readonly Product[],
   screen: FilterScreen,
   opts: { level?: CategoryLevel; state?: ProductFilterState; hideBrands?: boolean } = {},
-  offers: readonly Offer[] = OFFERS,
+  offers: readonly Offer[],
 ): QuickPick[] {
   const picks: QuickPick[] = [];
   if (screen === 'category' && opts.level) {
@@ -525,7 +522,7 @@ export function priceLabel(min?: number, max?: number): string {
 }
 
 /** Alla valda värden i visningsordning. Snabbvalen ingår (raden filtrerar bort dem själv). */
-export function selectedFilters(state: ProductFilterState, retailers: readonly Retailer[] = RETAILERS): SelectedFilter[] {
+export function selectedFilters(state: ProductFilterState, retailers: readonly Retailer[]): SelectedFilter[] {
   const out: SelectedFilter[] = [];
   const list = <K extends ListFacet | 'types' | 'categories'>(field: K, label: (v: string) => string) =>
     (state[field] as string[]).forEach((v) =>
@@ -563,7 +560,8 @@ export function selectedFilters(state: ProductFilterState, retailers: readonly R
 
 /** Antal valda filter (märket på Filter-pillen). */
 export function selectedCount(state: ProductFilterState): number {
-  return selectedFilters(state).length;
+  // Antalet behöver inga butiksnamn.
+  return selectedFilters(state, []).length;
 }
 
 /**

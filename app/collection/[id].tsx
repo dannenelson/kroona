@@ -178,6 +178,7 @@ export default function CollectionScreen() {
     };
   }, [id, savedProducts, userCollection, userProducts.products, curated, curatedProducts.data, retailers, people]);
   const products = useMemo(() => collection?.products ?? [], [collection]);
+  const allOffers = useProducts().data?.offers;
   // Företagets samlingar (kollektioner och varumärkets alla): Varumärke och Butik visas inte.
   const company = !!collection && (collection.byBrand || collection.curatorHref?.pathname === '/partner/[id]');
   const filters = useProductFilters(products, {
@@ -185,6 +186,8 @@ export default function CollectionScreen() {
     hideBrandAndStore: company,
     // Sparade produkter och egna listor ligger i tilläggsordning.
     ownList: id === ALL_SAVED_ID || !!userCollection,
+    // Erbjudandena från lib/db (hela katalogens, delad cache); filtren slår upp per produkt.
+    offers: allOffers,
   });
 
   // Lägre cover (brief 65): `profileHero`, samma som företagsprofilen.

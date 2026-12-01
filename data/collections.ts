@@ -1,8 +1,6 @@
-import type { Product } from '../types/product';
+// Samlingarna som källa för scripts/seed.ts. Appen läser dem från Supabase sedan
+// brief 87; hjälparna ligger i lib/collections.ts och tar datan som argument.
 import type { Collection } from '../types/catalog';
-import { getProductsForCollection, getProductsForRetailer } from '../lib/catalog';
-import { RETAILERS } from './retailers';
-import { getPerson } from './people';
 import { CATALOG } from './products';
 
 // Samlingarnas omslag tas från en av produkternas bilder (brief 48).
@@ -245,78 +243,3 @@ export const PEOPLE_COLLECTIONS: Collection[] = [
 
 /** Alla samlingar som kan öppnas i Samlingsdetalj. */
 export const ALL_COLLECTIONS: Collection[] = [...COLLECTIONS, ...RETAILER_COLLECTIONS, ...PEOPLE_COLLECTIONS];
-
-/**
- * Kuratorn som visas i "Av …" (brief 29, 37): Kroona, varumärkets namn eller
- * personens namn, med id för att kunna öppna Partnerdetalj respektive profil.
- */
-export function getCurator(
-  collection: Collection,
-): { name: string; retailerId?: string; personId?: string } {
-  const { curator } = collection;
-  if (curator.kind === 'retailer' && curator.id) {
-    const r = RETAILERS.find((x) => x.id === curator.id);
-    if (r) return { name: r.name, retailerId: r.id };
-  }
-  if (curator.kind === 'user' && curator.id) {
-    const p = getPerson(curator.id);
-    if (p) return { name: p.name, personId: p.id };
-  }
-  return { name: 'Kroona' };
-}
-
-/** En persons publika samlingar (hyllan "Samlingar" på profilvyn). */
-export function getPersonCollections(personId: string): Collection[] {
-  return PEOPLE_COLLECTIONS.filter((c) => c.curator.kind === 'user' && c.curator.id === personId);
-}
-
-/** Ett varumärkes egna kollektioner (hyllan "Samlingar" på Partnerdetalj). */
-export function getRetailerCollections(retailerId: string): Collection[] {
-  return RETAILER_COLLECTIONS.filter((c) => c.curator.kind === 'retailer' && c.curator.id === retailerId);
-}
-
-/** Varumärkets äldre filtersamling i COLLECTIONS (t.ex. J.Lindeberg), om den finns. */
-export function getBrandFilterCollection(retailerId: string): Collection | undefined {
-  const brand = RETAILERS.find((r) => r.id === retailerId)?.brandName;
-  return COLLECTIONS.find((c) => c.filter.type === 'brand' && c.filter.value === brand);
-}
-
-/** Återförsäljaren bakom en varumärkessamling (för att öppna Partnerdetalj). */
-export function getRetailerIdForBrandCollection(collection: Collection): string | undefined {
-  const { filter } = collection;
-  if (filter.type !== 'brand') return undefined;
-  return RETAILERS.find((r) => r.retailerType === 'brand' && r.brandName === filter.value)?.id;
-}
-
-/**
- * Varumärkets omslagsbild: `Retailer` har ingen egen bild, så varumärkes-
- * samlingens bild används om den finns, annars första produktens.
- */
-export function getRetailerCoverImage(retailerId: string): string | undefined {
-  return getBrandFilterCollection(retailerId)?.imageUrl ?? getProductsForRetailer(retailerId)[0]?.imageUrl;
-}
-
-/**
- * Nyckeln i följ-lagringen för ett varumärke (följ-målet `{ kind: 'retailer' }`).
- * Finns varumärkets äldre filtersamling används dess id, så att Partnerdetalj,
- * "Du följer" och Följer visar samma läge; annars återförsäljarens id.
- */
-export function getRetailerFollowKey(retailerId: string): string {
-  return getBrandFilterCollection(retailerId)?.id ?? retailerId;
-}
-
-// Flyttad till lib/catalog.ts (brief 12). Behålls här som samma API, så att
-// befintliga anrop fungerar oförändrade.
-export function getCollectionProducts(collection: Collection): Product[] {
-  return getProductsForCollection(collection);
-}
-
-// Hur många av en samlings produkter som är märkta isNew. Produktmodellen
-// saknar helt ett datumfält (inget dateAdded/createdAt finns någonstans i
-// katalogen), så det här är den bästa tillgängliga approximationen av
-// "senast tillkommet innehåll" — en känd begränsning i datamodellen, inte
-// ett förbiseende. Används för att sortera "Du följer" så samlingen med
-// mest nytt innehåll visas först.
-export function getCollectionNewCount(collection: Collection): number {
-  return getCollectionProducts(collection).filter((p) => p.isNew).length;
-}

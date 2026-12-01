@@ -342,13 +342,3 @@ export const CATALOG: CatalogProduct[] = BASE_CATALOG.map((p) => {
 
 // Kortformatet som komponenterna läser (price, isNew, isUsed), härlett från erbjudandena.
 export const PRODUCTS: Product[] = CATALOG.map((p) => toCardProduct(p, OFFERS));
-
-const KNOWN_IDS = new Set(CATALOG.map((p) => p.id));
-
-/**
- * Produkt-id:n som finns i katalogen (brief 48). Sparade samlingar kan ha
- * gamla id:n från före katalogbytet; de hoppas tyst över i antal och listor.
- */
-export function knownProductIds(ids: readonly string[]): string[] {
-  return ids.filter((id) => KNOWN_IDS.has(id));
-}

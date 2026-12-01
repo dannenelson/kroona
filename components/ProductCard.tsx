@@ -11,6 +11,7 @@ import ProductCardText from './ProductCardText';
 import { useSaveActions } from './saved/SaveSheet';
 import { useSnackbar } from './Snackbar';
 import { getSimilarProducts } from '../lib/catalog';
+import { useProducts } from '../lib/db/hooks';
 import { useBrandFollowItem } from '../hooks/useBrandFollowItem';
 
 export type ProductCardSize = 'S' | 'M' | 'L';
@@ -88,7 +89,9 @@ export default function ProductCard({
   // produkten ligger i Sparade produkter eller i någon samling.
   const save = useSaveActions(id);
   const snackbar = useSnackbar();
-  const hasSimilar = useMemo(() => getSimilarProducts(id).length > 0, [id]);
+  // Hela katalogen från lib/db (delad cache) avgör om Visa liknande finns.
+  const allProducts = useProducts().data?.products;
+  const hasSimilar = useMemo(() => getSimilarProducts(id, 1, allProducts ?? []).length > 0, [id, allProducts]);
   const cardRef = useRef<ComponentRef<typeof View>>(null);
   const contextMenu = useContextMenu();
   // Standard: öppna Produktdetalj, där kortets bild zoomar till heron (brief 13,

@@ -29,6 +29,7 @@ import {
 } from '../lib/productFilters';
 import { VISIBLE_CONDITION_GRADES, conditionGradeChipLabel, conditionGradeLabel } from '../lib/conditionGrade';
 import type { ProductFilters } from '../hooks/useProductFilters';
+import { useRetailers } from '../lib/db/hooks';
 
 const FACET_TITLE: Record<ListFacet, string> = {
   sizes: 'Storlek',
@@ -68,7 +69,8 @@ function FilterSheetBody({ filters, onApply }: { filters: ProductFilters; onAppl
     [products, options.hideBrandAndStore, offers],
   );
   const count = countFor(products, draft, offers);
-  const selected = selectedFilters(draft);
+  const retailers = useRetailers().data ?? [];
+  const selected = selectedFilters(draft, retailers);
 
   return (
     <SheetContent
@@ -250,7 +252,8 @@ function ListSection({
   const styles = useStyles();
   const { colors } = useTheme();
   const [expanded, setExpanded] = useState(false);
-  const values = facetValueCounts(filters.products, draft, facet, filters.offers);
+  const retailers = useRetailers().data ?? [];
+  const values = facetValueCounts(filters.products, draft, facet, filters.offers, retailers);
   const chosen = draft[facet] as string[];
   const toggle = (v: string) =>
     setDraft({ ...draft, [facet]: chosen.includes(v) ? chosen.filter((x) => x !== v) : [...chosen, v] });
