@@ -230,30 +230,47 @@ async function main() {
   );
 
   // --- Produkter, bilder, certifikat och varianter -----------------------
-  const productId = await upsert(
-    'products',
-    CATALOG.map((p) => ({
-      slug: p.id,
-      name: p.name,
-      brand_id: brandIdByName.get(p.brand),
-      category_id: categoryId.get(categorySlug(p)),
-      style_id: styleId.get(p.style) ?? null,
-      gender: p.gender ?? null,
-      age_group: p.ageGroup ?? null,
-      description: null,
-      material: p.facts?.material ?? null,
-      country_of_origin: p.facts?.madeIn ?? null,
-      sustainability_score: p.sustainabilityScore ?? null,
-      sustainability_source: p.sustainabilityScore !== undefined ? 'self_reported' : null,
-      rating: p.rating ?? null,
-      review_count: p.reviewCount ?? null,
-      // Nyhet räknas fram: isNewArrival → först sedd nu, övriga för 60 dagar sedan.
-      first_seen_at: new Date(p.isNewArrival ? now : now - 60 * DAY).toISOString(),
-      is_featured: !!p.featured,
-      status: 'active',
-      merged_into_id: null,
-    })),
+  // first_seen_at sätts bara när produkten skapas, aldrig när en befintlig
+  // uppdateras (då skulle "Nyhet" flytta sig vid varje körning). Befintliga
+  // upsertas därför utan kolumnen, så att databasens värde står kvar.
+  const existingSlugs = new Set(
+    (
+      check(
+        'läs befintliga produkter',
+        await db.from('products').select('slug').in('slug', CATALOG.map((p) => p.id)),
+      ) as { slug: string }[]
+    ).map((r) => r.slug),
   );
+  const productRow = (p: CatalogProduct): Row => ({
+    slug: p.id,
+    name: p.name,
+    brand_id: brandIdByName.get(p.brand),
+    category_id: categoryId.get(categorySlug(p)),
+    style_id: styleId.get(p.style) ?? null,
+    gender: p.gender ?? null,
+    age_group: p.ageGroup ?? null,
+    description: null,
+    material: p.facts?.material ?? null,
+    country_of_origin: p.facts?.madeIn ?? null,
+    sustainability_score: p.sustainabilityScore ?? null,
+    sustainability_source: p.sustainabilityScore !== undefined ? 'self_reported' : null,
+    rating: p.rating ?? null,
+    review_count: p.reviewCount ?? null,
+    is_featured: !!p.featured,
+    status: 'active',
+    merged_into_id: null,
+  });
+  const productId = new Map([
+    ...(await upsert(
+      'products',
+      CATALOG.filter((p) => !existingSlugs.has(p.id)).map((p) => ({
+        ...productRow(p),
+        // Nyhet räknas fram: isNewArrival → först sedd nu, övriga för 60 dagar sedan.
+        first_seen_at: new Date(p.isNewArrival ? now : now - 60 * DAY).toISOString(),
+      })),
+    )),
+    ...(await upsert('products', CATALOG.filter((p) => existingSlugs.has(p.id)).map(productRow))),
+  ]);
 
   check(
     'upsert product_images',
