@@ -11,7 +11,7 @@ import Button from './Button';
 import { useFilterSheet } from './FilterSheet';
 import { useSessionViewMode } from '../hooks/useSessionViewMode';
 import type { ProductFilters } from '../hooks/useProductFilters';
-import { sortOptions } from '../lib/productFilters';
+import { cardPriceFor, sortOptions } from '../lib/productFilters';
 
 type Props = {
   filters: ProductFilters;
@@ -49,7 +49,11 @@ export default function FilteredProducts({ filters, above, style }: Props) {
         </View>
       ) : (
         <View style={styles.grid}>
-          <ProductListView products={filters.shown} viewMode={viewMode} />
+          <ProductListView
+            products={filters.shown}
+            viewMode={viewMode}
+            priceFor={(p) => cardPriceFor(p, filters.state, filters.offers)}
+          />
         </View>
       )}
     </View>

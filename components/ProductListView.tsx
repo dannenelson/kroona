@@ -7,6 +7,7 @@ import ProductCard from './ProductCard';
 import { layoutMasonry, masonryRatio } from '../lib/followFeed';
 import type { ViewMode } from '../hooks/useSessionViewMode';
 import type { Product } from '../types/product';
+import type { CardPrice } from '../lib/productFilters';
 
 /** Ungefärlig texthöjd under bilden på ett M-kort (märke, två rader namn, pris, betyg),
  *  bara för att välja kortaste kolumn. */
@@ -19,9 +20,21 @@ const CARD_TEXT_HEIGHT =
   productCard.textGap * 2 +
   spacing.xs;
 
-export default function ProductListView({ products, viewMode }: { products: Product[]; viewMode: ViewMode }) {
+type Props = {
+  products: Product[];
+  viewMode: ViewMode;
+  /** Priset kortet ska visa (filtrerade listor, brief 78). Saknas = produktens pris. */
+  priceFor?: (product: Product) => CardPrice;
+};
+
+export default function ProductListView({ products, viewMode, priceFor }: Props) {
   const styles = useStyles();
   const { width } = useWindowDimensions();
+  const priceProps = (p: Product) => {
+    if (!priceFor) return {};
+    const c = priceFor(p);
+    return { price: c.price, priceIsUsed: c.used, originalPrice: c.originalPrice };
+  };
   if (viewMode === 'single') {
     return (
       // Egen nyckel per vy (brief 78): annars återanvänder React den yttre vyn
@@ -30,7 +43,7 @@ export default function ProductListView({ products, viewMode }: { products: Prod
         {products.map((p) => (
           // Kortet har flex: 1; en egen ruta per kort (som ProductGrid) ger rätt höjd.
           <View key={p.id}>
-            <ProductCard {...p} size="L" aspectRatio={followFeed.singleRatio} saveButton />
+            <ProductCard {...p} {...priceProps(p)} size="L" aspectRatio={followFeed.singleRatio} saveButton />
           </View>
         ))}
       </View>
@@ -44,7 +57,7 @@ export default function ProductListView({ products, viewMode }: { products: Prod
         <View key={i} style={styles.column}>
           {col.map((p) => (
             <View key={p.id}>
-              <ProductCard {...p} aspectRatio={masonryRatio(p)} />
+              <ProductCard {...p} {...priceProps(p)} aspectRatio={masonryRatio(p)} />
             </View>
           ))}
         </View>

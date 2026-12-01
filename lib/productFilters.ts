@@ -220,6 +220,34 @@ export function matchingOffers(product: Product, state: ProductFilterState, offe
   );
 }
 
+/** Om något filter som rör erbjudandet är valt (skick, grad, butik, lager, nedsatt, pris). */
+export function hasOfferFilter(state: ProductFilterState): boolean {
+  return (
+    state.condition !== 'all' ||
+    state.grades.length > 0 ||
+    state.retailers.length > 0 ||
+    state.inStock ||
+    state.onSale ||
+    state.priceMin !== undefined ||
+    state.priceMax !== undefined
+  );
+}
+
+/** Priset kortet visar (brief 78) och sorteringen använder. */
+export type CardPrice = { price: number; used: boolean; originalPrice?: number };
+
+/**
+ * Kortets pris: med filter som rör erbjudandet det lägsta bland de matchande
+ * erbjudandena (med "Begagnat" och ordinarie pris när det gäller), annars
+ * produktens vanliga pris (lägsta nya, annars lägsta begagnade).
+ */
+export function cardPriceFor(product: Product, state: ProductFilterState, offers: readonly Offer[] = OFFERS): CardPrice {
+  if (!hasOfferFilter(state)) return { price: product.price, used: false };
+  const best = [...matchingOffers(product, state, offers)].sort((a, b) => a.price - b.price)[0];
+  if (!best) return { price: product.price, used: false };
+  return { price: best.price, used: best.condition === 'used', originalPrice: best.originalPrice };
+}
+
 /** Lägsta pris bland de matchande erbjudandena (undefined = inget matchar). */
 export function priceFor(product: Product, state: ProductFilterState, offers: readonly Offer[] = OFFERS): number | undefined {
   const prices = matchingOffers(product, state, offers).map((o) => o.price);
@@ -269,7 +297,8 @@ export function sortProducts(
   if (sort === 'recommended') return [...products];
   // Senast sparad: listan lagras i den ordning produkterna lades till, nyast sist.
   if (sort === 'recentlySaved') return [...products].reverse();
-  const keyed = products.map((p, i) => ({ p, i, price: priceFor(p, state, offers) ?? p.price }));
+  // Samma pris som kortet visar (brief 78).
+  const keyed = products.map((p, i) => ({ p, i, price: cardPriceFor(p, state, offers).price }));
   keyed.sort((a, b) => {
     if (sort === 'priceAsc') return a.price - b.price || a.i - b.i;
     if (sort === 'priceDesc') return b.price - a.price || a.i - b.i;

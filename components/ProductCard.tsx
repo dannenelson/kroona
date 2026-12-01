@@ -20,6 +20,9 @@ type Props = {
   brand: string;
   name: string;
   price: number;
+  /** Se ProductCardText (brief 78): priset från ett begagnat erbjudande / ordinarie pris vid nedsatt. */
+  priceIsUsed?: boolean;
+  originalPrice?: number;
   imageUrl: string;
   sustainabilityScore?: number;
   isNew?: boolean;
@@ -61,6 +64,8 @@ export default function ProductCard({
   brand,
   name,
   price,
+  priceIsUsed,
+  originalPrice,
   imageUrl,
   sustainabilityScore,
   isNew,
@@ -249,6 +254,8 @@ export default function ProductCard({
               brand={brand}
               name={name}
               price={price}
+              priceIsUsed={priceIsUsed}
+              originalPrice={originalPrice}
               rating={rating}
               reviewCount={reviewCount}
               sustainabilityScore={sustainabilityScore}

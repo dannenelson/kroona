@@ -9,7 +9,7 @@
 // Avstånd (brief 62): märke/namn/pris `productCard.textGap`, betyg `spacing.xs`.
 import { useRef, useState } from 'react';
 import { Text, View, type TextStyle } from 'react-native';
-import { makeStyles, useTheme, typography, spacing, productCard } from '../theme';
+import { makeStyles, useTheme, typography, fonts, spacing, productCard } from '../theme';
 import { formatPrice, formatScore } from '../utils/format';
 import Icon from './Icon';
 import NameWithSave from './product/NameWithSave';
@@ -20,6 +20,10 @@ type Props = {
   brand: string;
   name: string;
   price: number;
+  /** Priset kommer från ett begagnat erbjudande (brief 78, filter): "Begagnat" före priset. */
+  priceIsUsed?: boolean;
+  /** Ordinarie pris när priset är nedsatt (brief 78, filter): överstruket efter priset. */
+  originalPrice?: number;
   rating?: number;
   reviewCount?: number;
   /** Saknas = inget löv (brief 71). */
@@ -35,6 +39,8 @@ export default function ProductCardText({
   brand,
   name,
   price,
+  priceIsUsed = false,
+  originalPrice,
   rating,
   reviewCount,
   sustainabilityScore,
@@ -72,8 +78,13 @@ export default function ProductCardText({
           productId={showSave ? id : undefined}
         />
         <Text style={[styles.price, sized.price]}>
+          {/* Som "Från" på Produktdetalj: vanlig vikt, dämpad (brief 78). */}
+          {priceIsUsed ? <Text style={styles.priceNote}>Begagnat </Text> : null}
           {formatPrice(price)}
           <Text style={sized.currency}>{' '}kr</Text>
+          {originalPrice !== undefined ? (
+            <Text style={styles.originalPrice}>{`  ${formatPrice(originalPrice)} kr`}</Text>
+          ) : null}
         </Text>
       </View>
       {/* Utan betyg och index (brief 71) ritas ingen betygsrad. */}
@@ -163,6 +174,16 @@ const useStyles = makeStyles((t) => ({
   price: {
     ...typography.price,
     color: t.colors.textPrimary,
+  },
+  priceNote: {
+    fontFamily: fonts.ui400,
+    color: t.colors.textSecondary,
+  },
+  // Ordinarie pris vid nedsatt: överstruket, ingen färg (brief 78).
+  originalPrice: {
+    ...typography.caption,
+    color: t.colors.textTertiary,
+    textDecorationLine: 'line-through',
   },
   ratings: {
     flexDirection: 'row',
