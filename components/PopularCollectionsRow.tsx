@@ -8,8 +8,9 @@ import Glass, { useGlass } from './Glass';
 import Avatar from './Avatar';
 import { useCardPress } from '../hooks/useCardPress';
 import { COLLECTION_BOUNDARY_GROUP } from './product/productTransition';
-import { PEOPLE_COLLECTIONS, getCollectionProducts, type Collection } from '../data/collections';
-import { getPerson } from '../data/people';
+import { getCollectionProducts } from '../lib/collections';
+import { useCatalog, type Catalog } from '../lib/db/hooks';
+import type { Collection } from '../types/catalog';
 
 const TITLE = 'Populära samlingar';
 
@@ -22,27 +23,29 @@ const countLabel = (n: number) => `${n} ${n === 1 ? 'produkt' : 'produkter'}`;
 // ett enda foto): titel 14/500 och antal 12 dämpat, vänsterställda. Tryck
 // öppnar Samlingsdetalj med zoom från bildytan. CollectionCard ligger kvar.
 export default function PopularCollectionsRow() {
-  if (PEOPLE_COLLECTIONS.length === 0) return null;
+  const catalog = useCatalog().data;
+  const PEOPLE_COLLECTIONS = catalog?.peopleCollections ?? [];
+  if (!catalog || PEOPLE_COLLECTIONS.length === 0) return null;
   return (
     <View style={rowStyles.section}>
       <SectionTitle title={TITLE} style={rowStyles.title} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={rowStyles.scroll}>
         {PEOPLE_COLLECTIONS.map((c) => (
-          <CollageCard key={c.id} collection={c} />
+          <CollageCard key={c.id} collection={c} catalog={catalog} />
         ))}
       </ScrollView>
     </View>
   );
 }
 
-function CollageCard({ collection }: { collection: Collection }) {
+function CollageCard({ collection, catalog }: { collection: Collection; catalog: Catalog }) {
   const styles = useStyles();
   const router = useRouter();
   const press = useCardPress();
   const glass = useGlass('photo');
   const boundaryId = `${collection.id}_${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
-  const products = getCollectionProducts(collection);
-  const person = collection.curator.id ? getPerson(collection.curator.id) : undefined;
+  const products = getCollectionProducts(collection, catalog.products);
+  const person = collection.curator.id ? catalog.people.find((p) => p.id === collection.curator.id) : undefined;
   const img = (i: number) => products[i]?.imageUrl ?? collection.imageUrl;
   const { width, height } = editorialCard.collage;
 

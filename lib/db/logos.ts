@@ -23,3 +23,13 @@ export const RETAILER_LOGO_FILL: Record<string, number> = {
   'store-nordic-nest': 0.72,
   'store-royal-design': 0.98,
 };
+
+/**
+ * DUMMY: publik adress till en produkts första bild i Storage, för statiska
+ * demolistor som byggs på modulnivå (HeroRow, ContinueDialogRow, CardShowcase).
+ * Följer seedens sökväg products/<slug>/1.jpeg. Riktiga skärmar hämtar bilden
+ * från produkten via lib/db/hooks.
+ */
+export function productImageUrl(slug: string): string {
+  return `${process.env.EXPO_PUBLIC_SUPABASE_URL}/storage/v1/object/public/catalog/products/${slug}/1.jpeg`;
+}

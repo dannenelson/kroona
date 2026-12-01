@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { View, ScrollView, StyleSheet } from 'react-native';
 import { spacing } from '../theme';
-import { PRODUCTS } from '../data/products';
+import { useCatalog } from '../lib/db/hooks';
 import { Product } from '../types/product';
 import { useSavedProducts } from '../context/SavedProductsContext';
 import { useFollowedCollections } from '../context/FollowedCollectionsContext';
@@ -21,9 +21,12 @@ const FALLBACK_PRODUCT_IDS = ['1', '2', '3', '4'];
 export default function RecommendedProductsRow() {
   const { savedProducts } = useSavedProducts();
   const { followedCollectionIds } = useFollowedCollections();
+  const catalog = useCatalog().data;
+  const PRODUCTS = useMemo(() => catalog?.products ?? [], [catalog]);
+  const collections = useMemo(() => catalog?.collections ?? [], [catalog]);
 
   const products = useMemo<Product[]>(() => {
-    const knownSignals = getKnownSignals(followedCollectionIds, savedProducts);
+    const knownSignals = getKnownSignals(followedCollectionIds, savedProducts, collections);
 
     const seen = new Set<string>();
     const matches: Product[] = [];
@@ -39,8 +42,9 @@ export default function RecommendedProductsRow() {
 
     if (matches.length > 0) return matches.slice(0, MAX_PRODUCTS);
     return PRODUCTS.filter((p) => FALLBACK_PRODUCT_IDS.includes(p.id));
-  }, [followedCollectionIds, savedProducts]);
+  }, [followedCollectionIds, savedProducts, collections, PRODUCTS]);
 
+  if (!catalog) return null;
   return (
     <View style={styles.section}>
       <SectionTitle title={TITLE} style={styles.title} />

@@ -14,6 +14,8 @@ import AreasRow from '../../components/AreasRow';
 import PopularCollectionsRow from '../../components/PopularCollectionsRow';
 import RecommendedProductsRow from '../../components/RecommendedProductsRow';
 import { tabBarSpace } from '../../components/CustomTabBar';
+import { LoadError, ProductGridPlaceholder } from '../../components/LoadState';
+import { useCatalog } from '../../lib/db/hooks';
 
 // Rent visuell filterrad (pillar sedan brief 46): byter bara vald pill och
 // filtrerar ingenting ännu.
@@ -24,6 +26,9 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const styles = useStyles();
   const [filter, setFilter] = useState<Filter>('Allt');
+  // Hyllorna läser katalogen från Supabase (brief 87). Medan den hämtas visas
+  // platshållare; går den inte att hämta, felläget med Försök igen.
+  const catalog = useCatalog();
 
   return (
     <View style={styles.container}>
@@ -47,13 +52,21 @@ export default function HomeScreen() {
             den saknar innehåll. Borttagna från Hem men kvar i filsystemet:
             ContinueDialogRow, CollectionRow ("Du följer"), DiscoverBrandsRow,
             DiscoveryMosaicCard, HeroRow, DiscoveryPreviewCard. */}
-        <ContinueRow />
-        <MixRow weekly={false} />
-        <CollectionsForYouRow />
-        <MoreInYourStyleRow />
-        <AreasRow />
-        <PopularCollectionsRow />
-        <RecommendedProductsRow />
+        {catalog.isLoading ? (
+          <ProductGridPlaceholder />
+        ) : catalog.isError && !catalog.data ? (
+          <LoadError onRetry={() => catalog.refetch()} />
+        ) : (
+          <>
+            <ContinueRow />
+            <MixRow weekly={false} />
+            <CollectionsForYouRow />
+            <MoreInYourStyleRow />
+            <AreasRow />
+            <PopularCollectionsRow />
+            <RecommendedProductsRow />
+          </>
+        )}
       </ScrollView>
       {/* Mjuk kant mot statusfältet (brief 82). */}
       <EdgeFade position="top" />

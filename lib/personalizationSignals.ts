@@ -1,4 +1,4 @@
-import { COLLECTIONS } from '../data/collections';
+import type { Collection } from '../types/catalog';
 import { Product, ProductStyle } from '../types/product';
 
 // Delad "vad vet vi om användaren"-logik. Extraherad ur MixRow.tsx (raderna
@@ -17,9 +17,10 @@ export function signalKey(signal: MixSignal): string {
 // varumärken/stilar bland sparade produkter, deduplicerat.
 export function getKnownSignals(
   followedCollectionIds: string[],
-  savedProducts: Product[]
+  savedProducts: Product[],
+  collections: readonly Collection[],
 ): MixSignal[] {
-  const followedSignals: MixSignal[] = COLLECTIONS.filter((c) =>
+  const followedSignals: MixSignal[] = collections.filter((c) =>
     followedCollectionIds.includes(c.id)
   ).flatMap((c) => (c.filter.type === 'products' ? [] : [c.filter]));
   const savedBrandSignals: MixSignal[] = savedProducts.map((p) => ({ type: 'brand', value: p.brand }));

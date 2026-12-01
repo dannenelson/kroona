@@ -1,10 +1,9 @@
 import { View, ScrollView, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { spacing } from '../theme';
-import { AREA_ITEMS as ITEMS, openArea } from './AreaGrid';
+import { useAreaItems, openArea } from './AreaGrid';
 import SectionTitle from './SectionTitle';
 import EditorialCard from './EditorialCard';
-import { COLLECTION_LOGOS } from '../data/logos';
 
 const countLabel = (n: number) => `${n} ${n === 1 ? 'produkt' : 'produkter'}`;
 
@@ -14,6 +13,7 @@ const countLabel = (n: number) => `${n} ${n === 1 ? 'produkt' : 'produkter'}`;
  */
 export default function AreasRow() {
   const router = useRouter();
+  const ITEMS = useAreaItems();
   if (ITEMS.length === 0) return null;
   return (
     <View style={styles.section}>
@@ -26,7 +26,6 @@ export default function AreasRow() {
             title={area.name}
             subtitle={countLabel(products.length)}
             imageUrl={products[0]?.imageUrl}
-            logo={COLLECTION_LOGOS[area.id]}
             prominentTitle
             onPress={() => openArea(router, area)}
           />

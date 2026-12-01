@@ -1,17 +1,21 @@
 import { View, useWindowDimensions, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { spacing, radius, findCards } from '../theme';
-import { AREAS } from '../data/areas';
 import { getProductsForArea } from '../lib/catalog';
+import { useCatalog } from '../lib/db/hooks';
 import EditorialCard from './EditorialCard';
 import type { Area } from '../types/catalog';
 
 const countLabel = (n: number) => `${n} ${n === 1 ? 'produkt' : 'produkter'}`;
 
-/** Områden med minst en produkt; första produktens bild är omslaget. */
-export const AREA_ITEMS = AREAS.map((area) => ({ area, products: getProductsForArea(area) })).filter(
-  (x) => x.products.length > 0,
-);
+/** Områden med minst en produkt; första produktens bild är omslaget (katalogen från lib/db, brief 87). */
+export function useAreaItems() {
+  const catalog = useCatalog().data;
+  if (!catalog) return [];
+  return catalog.areas
+    .map((area) => ({ area, products: getProductsForArea(area, catalog.products) }))
+    .filter((x) => x.products.length > 0);
+}
 
 /**
  * Områdeskort i 2-kolumnsgrid (brief 53, 54): 92 höga, bredden räknas fram
@@ -22,7 +26,8 @@ export default function AreaGrid({ limit }: { limit?: number }) {
   const router = useRouter();
   const { width } = useWindowDimensions();
   const cardWidth = (width - spacing.screenMargin * 2 - spacing.gutter) / 2;
-  const items = limit ? AREA_ITEMS.slice(0, limit) : AREA_ITEMS;
+  const all = useAreaItems();
+  const items = limit ? all.slice(0, limit) : all;
   return (
     <View style={styles.grid}>
       {items.map(({ area, products }) => (

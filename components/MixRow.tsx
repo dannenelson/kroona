@@ -3,11 +3,11 @@ import { View, ScrollView, StyleSheet } from 'react-native';
 import MixCard from './MixCard';
 import SectionTitle from './SectionTitle';
 import { spacing } from '../theme';
-import { PRODUCTS } from '../data/products';
+import { useCatalog } from '../lib/db/hooks';
+import type { Product } from '../types/product';
 import { useSavedProducts } from '../context/SavedProductsContext';
 import { useFollowedCollections } from '../context/FollowedCollectionsContext';
 import { MixSignal, signalKey, getKnownSignals } from '../lib/personalizationSignals';
-import { PRODUCT_IMAGES } from '../data/productImages';
 
 type Mix = {
   id: string;
@@ -19,16 +19,17 @@ type Mix = {
 // Statisk fallback-data — används ENDAST när den riktiga, personaliserade
 // listan för en rad blir tom (t.ex. inget sparat/följt alls, eller — för
 // rad 2 — allt i katalogen redan känt). Oförändrat innehåll/id:n.
+// Bilderna anges som produkternas slugs och slås upp i katalogen (brief 87).
 const MIXES: Mix[] = [
   {
     id: '1',
     title: 'Minimalistisk vardag',
     subtitle: '24 produkter',
     images: [
-      PRODUCT_IMAGES.ponchoKnit,
-      PRODUCT_IMAGES.bootsSuede,
-      PRODUCT_IMAGES.toteWovenLeather,
-      PRODUCT_IMAGES.sneakerRedRunner,
+      '1',
+      '13',
+      '11',
+      '5',
     ],
   },
   {
@@ -36,10 +37,10 @@ const MIXES: Mix[] = [
     title: 'Höstens lager',
     subtitle: '18 produkter',
     images: [
-      PRODUCT_IMAGES.backpackLeather,
-      PRODUCT_IMAGES.headphonesBlack,
-      PRODUCT_IMAGES.lampsBrass,
-      PRODUCT_IMAGES.ponchoKnit,
+      '15',
+      '9',
+      '4',
+      '1',
     ],
   },
   {
@@ -47,10 +48,10 @@ const MIXES: Mix[] = [
     title: 'Skandinavisk stil',
     subtitle: '31 produkter',
     images: [
-      PRODUCT_IMAGES.sneakerRedRunner,
-      PRODUCT_IMAGES.sneakerBlackLow,
-      PRODUCT_IMAGES.headphonesRetro,
-      PRODUCT_IMAGES.bootsSuede,
+      '5',
+      '6',
+      '2',
+      '13',
     ],
   },
 ];
@@ -61,10 +62,10 @@ const MIXES_WEEKLY: Mix[] = [
     title: 'Lyxig finish',
     subtitle: '15 produkter',
     images: [
-      PRODUCT_IMAGES.chairLoungeDark,
-      PRODUCT_IMAGES.sneakerBlackStudio,
-      PRODUCT_IMAGES.sunglasses,
-      PRODUCT_IMAGES.backpackLeather,
+      '14',
+      '3',
+      '10',
+      '15',
     ],
   },
   {
@@ -72,10 +73,10 @@ const MIXES_WEEKLY: Mix[] = [
     title: 'Sportig vardag',
     subtitle: '22 produkter',
     images: [
-      PRODUCT_IMAGES.chairRattan,
-      PRODUCT_IMAGES.speakerSmart,
-      PRODUCT_IMAGES.backpackNavy,
-      PRODUCT_IMAGES.sneakerBlackLow,
+      '16',
+      '7',
+      '8',
+      '6',
     ],
   },
   {
@@ -83,10 +84,10 @@ const MIXES_WEEKLY: Mix[] = [
     title: 'Vintage-fynd',
     subtitle: '9 produkter',
     images: [
-      PRODUCT_IMAGES.sneakerOrange,
-      PRODUCT_IMAGES.toteWovenLeather,
-      PRODUCT_IMAGES.backpackLeather,
-      PRODUCT_IMAGES.sneakerBlackStudio,
+      '12',
+      '11',
+      '15',
+      '3',
     ],
   },
 ];
@@ -98,7 +99,7 @@ const MIN_PRODUCTS_FOR_MIX = 3;
 
 type MixBuildResult = { mix: Mix; count: number };
 
-function buildMixFromSignal(signal: MixSignal): MixBuildResult | null {
+function buildMixFromSignal(signal: MixSignal, PRODUCTS: readonly Product[]): MixBuildResult | null {
   const matches = PRODUCTS.filter((p) =>
     signal.type === 'brand' ? p.brand === signal.value : p.style === signal.value
   );
@@ -147,10 +148,19 @@ type Props = {
 export default function MixRow({ weekly = true }: Props) {
   const { savedProducts } = useSavedProducts();
   const { followedCollectionIds } = useFollowedCollections();
+  const catalog = useCatalog().data;
+  const PRODUCTS = useMemo(() => catalog?.products ?? [], [catalog]);
+  const collections = useMemo(() => catalog?.collections ?? [], [catalog]);
+  // Statiska mixar: slugs → produktbilder ur katalogen (saknade hoppas över).
+  const withImages = (mixes: Mix[]) =>
+    mixes.map((m) => ({
+      ...m,
+      images: m.images.flatMap((slug) => PRODUCTS.find((p) => p.id === slug)?.imageUrl ?? []),
+    }));
 
   const knownSignals = useMemo(
-    () => getKnownSignals(followedCollectionIds, savedProducts),
-    [followedCollectionIds, savedProducts]
+    () => getKnownSignals(followedCollectionIds, savedProducts, collections),
+    [followedCollectionIds, savedProducts, collections]
   );
 
   // Rad 1 "Skapat för dig": en mix per känd signal (sparat/följt). Ingen
@@ -159,11 +169,12 @@ export default function MixRow({ weekly = true }: Props) {
   // användaren varken sparat eller följer något.
   const row1Mixes = useMemo(() => {
     const personalized = knownSignals
-      .map(buildMixFromSignal)
+      .map((signal) => buildMixFromSignal(signal, PRODUCTS))
       .filter((r): r is MixBuildResult => r !== null)
       .map((r) => r.mix);
-    return personalized.length > 0 ? personalized : MIXES;
-  }, [knownSignals]);
+    return personalized.length > 0 ? personalized : withImages(MIXES);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [knownSignals, PRODUCTS]);
 
   // Rad 2 "Veckans mix": hela katalogens varumärken/stilar minus redan
   // kända signaler, rankat på antal matchande produkter, topp 4. Faller
@@ -181,15 +192,17 @@ export default function MixRow({ weekly = true }: Props) {
 
     const discovered = [...allBrandSignals, ...allStyleSignals]
       .filter((signal) => !knownKeys.has(signalKey(signal)))
-      .map(buildMixFromSignal)
+      .map((signal) => buildMixFromSignal(signal, PRODUCTS))
       .filter((r): r is MixBuildResult => r !== null)
       .sort((a, b) => b.count - a.count)
       .slice(0, 4)
       .map((r) => r.mix);
 
-    return discovered.length > 0 ? discovered : MIXES_WEEKLY;
-  }, [knownSignals]);
+    return discovered.length > 0 ? discovered : withImages(MIXES_WEEKLY);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [knownSignals, PRODUCTS]);
 
+  if (!catalog) return null;
   return (
     <>
       <MixSection title="Skapat för dig" subtitle="Uppdateras varje vecka" mixes={row1Mixes} />

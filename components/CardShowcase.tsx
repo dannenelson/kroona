@@ -19,20 +19,20 @@ import DiscoveryMosaicCard from './DiscoveryMosaicCard';
 import DiscoveryPreviewCard from './DiscoveryPreviewCard';
 import ClusterCard from './ClusterCard';
 import LinkCard from './LinkCard';
-import { PRODUCT_IMAGES } from '../data/productImages';
+import { productImageUrl } from '../lib/db/logos';
 
 const IMG = [
-  PRODUCT_IMAGES.chairLoungeDark,
-  PRODUCT_IMAGES.backpackLeather,
-  PRODUCT_IMAGES.backpackNavy,
-  PRODUCT_IMAGES.chairRattan,
-  PRODUCT_IMAGES.sneakerBlackStudio,
-  PRODUCT_IMAGES.sneakerBlackLow,
-  PRODUCT_IMAGES.sunglasses,
-  PRODUCT_IMAGES.speakerSmart,
-  PRODUCT_IMAGES.headphonesRetro,
-  PRODUCT_IMAGES.sneakerOrange,
-  PRODUCT_IMAGES.toteWovenLeather,
+  productImageUrl('14'),
+  productImageUrl('15'),
+  productImageUrl('8'),
+  productImageUrl('16'),
+  productImageUrl('3'),
+  productImageUrl('6'),
+  productImageUrl('10'),
+  productImageUrl('7'),
+  productImageUrl('2'),
+  productImageUrl('12'),
+  productImageUrl('11'),
 ];
 // Lokala dummybilder (brief 48); bredden ignoreras.
 const w = (i: number, _width = 400) => IMG[i];

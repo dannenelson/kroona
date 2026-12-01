@@ -1,7 +1,6 @@
 import { View, ScrollView, StyleSheet } from 'react-native';
 import { spacing } from '../theme';
-import { RETAILERS } from '../data/retailers';
-import { PEOPLE } from '../data/people';
+import { useCatalog } from '../lib/db/hooks';
 import { useFollowedPeople } from '../context/FollowedPeopleContext';
 import { useDiscoverBrandTiles } from './DiscoverBrandsRow';
 import { hasSustainability } from './partner/SustainabilitySection';
@@ -24,6 +23,9 @@ type Circle =
 export default function MoreInYourStyleRow() {
   const brandTiles = useDiscoverBrandTiles();
   const { isFollowingPerson } = useFollowedPeople();
+  const catalog = useCatalog().data;
+  const RETAILERS = catalog?.retailers ?? [];
+  const PEOPLE = catalog?.people ?? [];
 
   const brands: Circle[] = brandTiles.flatMap((tile) => {
     const partnerId = RETAILERS.find((r) => r.retailerType === 'brand' && r.brandName === tile.brand)?.id;

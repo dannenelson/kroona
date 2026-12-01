@@ -6,7 +6,8 @@ import { useSavedProducts } from '../context/SavedProductsContext';
 import { useFollowedCollections } from '../context/FollowedCollectionsContext';
 import { MixSignal, signalKey, getKnownSignals } from '../lib/personalizationSignals';
 import SectionTitle from './SectionTitle';
-import { PRODUCT_IMAGES } from '../data/productImages';
+import { useCollections } from '../lib/db/hooks';
+import { productImageUrl } from '../lib/db/logos';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
 // 82% av skärmbredden — lämnar en tydlig ~18%-skymt av nästa kort synlig,
@@ -41,7 +42,7 @@ const EDITORIAL_POSTS: EditorialPost[] = [
     eyebrow: 'SÄSONG',
     title: 'Höstens paletter',
     meta: 'Varma toner för kalla dagar',
-    imageUrl: PRODUCT_IMAGES.sneakerBlackLow,
+    imageUrl: productImageUrl('6'),
     signals: [
       { type: 'style', value: 'Skandinavisk' },
       { type: 'style', value: 'Minimalistisk' },
@@ -53,7 +54,7 @@ const EDITORIAL_POSTS: EditorialPost[] = [
     eyebrow: 'TEMA',
     title: 'Träningsutrustning',
     meta: 'Funktion möter form',
-    imageUrl: PRODUCT_IMAGES.chairRattan,
+    imageUrl: productImageUrl('16'),
     signals: [
       { type: 'style', value: 'Sportig' },
       { type: 'brand', value: 'Peak Performance' },
@@ -65,7 +66,7 @@ const EDITORIAL_POSTS: EditorialPost[] = [
     eyebrow: 'TEMA',
     title: 'Kontor, ny säsong',
     meta: 'Uppdatera din arbetsplats',
-    imageUrl: PRODUCT_IMAGES.sunglasses,
+    imageUrl: productImageUrl('10'),
     signals: [
       { type: 'style', value: 'Minimalistisk' },
       { type: 'brand', value: 'HAY' },
@@ -77,7 +78,7 @@ const EDITORIAL_POSTS: EditorialPost[] = [
     eyebrow: 'SÄSONG',
     title: 'Ytterplagg för hösten',
     meta: 'Regn- och vindtätt i urban stil',
-    imageUrl: PRODUCT_IMAGES.backpackNavy,
+    imageUrl: productImageUrl('8'),
     signals: [
       { type: 'style', value: 'Urban' },
       { type: 'brand', value: 'Rains' },
@@ -89,10 +90,11 @@ export default function HeroRow() {
   const { savedProducts } = useSavedProducts();
   const { followedCollectionIds } = useFollowedCollections();
   const styles = useStyles();
+  const collections = useCollections().data?.collections;
 
   const knownSignals = useMemo(
-    () => getKnownSignals(followedCollectionIds, savedProducts),
-    [followedCollectionIds, savedProducts]
+    () => getKnownSignals(followedCollectionIds, savedProducts, collections ?? []),
+    [followedCollectionIds, savedProducts, collections]
   );
 
   // Samma rankningslogik som MixRow.tsx: poäng = antal av inläggets

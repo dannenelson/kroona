@@ -2,12 +2,8 @@ import { View, ScrollView, StyleSheet } from 'react-native';
 import PartnerCard from './PartnerCard';
 import SectionTitle from './SectionTitle';
 import { spacing } from '../theme';
-import {
-  COLLECTIONS,
-  getCollectionProducts,
-  getCollectionNewCount,
-  getRetailerIdForBrandCollection,
-} from '../data/collections';
+import { getCollectionProducts, getCollectionNewCount, getRetailerIdForBrandCollection } from '../lib/collections';
+import { useCatalog } from '../lib/db/hooks';
 
 // Tryck på ett kort öppnar Samlingsdetalj (teman, brief 28) eller
 // Partnerdetalj (varumärken, brief 29).
@@ -16,8 +12,10 @@ export default function CollectionsRow() {
   // getCollectionNewCount i data/collections.ts för varför det är den bästa
   // tillgängliga proxyn för "senast påfylld samling". Spreadar till en ny
   // array; COLLECTIONS självt muteras aldrig.
-  const sortedCollections = [...COLLECTIONS].sort(
-    (a, b) => getCollectionNewCount(b) - getCollectionNewCount(a)
+  const catalog = useCatalog().data;
+  if (!catalog) return null;
+  const sortedCollections = [...catalog.collections].sort(
+    (a, b) => getCollectionNewCount(b, catalog.products) - getCollectionNewCount(a, catalog.products)
   );
 
   return (
@@ -35,9 +33,9 @@ export default function CollectionsRow() {
             name={collection.name}
             tag={collection.tag}
             imageUrl={collection.imageUrl}
-            itemCount={getCollectionProducts(collection).length}
+            itemCount={getCollectionProducts(collection, catalog.products).length}
             variant={collection.filter.type === 'brand' ? 'brand' : 'style'}
-            partnerId={getRetailerIdForBrandCollection(collection)}
+            partnerId={getRetailerIdForBrandCollection(collection, catalog.retailers)}
           />
         ))}
       </ScrollView>

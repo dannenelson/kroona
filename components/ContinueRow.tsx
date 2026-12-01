@@ -9,7 +9,8 @@ import { useArchive } from '../context/ArchiveContext';
 import { useOpenArchiveEntry } from './ArchiveRow';
 import type { ArchiveEntry } from '../lib/archive';
 import { searchProducts } from '../lib/search';
-import { PRODUCTS, knownProductIds } from '../data/products';
+import { useCatalog } from '../lib/db/hooks';
+import type { Product } from '../types/product';
 import { COLLECTION_BOUNDARY_GROUP } from './product/productTransition';
 import SectionTitle from './SectionTitle';
 import EditorialCard from './EditorialCard';
@@ -43,12 +44,12 @@ function GradientCover({ seed }: { seed: string }) {
 }
 
 /** Produktbild för en arkivpost: första produkten i dialogen, första träffen i sökningen. */
-function imageFor(entry: ArchiveEntry): string | undefined {
+function imageFor(entry: ArchiveEntry, PRODUCTS: readonly Product[]): string | undefined {
   if (entry.kind === 'dialog') {
     const id = entry.messages.flatMap((m) => m.productIds ?? [])[0];
     return PRODUCTS.find((p) => p.id === id)?.imageUrl;
   }
-  return searchProducts(entry.query)[0]?.imageUrl;
+  return searchProducts(entry.query, PRODUCTS)[0]?.imageUrl;
 }
 
 type Card = { key: string; at: number; node: ReactNode };
@@ -66,11 +67,13 @@ export default function ContinueRow() {
   const openEntry = useOpenArchiveEntry();
   const { lastOpenedCollection, lastOpenedAt } = useUserCollections();
   const { entries } = useArchive();
+  // Katalogen från lib/db (brief 87); produkt-id i lokal data slås upp via slug.
+  const PRODUCTS = useCatalog().data?.products ?? [];
   const boundaryId = `${lastOpenedCollection?.id}_${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
 
   const archiveCards: Card[] = entries.slice(0, MAX_CARDS).map((e) => {
     const isDialog = e.kind === 'dialog';
-    const image = imageFor(e);
+    const image = imageFor(e, PRODUCTS);
     return {
       key: e.id,
       at: e.at,
@@ -112,7 +115,7 @@ export default function ContinueRow() {
               status="Senast öppnad"
               title={lastOpenedCollection.name}
               titleIcon={typeIcon(lastOpenedCollection.kind === 'wishlist' ? 'gift' : 'folder')}
-              subtitle={countLabel(knownProductIds(lastOpenedCollection.productIds).length)}
+              subtitle={countLabel(lastOpenedCollection.productIds.filter((id) => PRODUCTS.some((p) => p.id === id)).length)}
               cover={
                 collectionImages.length > 0 ? (
                   <CollectionMosaic images={collectionImages} style={StyleSheet.absoluteFill} />

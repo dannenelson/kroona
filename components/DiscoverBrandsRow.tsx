@@ -1,9 +1,7 @@
 import { useMemo } from 'react';
 import { View, ScrollView, StyleSheet } from 'react-native';
 import { spacing } from '../theme';
-import { COLLECTIONS } from '../data/collections';
-import { PRODUCTS } from '../data/products';
-import { RETAILERS } from '../data/retailers';
+import { useCatalog } from '../lib/db/hooks';
 import { useFollowedCollections } from '../context/FollowedCollectionsContext';
 import SectionTitle from './SectionTitle';
 import ProfileCard from './ProfileCard';
@@ -24,8 +22,12 @@ export type BrandTile = { brand: string; count: number };
  */
 export function useDiscoverBrandTiles(): BrandTile[] {
   const { followedCollectionIds } = useFollowedCollections();
+  const catalog = useCatalog().data;
 
   return useMemo<BrandTile[]>(() => {
+    if (!catalog) return [];
+    const COLLECTIONS = catalog.collections;
+    const PRODUCTS = catalog.products;
     const followedStyleValues = COLLECTIONS.filter(
       (c) => c.filter.type === 'style' && followedCollectionIds.includes(c.id)
     ).map((c) => (c.filter as { type: 'style'; value: string }).value);
@@ -59,11 +61,12 @@ export function useDiscoverBrandTiles(): BrandTile[] {
     return Array.from(byBrand.values())
       .sort((a, b) => b.count - a.count)
       .slice(0, MAX_TILES);
-  }, [followedCollectionIds]);
+  }, [followedCollectionIds, catalog]);
 }
 
 export default function DiscoverBrandsRow() {
   const tiles = useDiscoverBrandTiles();
+  const RETAILERS = useCatalog().data?.retailers ?? [];
 
   if (tiles.length === 0) return null;
 
