@@ -264,7 +264,7 @@ Byggd i `app/product/[id].tsx` med delar i `components/product/` (SaveButton, Fa
 - **Idékort** (Hitta, Idéer för dig): liggande redaktionellt kort **240 × 160**, radie 20, text vänsterställd på bilden med förstoringsglas 16 före titeln (`EditorialCard` `titleIcon`). Tryck öppnar Sökresultat direkt.
 - **Kategorikort:** stående **109 × 150**, radie 16, centrerad titel på bilden. **Områdeskort:** 2-kolumnsgrid, **92 höga**, bredden räknas fram (två kolumner inom skärmmarginalen, gap 8; 169 i skissen med marginal 20), radie 16, titel + "N produkter" vänsterställda på bilden. Mått i `findCards` (`theme/spacing.ts`).
 - **List- och filtervyer utan bild (brief 54):** Kategorivy, Alla kategorier, Alla områden, Områdesdetalj och Idéer delar toppen `ScreenHeader`: TopBar med tillbaka, rubrik `typography.screenTitle` (Familjen Grotesk 600, 28/32), därunder rader med `gap` 12. Glider in från höger (`pushScreenOptions`).
-- **Kategorivy:** "Fråga om …" är en pill **40 hög** (`findCards.askChipHeight`), `surfaceRaised` (surface2) med hårlinjekant, stjärna 18 + `label`; antal produkter `caption` dämpat till höger. Pillar 36 (`FilterPills`) under, sedan produktgrid.
+- **Kategorivy:** "Fråga AI" (brief 78, tidigare "Fråga om …" på egen rad) är en `Pill` **36 hög** (`filter`), `surfaceRaised`, `stars` 16 + `label`, till höger om rubriken (`ScreenHeader` `action`), mittlinjerad mot första raden. Filterraden `spacing.md` under rubriken, sedan resultatrad och grid (§8n).
 - **Alla kategorier:** `ListRow` (76 hög) med bild 56 × 56 radie 14, namn, antal, chevron. **Områdesdetalj:** beskrivning `body` dämpad, antal + Följ-pill (som Samlingsdetalj). **Idéer:** idékorten i en kolumn, fulla bredden, samma proportion som 240 × 160.
 - **"Visa fler ›"** i hyllrubriker (`SectionTitle` `cta`): `label` 13/18 i `textSecondary` + chevron 14 med linje 2,2 (`sectionLink`), till höger i rubrikraden. Ersätter stora chevroner. **Visas bara när hyllan har en destination.**
 
@@ -294,6 +294,8 @@ Skärmarna i `wireframes.md` §10, komponenterna i `designsystem.md` §26. Alla 
 | `dialogChips` | höjd 28, `surface` + 1 px `border`, `label` `textSecondary`, `stars` 16 |
 
 **I koden (brief 77):** `filterList` i `theme/spacing.ts`: `rowTop` 16, `rowToResult` 4, `resultToGrid` 8, `dialogToRow` 8, `countBadge` 18 (`countBadgeGap` 6, `countBadgePadding` 5 vid två siffror), `resultBarHeight` 44, `icon` 16, `smallIcon` 14, `sheetRow` 44, `swatch` 20 (`swatchBorder` 1), `showAllAfter` 5, `sliderTrack` 4, `sliderThumb` 28, `priceStep` 100, `dialogChipHeight` 28. Sorteringen och vyväljaren står med `spacing.md` emellan. Sektioner i sheeten: `spacing.md` till värdena, `spacing.xl` + `sep` mellan. Färgprovens hex ligger i `data/colors.ts` (innehåll, inte UI-färg).
+
+**Brief 78:** antalet står alltid i resultatraden. Kortets pris följer filter som rör erbjudandet: "Begagnat" (400, `textSecondary`) före priset och ordinarie pris överstruket i `caption` `textTertiary` efter, ingen färg. Dialogens chips skrollar i sidled.
 
 **Rörelse:** sheeten som §8h. Värden växlar direkt. Siffran i "Visa N produkter" byts utan räkneanimation (lugnt). CountBadge poppar när antalet ökar. Minska rörelse: inga pop.
 

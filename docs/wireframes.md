@@ -41,7 +41,7 @@ Nästan varje kort i alla flikar pekar mot en detaljvy, så detaljvyerna wirefra
 
 1. **Hero** (`ProfileHero`, samma som Partnerdetalj): lägre cover (60 % av 4:5) med parallax, svag toning; längst ned vänster **logotyp** (samlingar med logotyp) eller **titel**, raden **"vad av vem"** (brief 74: "Tema av Kroona", "Kollektion av <företag>", "Samling av <person>", "Privat samling av dig" med lås, "Publik samling av dig"; tryckbar till kuratorns profil), höger **Följ/Följer** och under den **"<N> följare"** (dummy, +1 när du följer; inte för egna samlingar). Uppe till höger **⋯**: egen samling Byt namn, Redigera innehåll, Dela, Ta bort samling; andras Följ/Sluta följa <namn>, Dela.
 2. (Raden "Av <kurator>" under hero är borttagen i brief 74.)
-3. "Produkter · N", text-flikar (Alla, kategorier, stilar, Nytt) och produktgrid. *Text-flikarna ersätts av filterraden, se §10.*
+3. **Filterrad direkt under hero**, resultatrad med "N produkter" och produktgrid (§10). Ingen rubrik "Produkter · N" (brief 78). Sparade produkter, egna samlingar och önskelistor sorteras **Senast sparad** (förvald).
 4. **Egen samling, redigeringsläge** (från menyn i Sparat): rad per produkt med papperskorg, Klar avslutar.
 5. **Önskelista** (brief 75): heroraden "Önskelista av dig" med gåva, ingen Följ och inget antal; ⋯ som för egna samlingar (Redigera = bara namn, "Ta bort önskelista"); tomläge "Önskelistan är tom".
 
@@ -57,7 +57,7 @@ Nästan varje kort i alla flikar pekar mot en detaljvy, så detaljvyerna wirefra
 3. **Hållbarhet** (brief 69–70, alltid): Hållbarhetsindex som faktarad (tryck öppnar "Så räknar vi"), eller **"Ej redovisat"** med en neutral rad när index saknas; certifikat som chips (tryck öppnar kort med förklaring) och hållbara initiativ som lista, var för sig bara när de finns.
 4. Finns: e-handel, butiker och var
 5. **Samlingar · N**: hylla med kollektioner
-6. **Produkter · N**: produktgrid (filterrad och sortering, se §10)
+6. **Produkter** (rubrik utan antal, brief 78): filterrad, resultatrad med "N produkter" och produktgrid (§10)
 
 **Sedan brief 73:** rubrikerna har en liten ikon framför texten: Om … (info), Hållbarhet (löv), Finns (kartnål), Samlingar (mappar), Produkter (produkt). Följ-pillen i hero får ingen snackbar; den byter själv till "Följer".
 
@@ -175,6 +175,8 @@ Vid stängning, om något lagts till: snackbar "**<produkt>** lades till i **<sa
    - Inga ×: tryck väljer eller avmarkerar, vald = inverterad. Snabbvalen och sheeten delar samma tillstånd. Ett snabbval visas bara när det ger träffar och inte redan gäller alla.
 2. **Resultatrad:** "N produkter" till vänster. Till höger sortering ("Rekommenderat" + ikon) och vyväljaren masonry / en kolumn (som i Följer, valet hålls under sessionen och delas med Följer).
    - Tryck på sorteringen öppnar en förankrad meny: **Rekommenderat** (i Sökresultat **Relevans**) · **Lägst pris** · **Högst pris** · **Nyast**. Vald rad har bock. Ingen sortering på hållbarhet förrän det finns riktig data (G4).
+   - **Egna listor** (Sparade produkter, egna samlingar, önskelistor; brief 78): **Senast sparad** (förvald, nyast sparad först) · **Lägst pris** · **Högst pris**.
+   - Antalet står alltid här, på alla produktlistor (brief 78), aldrig i en rubrik ovanför.
 3. **Grid:** masonry (ProductCard M) eller en kolumn (ProductCard L med bokmärke), som Följer.
 4. **Tomläge med filter:** "Inga produkter matchar" (`title2`), "Prova att ta bort något filter." och knappen "Rensa filter" (secondary).
 
@@ -202,14 +204,16 @@ Helskärms-Sheet, rubrik "Filter", X till höger (stänger utan att ändra någo
 - Sökresultat från ett **idékort** har ingen dialog: idéns filter (t.ex. ny, maxpris, material) visas som vanliga valda filter och går att ändra.
 
 ### Per skärm
-- **Kategorivy:** "Fråga om …"-pillen ligger kvar överst, filterraden ersätter dagens pill-rad (nivå 3 blir snabbval).
+- **Kategorivy:** pillen **"Fråga AI"** (`stars`, 36 hög) står till höger om rubriken på samma rad (brief 78); rubriken radbryter före den. Filterraden kommer direkt under rubriken (nivå 3 blir snabbval).
 - **Sökresultat:** filterraden ersätter Alla / Nytt / Begagnat. Begagnat blir snabbval, Nytt (nyheter) blir sorteringen Nyast. Bannern ligger kvar.
 - **Områdesdetalj:** under beskrivning och Följ.
-- **Samlingsdetalj:** filterraden ersätter text-flikarna (Alla, kategorier, stilar, Nytt; kategori och stil finns i sheeten). Rubriken "Produkter · N" ligger kvar och N följer filtret; resultatraden visar då bara sortering och vy. Inget filter i redigeringsläget. Varumärke och Butik visas inte när samlingen är ett företags.
-- **Partnerdetalj:** som Samlingsdetalj under "Produkter · N". Varumärke och Butik visas aldrig.
+- **Samlingsdetalj:** filterraden ersätter text-flikarna (Alla, kategorier, stilar, Nytt; kategori och stil finns i sheeten) och kommer direkt under hero; ingen rubrik "Produkter · N" (brief 78). Inget filter i redigeringsläget. Varumärke och Butik visas inte när samlingen är ett företags.
+- **Partnerdetalj:** under rubriken "Produkter" (med ikon, utan antal, brief 78). Varumärke och Butik visas aldrig.
+- **Produktkortets pris** (brief 78): med filter som rör erbjudandet (Skick, skick A–F, Butik, I lager, Nedsatt, Pris) visar kortet lägsta pris bland de matchande erbjudandena; "Begagnat" före priset när det är begagnat och ordinarie pris överstruket (`caption` `textTertiary`) när det är nedsatt. Prissorteringen använder samma pris.
+- **Dialogens chips** skrollar i sidled; tryck på ett chip eller stjärnan öppnar dialogen (brief 78).
 
 ### Avvikelser i bygget (brief 77)
-- **Kategorivy, nivå 3:** kläder saknar typ i datan, så snabbvalen är kön (Dam, Herr, Unisex) för Kläder, typ för Möbler och Elektronik och kategori för Begagnat. Antalet står i resultatraden; raden med "Fråga om …" har bara pillen.
+- **Kategorivy, nivå 3:** kläder saknar typ i datan, så snabbvalen är kön (Dam, Herr, Unisex) för Kläder, typ för Möbler och Elektronik och kategori för Begagnat. Antalet står i resultatraden.
 - **Sökresultat:** bannern ligger överst under fältet, före filterraden, så att filterraden, resultatraden och griden hänger ihop.
 - **Områdesdetalj:** antalet flyttade från raden med Följ till resultatraden.
 - **Material** grupperas i filtret (Läder, Ull, Trä, Rotting, Metall, Textil, Plast) eftersom `facts.material` är fritext; en produkt kan höra till flera.
