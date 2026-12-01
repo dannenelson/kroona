@@ -24,7 +24,9 @@ export default function ProductListView({ products, viewMode }: { products: Prod
   const { width } = useWindowDimensions();
   if (viewMode === 'single') {
     return (
-      <View style={styles.single}>
+      // Egen nyckel per vy (brief 78): annars återanvänder React den yttre vyn
+      // vid byte och en-kolumnskorten kan ligga kvar ovanpå masonry.
+      <View key="single" style={styles.single}>
         {products.map((p) => (
           // Kortet har flex: 1; en egen ruta per kort (som ProductGrid) ger rätt höjd.
           <View key={p.id}>
@@ -37,7 +39,7 @@ export default function ProductListView({ products, viewMode }: { products: Prod
   const columnWidth = (width - spacing.screenMargin * 2 - spacing.gutter) / 2;
   const columns = layoutMasonry(products, (p) => columnWidth / masonryRatio(p), CARD_TEXT_HEIGHT);
   return (
-    <View style={styles.masonry}>
+    <View key="masonry" style={styles.masonry}>
       {columns.map((col, i) => (
         <View key={i} style={styles.column}>
           {col.map((p) => (
