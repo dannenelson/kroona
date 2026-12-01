@@ -126,7 +126,7 @@ Varumärkesidentitet täcks av Partnerdetalj.
 3. **Mina samlingar:**
    - **"Sparade produkter"** (hette Gillade produkter före brief 61) som egen specialrad överst: *inte* en samling. Bokmärket sparar dit, och en produkt kan ligga både där och i en samling.
    - Egna samlingar som **rader** (standard) eller **kort** (växlare). Mosaikomslag av de fyra första produkterna, namn, antal, Privat/Publik.
-   - **Två sektioner (brief 75):** **Samlingar** och **Önskelistor** (den senare bara när det finns minst en). Önskelistor visar gåva och "Önskelista · N produkter". "N samlingar" räknar bara Samlingar.
+   - **Samlingar | Önskelistor (brief 83, ersätter brief 75:s två sektioner):** under Sparade produkter och avdelaren ligger verktygsraden med segmentet **Samlingar | Önskelistor** och vyväljaren; en lista i taget. Önskelistor visar gåva och "Önskelista · N produkter". Tomläge "Inga önskelistor än" / "Inga samlingar än" med knappen Skapa; "+" skapar den typ som är vald. Segmentet syns alltid.
 4. **Följer** i sektioner, var och en med "Visa alla": **Varumärken**, **Personer** (brief 37, dummy), **Samlingar**, **Områden**.
 5. Bekräftelser via Snackbar med fetstilta namn ("**<produkt>** lades till i **<samling>** · Visa", brief 61).
 
