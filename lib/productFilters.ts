@@ -8,6 +8,7 @@ import { OFFERS } from '../data/offers';
 import { RETAILERS } from '../data/retailers';
 import { COLOR_ORDER } from '../data/colors';
 import { formatPrice } from '../utils/format';
+import { VISIBLE_CONDITION_GRADES, conditionGradeChipLabel } from './conditionGrade';
 import { getProductsForArea, hasUsedOffer } from './catalog';
 
 export type ProductFilter =
@@ -84,7 +85,7 @@ export type ConditionChoice = 'all' | 'new' | 'used';
 
 export interface ProductFilterState {
   condition: ConditionChoice;
-  /** Skick A–F, bara när begagnat ingår. Tomt = alla. */
+  /** Skickgrad A–E (visas i klartext, lib/conditionGrade.ts), bara när begagnat ingår. Tomt = alla. */
   grades: OfferConditionGrade[];
   priceMin?: number;
   priceMax?: number;
@@ -213,6 +214,8 @@ export function matchingOffers(product: Product, state: ProductFilterState, offe
     (o) =>
       o.productId === product.id &&
       (state.condition === 'all' || o.condition === state.condition) &&
+      // Skick F (Återvinning, brief 80) säljs inte och räknas aldrig med.
+      o.conditionGrade !== 'F' &&
       (state.grades.length === 0 || o.condition === 'new' || (o.conditionGrade !== undefined && state.grades.includes(o.conditionGrade))) &&
       (state.retailers.length === 0 || state.retailers.includes(o.retailerId)) &&
       (!state.inStock || o.stock !== 'out_of_stock') &&
@@ -413,7 +416,8 @@ export function availableFacets(
   const scores = new Set(products.map((p) => (p.sustainabilityScore === undefined ? 0 : p.sustainabilityScore >= 4 ? 4 : p.sustainabilityScore >= 3 ? 3 : 1)));
   return {
     condition: own.some((o) => o.condition === 'new') && own.some((o) => o.condition === 'used'),
-    grades: new Set(own.flatMap((o) => (o.conditionGrade ? [o.conditionGrade] : []))).size >= 2,
+    grades:
+      new Set(own.flatMap((o) => (o.conditionGrade && VISIBLE_CONDITION_GRADES.includes(o.conditionGrade) ? [o.conditionGrade] : []))).size >= 2,
     price: new Set(prices).size >= 2,
     sustainability: scores.size >= 2,
     lists: order.filter(
@@ -538,7 +542,7 @@ export function selectedFilters(state: ProductFilterState, retailers: readonly R
     out.push({ key: state.condition === 'used' ? 'used' : 'condition:new', label: state.condition === 'used' ? 'Begagnat' : 'Ny', remove: (s) => ({ ...s, condition: 'all', grades: [] }) });
   }
   state.grades.forEach((g) =>
-    out.push({ key: `grade:${g}`, label: `Skick ${g}`, remove: (s) => ({ ...s, grades: s.grades.filter((x) => x !== g) }) }),
+    out.push({ key: `grade:${g}`, label: conditionGradeChipLabel(g), remove: (s) => ({ ...s, grades: s.grades.filter((x) => x !== g) }) }),
   );
   if (state.priceMin !== undefined || state.priceMax !== undefined) {
     out.push({ key: 'price', label: priceLabel(state.priceMin, state.priceMax), remove: (s) => ({ ...s, priceMin: undefined, priceMax: undefined }) });
@@ -590,7 +594,10 @@ export function parseFilterState(json: string): ProductFilterState {
   const out: ProductFilterState = { ...EMPTY_FILTER_STATE };
   const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
   if (r.condition === 'new' || r.condition === 'used') out.condition = r.condition;
-  for (const key of ['grades', 'sizes', 'colors', 'materials', 'brands', 'retailers', 'styles', 'genders', 'types', 'categories'] as const) {
+  out.grades = strings(r.grades).filter((g): g is OfferConditionGrade =>
+    VISIBLE_CONDITION_GRADES.includes(g as OfferConditionGrade),
+  );
+  for (const key of ['sizes', 'colors', 'materials', 'brands', 'retailers', 'styles', 'genders', 'types', 'categories'] as const) {
     (out as unknown as Record<string, unknown>)[key] = strings(r[key]);
   }
   if (typeof r.priceMin === 'number') out.priceMin = r.priceMin;

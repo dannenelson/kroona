@@ -1,7 +1,7 @@
 // Filter-sheeten (brief 77, designsystem.md §26, wireframes.md §10): helskärm,
 // titel "Filter", X stänger utan att ändra något. Sheeten arbetar på en kopia
 // av tillståndet: "Visa N produkter" skriver tillbaka, Rensa tömmer kopian.
-// Sektioner: Valda filter, Skick (+ skick A–F), Pris, Visa bara, listfilter
+// Sektioner: Valda filter, Skick (+ skick i klartext, brief 80), Pris, Visa bara, listfilter
 // (ordning efter kategori) och Hållbarhet. Ett filter visas bara när det har
 // minst två värden; värden med 0 träffar döljs, valda visas alltid.
 import { useMemo, useState, type ReactNode } from 'react';
@@ -27,7 +27,7 @@ import {
   type ListFacet,
   type ProductFilterState,
 } from '../lib/productFilters';
-import type { OfferConditionGrade } from '../types/catalog';
+import { VISIBLE_CONDITION_GRADES, conditionGradeChipLabel, conditionGradeLabel } from '../lib/conditionGrade';
 import type { ProductFilters } from '../hooks/useProductFilters';
 
 const FACET_TITLE: Record<ListFacet, string> = {
@@ -39,7 +39,6 @@ const FACET_TITLE: Record<ListFacet, string> = {
   retailers: 'Butik',
   styles: 'Stil',
 };
-const GRADES: OfferConditionGrade[] = ['A', 'B', 'C', 'D', 'E', 'F'];
 
 /** Öppnar Filter-sheeten för en produktlista. */
 export function useFilterSheet() {
@@ -217,17 +216,17 @@ function ConditionSection({
       />
       {hasUsed && gradesAvailable ? (
         <View style={[styles.chips, styles.grades]}>
-          {GRADES.map((g) => {
+          {VISIBLE_CONDITION_GRADES.map((g) => {
             const on = draft.grades.includes(g);
             return (
               <Pill
                 key={g}
                 haptics="selection"
                 selected={on}
-                accessibilityLabel={`Skick ${g}`}
+                accessibilityLabel={conditionGradeChipLabel(g)}
                 onPress={() => setDraft({ ...draft, grades: on ? draft.grades.filter((x) => x !== g) : [...draft.grades, g] })}
               >
-                {g}
+                {conditionGradeLabel(g)}
               </Pill>
             );
           })}
