@@ -15,17 +15,12 @@ import {
   KeyboardAvoidingView,
   Platform,
   Text,
-  TextInput,
-  TouchableOpacity,
   View,
   StyleSheet,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { makeStyles, useTheme, typography, fonts, spacing, radius, iconSize, touchTarget } from '../theme';
-
-const SEND_HEIGHT = 40;
-const INPUT_MAX_HEIGHT = 100;
 import { PRODUCTS } from '../data/products';
 import { Product } from '../types/product';
 import { askClaude, ClaudeMessage } from '../lib/claudeProxy';
@@ -34,6 +29,7 @@ import ProductGrid from '../components/ProductGrid';
 import TopBar from '../components/TopBar';
 import Pill from '../components/Pill';
 import Icon from '../components/Icon';
+import DialogInput from '../components/DialogInput';
 import EdgeFade from '../components/EdgeFade';
 import { useArchive } from '../context/ArchiveContext';
 
@@ -317,25 +313,7 @@ export default function DialogScreen() {
             style={[styles.inputRow, { paddingBottom: insets.bottom + spacing.sm }]}
             onLayout={(e) => setInputHeight(e.nativeEvent.layout.height)}
           >
-            <TextInput
-              style={styles.input}
-              value={inputText}
-              onChangeText={setInputText}
-              placeholder="Skriv eller prata"
-              placeholderTextColor={colors.textSecondary}
-              multiline
-            />
-            {/* Skicka (brief 57): ikonen `send` i stället för texten "Skicka", samma inverterade yta. */}
-            <TouchableOpacity
-              style={[styles.sendButton, (loading || !inputText.trim()) && styles.sendButtonDisabled]}
-              onPress={handleSend}
-              disabled={loading || !inputText.trim()}
-              accessibilityRole="button"
-              accessibilityLabel="Skicka"
-              hitSlop={(touchTarget - SEND_HEIGHT) / 2}
-            >
-              <Icon name="send" color={colors.bg} size={iconSize.lg} />
-            </TouchableOpacity>
+            <DialogInput value={inputText} onChangeText={setInputText} onSend={handleSend} busy={loading} />
           </View>
         </View>
       </KeyboardAvoidingView>
@@ -346,12 +324,20 @@ export default function DialogScreen() {
         pointerEvents="box-none"
         onLayout={(e) => setTopHeight(e.nativeEvent.layout.height)}
       >
-        <TopBar left={{ name: 'back-arrow', accessibilityLabel: 'Tillbaka', onPress: () => router.back() }} />
-        {scope ? (
-          <View style={styles.scopeRow}>
-            <Pill>{scope}</Pill>
+        <View>
+          <TopBar left={{ name: 'back-arrow', accessibilityLabel: 'Tillbaka', onPress: () => router.back() }} />
+          {/* Centrerad titel, avgränsningen som undertext (brief 81). */}
+          <View style={styles.titleBlock} pointerEvents="none">
+            <Text style={styles.title} numberOfLines={1} accessibilityRole="header">
+              Fråga AI
+            </Text>
+            {scope ? (
+              <Text style={styles.scope} numberOfLines={1}>
+                {scope}
+              </Text>
+            ) : null}
           </View>
-        ) : null}
+        </View>
       </View>
     </View>
   );
@@ -372,10 +358,23 @@ const useStyles = makeStyles((t) => ({
     left: 0,
     right: 0,
   },
-  scopeRow: {
-    flexDirection: 'row',
-    paddingHorizontal: spacing.screenMargin,
-    paddingBottom: spacing.sm,
+  // Titeln centrerad mellan tillbaka och en lika bred tom plats till höger.
+  titleBlock: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: spacing.screenMargin + touchTarget + spacing.sm,
+    right: spacing.screenMargin + touchTarget + spacing.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  title: {
+    ...typography.headline,
+    color: t.colors.textPrimary,
+  },
+  scope: {
+    ...typography.caption,
+    color: t.colors.textSecondary,
   },
   starters: {
     flexDirection: 'row',
@@ -451,43 +450,14 @@ const useStyles = makeStyles((t) => ({
   bubbleTextError: {
     color: t.colors.warning,
   },
-  // Fältet ligger fast nederst ovanpå kantblurren (brief 80): ingen egen
+  // Fältet ligger fast nederst ovanpå kantblurren (brief 80, 81): ingen egen
   // bakgrund eller kant, listan skrollar bakom.
   inputRow: {
     position: 'absolute',
     left: 0,
     right: 0,
     bottom: 0,
-    flexDirection: 'row',
-    gap: spacing.sm,
-    alignItems: 'flex-end',
     paddingHorizontal: spacing.screenMargin,
     paddingTop: spacing.md,
-  },
-  input: {
-    flex: 1,
-    ...typography.body,
-    lineHeight: undefined, // TextInput: låt plattformen styra radhöjden
-    color: t.colors.textPrimary,
-    backgroundColor: t.colors.surface,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: t.colors.border,
-    borderRadius: radius.card,
-    borderCurve: 'continuous',
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    maxHeight: INPUT_MAX_HEIGHT,
-  },
-  sendButton: {
-    backgroundColor: t.colors.textPrimary, // vald/primär = inverterad (design.md §0)
-    borderRadius: radius.card,
-    borderCurve: 'continuous',
-    justifyContent: 'center',
-    alignItems: 'center',
-    width: SEND_HEIGHT,
-    height: SEND_HEIGHT,
-  },
-  sendButtonDisabled: {
-    opacity: 0.4,
   },
 }));

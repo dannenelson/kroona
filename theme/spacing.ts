@@ -245,3 +245,10 @@ export const filterList = {
   sliderThumb: 28,
   priceStep: 100,
 } as const;
+
+/** Dialogens inmatningsfält (brief 81): som AskBar, skicka-knapp 40 inne i fältet,
+ *  växer till fyra rader. */
+export const dialogInput = {
+  sendSize: 40,
+  maxLines: 4,
+} as const;
