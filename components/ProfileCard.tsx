@@ -9,7 +9,7 @@ import { useFollowedPeople } from '../context/FollowedPeopleContext';
 import { useLongPressMenu } from '../hooks/useLongPressMenu';
 import { useFollowToggle } from '../hooks/useFollowToggle';
 import { makeStyles, typography, fonts, spacing, radius } from '../theme';
-import BrandLogo, { hasBrandLogo } from './BrandLogo';
+import BrandLogo, { useBrandLogoUrl } from './BrandLogo';
 
 const SIZE = 76;
 
@@ -41,7 +41,8 @@ export default function ProfileCard({ name, initial, partnerId, personId }: Prop
     else if (personId) router.push({ pathname: '/profile/[id]', params: { id: personId, b: boundaryId } });
   };
   // Varumärke med logotyp (brief 47): logotypen på mörk platta i stället för initialer.
-  const circle = hasBrandLogo(partnerId) ? (
+  const hasLogo = !!useBrandLogoUrl(partnerId);
+  const circle = hasLogo ? (
     <BrandLogo retailerId={partnerId} size={SIZE} style={styles.logoCircle} />
   ) : (
     <View style={styles.circle}>

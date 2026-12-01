@@ -18,13 +18,15 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, typography, spacing, touchTarget, edgeBlur, motion, logo, profileHero, filterList, sectionTitleIcon } from '../../theme';
 import BrandLogo from '../../components/BrandLogo';
-import { getProductsForRetailer, getRetailer } from '../../lib/catalog';
+import { getRetailer } from '../../lib/catalog';
 import {
   getRetailerCoverImage,
   getCollectionProducts,
   getRetailerCollections,
   getRetailerFollowKey,
-} from '../../data/collections';
+} from '../../lib/collections';
+import { useAreas, useCollections, useProducts, useRetailers } from '../../lib/db/hooks';
+import { LoadError, ProductGridPlaceholder, ScreenPlaceholder } from '../../components/LoadState';
 import { useFollowedCollections } from '../../context/FollowedCollectionsContext';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
 import { useParallaxHero } from '../../hooks/useParallaxHero';
@@ -39,7 +41,6 @@ import SectionTitle from '../../components/SectionTitle';
 import PartnerCard from '../../components/PartnerCard';
 import FilteredProducts from '../../components/FilteredProducts';
 import { useProductFilters } from '../../hooks/useProductFilters';
-import { OFFERS } from '../../data/offers';
 import ProfileHero from '../../components/ProfileHero';
 import SustainabilitySection from '../../components/partner/SustainabilitySection';
 
@@ -56,18 +57,39 @@ export default function PartnerScreen() {
   const snackbar = useSnackbar();
   const followToggle = useFollowToggle();
 
-  const retailer = getRetailer(id);
-  const products = useMemo(() => (retailer ? getProductsForRetailer(retailer.id) : []), [retailer]);
-  const collections = useMemo(() => (retailer ? getRetailerCollections(retailer.id) : []), [retailer]);
+  // Katalogdata från Supabase (brief 87). Produkterna filtreras i frågan:
+  // ett varumärkes alla produkter, eller allt en butik/tjänst har erbjudanden på.
+  const retailersQuery = useRetailers();
+  const collectionsQuery = useCollections();
+  const areas = useAreas().data ?? [];
+  const retailer = retailersQuery.data ? getRetailer(id, retailersQuery.data) : undefined;
+  const productsQuery = useProducts(
+    retailer?.retailerType === 'brand' ? { brand: retailer.brandName } : { seller: retailer?.id },
+    !!retailer,
+  );
+  const allProducts = useProducts({}).data?.products ?? [];
+  const products = useMemo(() => productsQuery.data?.products ?? [], [productsQuery.data]);
+  const collections = useMemo(
+    () => (retailer && collectionsQuery.data ? getRetailerCollections(retailer.id, collectionsQuery.data.retailerCollections) : []),
+    [retailer, collectionsQuery.data],
+  );
   // Filter (brief 77): Varumärke och Butik visas aldrig. För en butik eller tjänst
   // räknar filtren (skick, pris, lager, nedsatt) bara på dess egna erbjudanden.
-  const offers = useMemo(
-    () => (retailer && retailer.retailerType !== 'brand' ? OFFERS.filter((o) => o.retailerId === retailer.id) : OFFERS),
-    [retailer],
-  );
+  const offers = useMemo(() => {
+    const all = productsQuery.data?.offers ?? [];
+    return retailer && retailer.retailerType !== 'brand' ? all.filter((o) => o.retailerId === retailer.id) : all;
+  }, [retailer, productsQuery.data]);
   const filters = useProductFilters(products, { screen: 'partner', hideBrandAndStore: true, offers });
   // Retailer har ingen egen bild (se getRetailerCoverImage).
-  const coverUrl = retailer ? getRetailerCoverImage(retailer.id) : undefined;
+  const coverUrl =
+    retailer && retailersQuery.data && collectionsQuery.data
+      ? getRetailerCoverImage(retailer.id, {
+          retailers: retailersQuery.data,
+          collections: collectionsQuery.data.collections,
+          products,
+          offers: productsQuery.data?.offers ?? [],
+        })
+      : undefined;
 
   // Lägre cover (brief 65): `profileHero`, samma som Samlingsdetalj.
   const coverHeight = (width / profileHero.aspect) * profileHero.heightShare;
@@ -98,6 +120,30 @@ export default function PartnerScreen() {
 
   const back = () => router.back();
 
+  if (retailersQuery.isLoading || collectionsQuery.isLoading) {
+    return (
+      <View style={styles.container}>
+        <ScreenPlaceholder />
+        <View style={[styles.topChrome, { paddingTop: insets.top }]}>
+          <TopBar tone="plain" left={{ name: 'back-arrow', accessibilityLabel: 'Tillbaka', onPress: back }} />
+        </View>
+      </View>
+    );
+  }
+  if (retailersQuery.isError || collectionsQuery.isError) {
+    return (
+      <View style={[styles.container, { paddingTop: insets.top }]}>
+        <TopBar tone="plain" left={{ name: 'back-arrow', accessibilityLabel: 'Tillbaka', onPress: back }} />
+        <LoadError
+          onRetry={() => {
+            retailersQuery.refetch();
+            collectionsQuery.refetch();
+          }}
+        />
+      </View>
+    );
+  }
+
   if (!retailer) {
     return (
       <View style={[styles.container, styles.empty, { paddingTop: insets.top }]}>
@@ -108,10 +154,10 @@ export default function PartnerScreen() {
   }
 
   // Följ-målet är varumärket ({ kind: 'retailer' }), se getRetailerFollowKey.
-  const followKey = getRetailerFollowKey(retailer.id);
+  const followKey = getRetailerFollowKey(retailer.id, retailersQuery.data ?? [], collectionsQuery.data?.collections ?? []);
   const followed = isFollowed(followKey);
   // Områden härleds ur företagets produkter (lib/retailerAreas.ts).
-  const areas = getRetailerAreas(retailer.id);
+  const retailerAreas = getRetailerAreas(retailer, products, areas);
   // ⋯-meny uppe till höger (brief 74), förankrad vid knappen: Följ/Sluta följa
   // <namn> (följ-snackbaren, eftersom det är ett menyval) och Dela (platshållare).
   // Medvetet kort; fylls på senare.
@@ -151,7 +197,7 @@ export default function PartnerScreen() {
           cover={coverUrl ? <Image source={{ uri: coverUrl }} style={{ width, height: coverHeight }} resizeMode="cover" /> : null}
           title={retailer.name}
           leading={<BrandLogo retailerId={retailer.id} initial={retailer.initial} size={logo.heroCircle} />}
-          subtitle={areas.length > 0 ? areas.join(' · ') : undefined}
+          subtitle={retailerAreas.length > 0 ? retailerAreas.join(' · ') : undefined}
           follow={{
             followed,
             onPress: () => toggleFollowed(followKey),
@@ -205,7 +251,7 @@ export default function PartnerScreen() {
                     name={c.name}
                     tag={c.tag}
                     imageUrl={c.imageUrl}
-                    itemCount={getCollectionProducts(c).length}
+                    itemCount={getCollectionProducts(c, allProducts).length}
                     variant="style"
                   />
                 ))}
@@ -213,13 +259,17 @@ export default function PartnerScreen() {
             </>
           )}
 
-          {products.length > 0 && (
+          {productsQuery.isLoading ? (
+            <ProductGridPlaceholder style={styles.products} />
+          ) : productsQuery.isError ? (
+            <LoadError onRetry={() => productsQuery.refetch()} />
+          ) : products.length > 0 ? (
             <>
               {/* Antalet står i resultatraden (brief 78), inte i rubriken. */}
               <SectionTitle title="Produkter" leadingIcon="product" style={styles.sectionTitle} />
               <FilteredProducts filters={filters} style={styles.products} />
             </>
-          )}
+          ) : null}
         </Reanimated.View>
       </Transition.ScrollView>
 

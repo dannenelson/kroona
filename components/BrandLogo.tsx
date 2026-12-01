@@ -1,7 +1,9 @@
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { overlay, radius, logo } from '../theme';
-import { RETAILER_LOGOS, RETAILER_LOGO_FILL, LOGO_ASPECT } from '../data/logos';
+import { RETAILER_LOGO_FILL, LOGO_ASPECT } from '../lib/db/logos';
+import { useRetailers } from '../lib/db/hooks';
 import Avatar from './Avatar';
+import { logoFromUrl } from './RemoteLogo';
 
 type Props = {
   retailerId?: string;
@@ -14,9 +16,10 @@ type Props = {
   style?: StyleProp<ViewStyle>;
 };
 
-/** Sant om återförsäljaren har en logotyp i registret (data/logos.ts). */
-export function hasBrandLogo(retailerId?: string): boolean {
-  return !!retailerId && !!RETAILER_LOGOS[retailerId];
+/** Logotypens adress för en återförsäljare (lib/db, brief 87), eller undefined. */
+export function useBrandLogoUrl(retailerId?: string): string | undefined {
+  const retailers = useRetailers().data;
+  return retailerId ? retailers?.find((r) => r.id === retailerId)?.logoUrl : undefined;
 }
 
 /**
@@ -28,7 +31,8 @@ export function hasBrandLogo(retailerId?: string): boolean {
  * bevarad proportion. Saknas logotyp: initialavatar.
  */
 export default function BrandLogo({ retailerId, size, initial, shape = 'circle', style }: Props) {
-  const Logo = retailerId ? RETAILER_LOGOS[retailerId] : undefined;
+  // Logotypen hämtas från Storage och ritas med SvgXml (filens egna färger, brief 87).
+  const Logo = logoFromUrl(useBrandLogoUrl(retailerId));
   if (!Logo) return initial ? <Avatar initial={initial} size={size} style={style} /> : null;
   const w = (size * logo.plateShare) / (RETAILER_LOGO_FILL[retailerId!] ?? 1);
   const plateHeight = shape === 'circle' ? size : size / LOGO_ASPECT;

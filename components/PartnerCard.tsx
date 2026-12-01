@@ -12,7 +12,7 @@ import { useLongPressMenu } from '../hooks/useLongPressMenu';
 import { useSnackbar } from './Snackbar';
 import { useFollowToggle } from '../hooks/useFollowToggle';
 import { COLLECTION_BOUNDARY_GROUP, PARTNER_BOUNDARY_GROUP } from './product/productTransition';
-import BrandLogo, { hasBrandLogo } from './BrandLogo';
+import BrandLogo, { useBrandLogoUrl } from './BrandLogo';
 
 type Props = {
   id: string;
@@ -43,6 +43,7 @@ export default function PartnerCard({ id, name, tag, itemCount, imageUrl, varian
   const { isFollowed, toggleFollowed } = useFollowedCollections();
   const followed = isFollowed(id);
   const styles = useStyles();
+  const hasLogo = !!useBrandLogoUrl(partnerId);
   const router = useRouter();
   const snackbar = useSnackbar();
   const followToggle = useFollowToggle();
@@ -94,7 +95,7 @@ export default function PartnerCard({ id, name, tag, itemCount, imageUrl, varian
         // bold behandling, mer wordmark/logotyp än etikett.
         // Har varumärket en logotyp (brief 47) ersätter den namnet, på platta;
         // namnet är kvar som tillgänglighetsetikett på kortet.
-        hasBrandLogo(partnerId) ? (
+        hasLogo ? (
           <BrandLogo retailerId={partnerId} size={width * logo.plateShare} shape="plate" />
         ) : (
           <Text style={styles.brandName}>{name}</Text>
