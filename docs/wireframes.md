@@ -24,7 +24,7 @@ Nästan varje kort i alla flikar pekar mot en detaljvy, så detaljvyerna wirefra
 
 **Byggd (brief 13), beslutade avvikelser från designen (Looken A):** hållbarhetsindex som siffra ("4,2 av 5") i faktatabellen · prisläge (Fast pris / Auktion, bud från) på begagnade rader · ingen sorteringskontroll i "Köp hos", pris stigande · inga pricksidor på hero (en bild per produkt) · Spara = fylld ikon och "Sparad", ingen inverterad yta · priset överst = "Från lägsta pris" (med "Begagnat" om lägst är begagnat). Tryck på en erbjudanderad ger haptik och en toast ("Du skulle nu gå till …"), ingen utlänk i Fas 0.
 
-**Sedan brief 70–71:** toppbarens högra knapp är **mer (⋯)** med en förankrad meny: Spara i samling, Följ/Sluta följa varumärke (när märket har profil), Dela (platshållare), Visa liknande (scrollar till Liknande). Följ/Sluta följa i menyn bekräftas med snackbaren "Du följer <märke>" / "Du följer inte längre <märke>" (brief 73). Inget Spara-val, bokmärket på namnraden finns. Produkter utan index (testdata 4, 5, 7) visar "Ej redovisat" och inget löv på korten. Hållbarhetsindexet är tryckbart och öppnar **"Så räknar vi"** (fyra delposter, exempeldata); saknas index visas "Ej redovisat".
+**Sedan brief 70–71:** toppbarens högra knapp är **mer (⋯)** med en förankrad meny: Spara i … (brief 79, tidigare "Spara i samling"), Följ/Sluta följa varumärke (när märket har profil), Dela (platshållare), Visa liknande (scrollar till Liknande). Följ/Sluta följa i menyn bekräftas med snackbaren "Du följer <märke>" / "Du följer inte längre <märke>" (brief 73). Inget Spara-val, bokmärket på namnraden finns. Produkter utan index (testdata 4, 5, 7) visar "Ej redovisat" och inget löv på korten. Hållbarhetsindexet är tryckbart och öppnar **"Så räknar vi"** (fyra delposter, exempeldata); saknas index visas "Ej redovisat".
 
 **Sedan brief 60–65:** märke (tryckbart till varumärkets profil om den finns), namn och **rund Spara-knapp** (bokmärke, samma glas som tillbaka/dela) på namnraden, pris, **betyg** direkt under ("☆ 4,1 (12 omdömen)"), sedan Hållbarhet (Hållbarhetsindex och fakta). Toppen: bara kantblur, svag statusfältstint i mörkt läge.
 
@@ -141,7 +141,7 @@ Att öppna en samling leder till Samlingsdetalj ("Privat/Publik samling av dig" 
 ---
 
 ## 8b. Spara i … (kort-sheet) — ✅ Byggd (brief 40–41, ersätter Lägg till i samling från brief 36–39)
-**Spara-flödet (Instagram-mönstret):** tryck på Spara (bokmärke) = snabbspar till Sparade produkter, med snackbar "**<produkt>** lades till i sparade produkter · **Ändra**" (Ändra öppnar kortet, så att långt tryck blir upptäckbart). Nytt tryck tar bort den: "**<produkt>** togs bort från sparade produkter" (brief 61). **Långt tryck** på Spara, menyvalet **"Spara i samling"** eller Ändra öppnar kortet; när det stängs "**<produkt>** lades till i **<samling>** · Visa".
+**Spara-flödet (Instagram-mönstret):** tryck på Spara (bokmärke) = snabbspar till Sparade produkter, med snackbar "**<produkt>** lades till i sparade produkter · **Ändra**" (Ändra öppnar kortet, så att långt tryck blir upptäckbart). Nytt tryck tar bort den: "**<produkt>** togs bort från sparade produkter" (brief 61). **Långt tryck** på Spara, menyvalet **"Spara i …"** (brief 79, tidigare "Spara i samling") eller Ändra öppnar kortet; när det stängs "**<produkt>** lades till i **<samling>** · Visa".
 
 1. Kort med luft runt om över mörk overlay; öppnas på 2/3 av skärmhöjden, växer till full höjd när man skrollar upp, krymper och stängs när man drar ned på listans topp (eller trycker på overlayen)
 2. Rubrik "Spara i …" (vänsterställd) och högerställd textlänk **"Ny samling"** (neutral) → Skapa samling i samma kort (full höjd, chevron tillbaka); Spara skapar samlingen med produkten i, kortet stängs
@@ -166,6 +166,8 @@ Vid stängning, om något lagts till: snackbar "**<produkt>** lades till i **<sa
 ## 10. Filter och sortering i produktlistor — ✅ Byggd (brief 77, 2026-12-01)
 **Gäller:** Kategorivy, Sökresultat, Områdesdetalj, Samlingsdetalj och Partnerdetalj. Inte Hem eller Följer (deras pillar är oförändrade). Komponenter i `designsystem.md` §26, mått i `design.md` §8n, beslut i `spec-forslag.md` G.
 **Varför:** i dag finns bara en pill-rad per skärm och inga kombinerbara filter. Ikonen `filter` används inte, och Pris och Stil i Sökresultat är inte byggda. Prisjakts mönster (Filter-knapp med antal, valbara snabbval utan ×, antal per värde, "Visa N produkter") är förebilden, men på en rad och utan accentfärger.
+
+**Avstånd (brief 79):** innehållet ovanför → filterraden 24 (`spacing.xl`, även rubriken i Kategorivy), filterraden → resultatraden 8, resultatraden → grid 8.
 
 ### Listan uppifrån (under skärmens topp eller hero)
 1. **Filterrad** (en rad, rullar i sidled, inga gruppetiketter):
@@ -196,11 +198,12 @@ Helskärms-Sheet, rubrik "Filter", X till höger (stänger utan att ändra någo
 - Nederst: **Rensa** (secondary, inaktiv utan val) och **Visa N produkter** (primary). Ger valet inga träffar står det "Inga träffar" och knappen är inaktiv. Valen gäller först när man trycker på Visa.
 - Ingen sökruta för filter (Prisjakt har "Hitta filter"): vi har runt tio filter, inte fyrtio.
 
-### Dialogens tolkning (Sökresultat från dialogen)
-- En rad **över** filterraden: stjärna (`stars`) och chips med det dialogen tolkat, t.ex. "Under 1 000 kr", "Svart", "Begagnat", "I lager". Chipsen är en bekräftelse och går inte att ta bort.
-- Tryck på raden öppnar dialogen där man var. Ändringar görs där ("öka budgeten till 1 500 kr"), så att dialogen har hela sammanhanget.
-- Filter-pillen finns kvar för den som vill snäva in själv. Manuella val visas som vanliga valda pillar och räknas i märket; dialogens tolkning räknas inte.
-- Fas 1+: de manuella valen följer med som kontext när man går tillbaka till dialogen. Fas 0: chipsen är bara visuella.
+### Träfflistan från dialogen (brief 79, ersätter dialogens chips)
+- **Toppen:** `ScreenHeader` med tillbaka och rubriken **"Förslag från dialogen"**, inget sökfält och ingen banner. Tillbaka går till dialogen där man var.
+- **Filtren:** dialogens tolkning (t.ex. under 1 500 kr, svart, i lager) blir **vanliga valda filter**: valda pillar i filterraden, räknas i märket, syns i sheeten och går att ändra och ta bort. Inget märke för att något kommer från AI:n.
+- Ändringar i listan följer inte med tillbaka till dialogen.
+- Fas 0: ingen väg från dialogen hit än. Dev-sidans "Visa exempel" öppnar listan (`/results?dialog=1&filters=<JSON>`).
+- Vanlig sökning har kvar sökfältet och bannern; bannerns undertext är **"Få hjälp att hitta rätt"** (brief 79).
 - Sökresultat från ett **idékort** har ingen dialog: idéns filter (t.ex. ny, maxpris, material) visas som vanliga valda filter och går att ändra.
 
 ### Per skärm
@@ -210,7 +213,6 @@ Helskärms-Sheet, rubrik "Filter", X till höger (stänger utan att ändra någo
 - **Samlingsdetalj:** filterraden ersätter text-flikarna (Alla, kategorier, stilar, Nytt; kategori och stil finns i sheeten) och kommer direkt under hero; ingen rubrik "Produkter · N" (brief 78). Inget filter i redigeringsläget. Varumärke och Butik visas inte när samlingen är ett företags.
 - **Partnerdetalj:** under rubriken "Produkter" (med ikon, utan antal, brief 78). Varumärke och Butik visas aldrig.
 - **Produktkortets pris** (brief 78): med filter som rör erbjudandet (Skick, skick A–F, Butik, I lager, Nedsatt, Pris) visar kortet lägsta pris bland de matchande erbjudandena; "Begagnat" före priset när det är begagnat och ordinarie pris överstruket (`caption` `textTertiary`) när det är nedsatt. Prissorteringen använder samma pris.
-- **Dialogens chips** skrollar i sidled; tryck på ett chip eller stjärnan öppnar dialogen (brief 78).
 
 ### Avvikelser i bygget (brief 77)
 - **Kategorivy, nivå 3:** kläder saknar typ i datan, så snabbvalen är kön (Dam, Herr, Unisex) för Kläder, typ för Möbler och Elektronik och kategori för Begagnat. Antalet står i resultatraden.
@@ -220,7 +222,6 @@ Helskärms-Sheet, rubrik "Filter", X till höger (stänger utan att ändra någo
 - **Erbjudandenivå:** Skick, skick A–F, Butik, I lager och Nedsatt gäller samma erbjudande, och priset är det lägsta bland de erbjudanden som klarar dem. På Partnerdetalj för en butik eller tjänst räknas bara dess egna erbjudanden.
 - **Filter-pillens märke** räknar alla valda filter, även valda snabbval.
 - **Idékort:** maxpris och material blir valda filter; kategori, typ, stil och nyheter är listans urval (det finns inget sådant filter i sheeten).
-- **Dialogens chips:** dialogen öppnar inte Sökresultat än. Sökresultat visar chipsen med param `chips` (exempel på dev-sidan), och tryck går tillbaka.
 - **Skor** har EU-storlekar (36–45) i dummydatan; de visas efter XS–XL.
 
 ### Fas och data
