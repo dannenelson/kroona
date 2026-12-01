@@ -17,7 +17,7 @@ import IdeaCard from '../../components/IdeaCard';
 import AreaGrid from '../../components/AreaGrid';
 import { tabBarSpace } from '../../components/CustomTabBar';
 import { IDEAS } from '../../data/ideas';
-import { CATEGORIES } from '../../data/categories';
+import { useCategoryCardList } from '../../lib/db/hooks';
 import { useArchive } from '../../context/ArchiveContext';
 import ArchiveRow from '../../components/ArchiveRow';
 
@@ -31,6 +31,8 @@ const CATEGORY_LIMIT = 4;
 const AREA_LIMIT = 6;
 
 export default function FindScreen() {
+  // Kategorikorten från Supabase (brief 87): rötterna och Begagnat.
+  const categoryCards = useCategoryCardList().data;
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const styles = useStyles();
@@ -90,7 +92,7 @@ export default function FindScreen() {
           {/* Högst fyra kategorikort i datans ordning (109 × 150), raden rullar i
               sidled och det fjärde syns delvis; resten i Alla kategorier. */}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoryRow}>
-            {CATEGORIES.slice(0, CATEGORY_LIMIT).map((c) => (
+            {(categoryCards ?? []).slice(0, CATEGORY_LIMIT).map((c) => (
               <EditorialCard
                 key={c.id}
                 variant="portraitSmall"

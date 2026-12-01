@@ -21,7 +21,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { makeStyles, useTheme, typography, fonts, spacing, radius, iconSize, touchTarget } from '../theme';
-import { PRODUCTS } from '../data/products';
+import { useCatalog } from '../lib/db/hooks';
 import { Product } from '../types/product';
 import { askClaude, ClaudeMessage } from '../lib/claudeProxy';
 import { buildHittaSystemPrompt, SHOW_PRODUCTS_TOOL } from '../lib/kroonaSystemPrompt';
@@ -53,7 +53,7 @@ function genId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-function resolveProducts(ids: string[] | undefined): Product[] {
+function resolveProducts(ids: string[] | undefined, PRODUCTS: readonly Product[]): Product[] {
   if (!ids || ids.length === 0) return [];
   return ids
     .map((id) => PRODUCTS.find((p) => p.id === id))
@@ -154,7 +154,9 @@ export default function DialogScreen() {
   const scope = resumedScope ?? scopeParam;
   const autoSentQuery = useRef<string | null>(null);
 
-  const systemPrompt = useMemo(() => buildHittaSystemPrompt(scope), [scope]);
+  // Katalogen till systemprompten och produktkorten kommer från lib/db (brief 87).
+  const PRODUCTS = useCatalog().data?.products;
+  const systemPrompt = useMemo(() => buildHittaSystemPrompt(PRODUCTS ?? [], scope), [PRODUCTS, scope]);
 
   // resetConversation styr om det nya meddelandet läggs till på en
   // pågående dialog (vanliga skicka-knappen) eller startar om helt (en ny
@@ -164,7 +166,8 @@ export default function DialogScreen() {
   // closure-variabeln eftersom React-statuppdateringar inte är synkrona.
   const sendMessage = async (text: string, resetConversation = false) => {
     const trimmed = text.trim();
-    if (!trimmed || loading) return;
+    // Utan katalogen saknar systemprompten produkterna; skicka först när den finns.
+    if (!trimmed || loading || !PRODUCTS) return;
 
     const userMessage: ChatMessage = { id: genId(), role: 'user', text: trimmed };
     const baseMessages = resetConversation ? [] : messages;
@@ -229,14 +232,15 @@ export default function DialogScreen() {
 
   // Första frågan (param `query`, från sökläget eller Sökresultat) skickas
   // automatiskt en gång när skärmen öppnas. Skärmen monteras på nytt för
-  // varje dialog, så jämförelsen mot autoSentQuery räcker.
+  // varje dialog, så jämförelsen mot autoSentQuery räcker. Väntar på katalogen
+  // (brief 87), så att systemprompten har produkterna.
   useEffect(() => {
     const q = typeof params.query === 'string' ? params.query : undefined;
-    if (q && q !== autoSentQuery.current) {
+    if (q && PRODUCTS && q !== autoSentQuery.current) {
       autoSentQuery.current = q;
       sendMessage(q, true);
     }
-  }, [params.query]);
+  }, [params.query, PRODUCTS]);
 
   const starters = scope ? SCOPED_STARTERS : GENERAL_STARTERS;
 
@@ -257,7 +261,7 @@ export default function DialogScreen() {
   }, [anchorY, spacer]);
 
   const renderMessage = (item: ChatMessage & { typing?: boolean }) => {
-    const products = resolveProducts(item.productIds);
+    const products = resolveProducts(item.productIds, PRODUCTS ?? []);
     // Svar med produkter tar hela bredden, så att produktkorten får en
     // bredd (raden krymper annars till bubblans innehåll, och vid tom
     // text till bara bubblans padding). Bubblan behåller sin max-bredd.

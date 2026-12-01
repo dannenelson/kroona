@@ -4,7 +4,6 @@
 // rådgivande (fri diskussion, ingen produktdata) och matchning (visar riktiga
 // produkter ur katalogen via show_products-verktyget). Se spec v1.5 avsnitt 3.
 
-import { PRODUCTS } from '../data/products';
 import type { Product } from '../types/product';
 
 function formatProductLine(p: Product): string {
@@ -16,8 +15,9 @@ function formatProductLine(p: Product): string {
   return `${p.id}|${p.brand}|${p.name}|${p.price} kr|${p.category}|${p.style}|${attrs}|${status}|hållbarhet ${p.sustainabilityScore ?? 'ej redovisat'}`;
 }
 
-function buildCatalogBlock(): string {
-  const lines = PRODUCTS.map(formatProductLine).join('\n');
+// Katalogen kommer från lib/db (brief 87).
+function buildCatalogBlock(products: readonly Product[]): string {
+  const lines = products.map(formatProductLine).join('\n');
   return `Format per rad: id|varumärke|namn|pris|kategori|stil|attribut|status|hållbarhet\n\n${lines}`;
 }
 
@@ -44,7 +44,7 @@ export const SHOW_PRODUCTS_TOOL = {
  * dialogen öppnades med. Då rekommenderas inom den, om inte användaren själv
  * går utanför.
  */
-export function buildHittaSystemPrompt(scope?: string): string {
+export function buildHittaSystemPrompt(products: readonly Product[], scope?: string): string {
   const scopeBlock = scope
     ? `\nAVGRÄNSNING: Användaren öppnade dialogen från "${scope}". Rekommendera inom det området om inte användaren själv går utanför.\n`
     : '';
@@ -61,5 +61,5 @@ TVÅ LÄGEN I SAMMA SAMTAL:
 Växla aldrig till matchningsläge bara för att visa något — vänta tills det finns en genuin träff.
 
 KATALOG (Kroonas nuvarande sortiment):
-${buildCatalogBlock()}`;
+${buildCatalogBlock(products)}`;
 }

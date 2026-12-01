@@ -51,6 +51,8 @@ export type ProductQuery = {
   category?: string;
   /** Stilens namn. */
   style?: string;
+  /** Områdets slug: dess kategorier (med underkategorier) och stilar. */
+  area?: string;
 };
 
 function toProductSet(rows: ProductRow[]): ProductSet {
@@ -61,16 +63,35 @@ function toProductSet(rows: ProductRow[]): ProductSet {
   return { catalog, offers, products: catalog.map((p) => toCardProduct(p, offers)) };
 }
 
-/** Kategorin och dess barn (ett löv ger bara sig själv). */
+type CategoryNode = { id: string; slug: string; parent_id: string | null };
+
+async function allCategories(): Promise<CategoryNode[]> {
+  return must(await supabase.from('categories').select('id, slug, parent_id')) as CategoryNode[];
+}
+
+/** Kategorierna och deras barn (ett löv ger bara sig själv). */
+function withChildren(rows: CategoryNode[], ids: string[]): string[] {
+  return rows.filter((r) => ids.includes(r.id) || (r.parent_id && ids.includes(r.parent_id))).map((r) => r.id);
+}
+
+/** Kategorin och dess barn, via slug. */
 async function categoryIds(slug: string): Promise<string[]> {
-  const rows = must(await supabase.from('categories').select('id, slug, parent_id')) as {
-    id: string;
-    slug: string;
-    parent_id: string | null;
-  }[];
+  const rows = await allCategories();
   const target = rows.find((r) => r.slug === slug);
-  if (!target) return [];
-  return rows.filter((r) => r.id === target.id || r.parent_id === target.id).map((r) => r.id);
+  return target ? withChildren(rows, [target.id]) : [];
+}
+
+/** Områdets urval: kategori-id (med barn) och stil-id; tom lista = inget villkor. */
+async function areaSelection(slug: string): Promise<{ categoryIds: string[]; styleIds: string[] } | null> {
+  const area = must(
+    await supabase.from('areas').select('area_categories(category_id), area_styles(style_id)').eq('slug', slug).maybeSingle(),
+  ) as { area_categories: { category_id: string }[]; area_styles: { style_id: string }[] } | null;
+  if (!area) return null;
+  const direct = area.area_categories.map((c) => c.category_id);
+  return {
+    categoryIds: direct.length ? withChildren(await allCategories(), direct) : [],
+    styleIds: area.area_styles.map((s) => s.style_id),
+  };
 }
 
 export async function fetchProducts(query: ProductQuery = {}): Promise<ProductSet> {
@@ -88,6 +109,12 @@ export async function fetchProducts(query: ProductQuery = {}): Promise<ProductSe
   if (slugs) request = request.in('slug', slugs);
   if (query.brand) request = request.eq('brand.name', query.brand);
   if (query.category) request = request.in('category_id', await categoryIds(query.category));
+  if (query.area) {
+    const selection = await areaSelection(query.area);
+    if (!selection) return { catalog: [], products: [], offers: [] };
+    if (selection.categoryIds.length) request = request.in('category_id', selection.categoryIds);
+    if (selection.styleIds.length) request = request.in('style_id', selection.styleIds);
+  }
   if (query.style) {
     const style = must(await supabase.from('styles').select('id').eq('name', query.style)) as { id: string }[];
     request = request.in('style_id', style.map((s) => s.id));

@@ -25,7 +25,8 @@ import { ideaFilterState, parseFilterState } from '../lib/productFilters';
 import ScreenHeader from '../components/ScreenHeader';
 import ScreenTop, { SCREEN_TITLE_THRESHOLD, TOP_BAR_HEIGHT, useScrollTitle } from '../components/ScreenTop';
 import Reanimated from 'react-native-reanimated';
-import { PRODUCTS } from '../data/products';
+import { useCatalog } from '../lib/db/hooks';
+import { LoadError, ProductGridPlaceholder } from '../components/LoadState';
 
 /** Sökfältet har passerat under toppen (radens luft + fältets höjd). */
 const FIELD_THRESHOLD = spacing.sm + control.fieldHeight;
@@ -48,17 +49,23 @@ function Results({ params }: { params: Params }) {
   const idea = getIdea(params.idea);
   const term = idea?.title ?? (typeof params.q === 'string' ? params.q.trim() : '');
   const fromDialog = params.dialog === '1';
+  // Sökningen och idéns urval körs på katalogen från lib/db (brief 87).
+  const catalog = useCatalog();
+  const PRODUCTS = catalog.data?.products;
   const all = useMemo(
     () =>
-      idea
-        ? getProductsForFilter(ideaFilterState(idea.filter).base)
-        : fromDialog && !term
-          ? PRODUCTS
-          : searchProducts(term),
-    [idea, term, fromDialog],
+      !PRODUCTS
+        ? []
+        : idea
+          ? getProductsForFilter(ideaFilterState(idea.filter).base, PRODUCTS)
+          : fromDialog && !term
+            ? PRODUCTS
+            : searchProducts(term, PRODUCTS),
+    [idea, term, fromDialog, PRODUCTS],
   );
   const filters = useProductFilters(all, {
     screen: 'search',
+    offers: catalog.data?.offers,
     initialState: idea
       ? ideaFilterState(idea.filter).state
       : fromDialog && typeof params.filters === 'string'
@@ -101,7 +108,11 @@ function Results({ params }: { params: Params }) {
             />
           </View>
         )}
-        {all.length === 0 ? (
+        {catalog.isLoading ? (
+          <ProductGridPlaceholder />
+        ) : catalog.isError && !catalog.data ? (
+          <LoadError onRetry={() => catalog.refetch()} />
+        ) : all.length === 0 ? (
           <View style={styles.empty}>
             <Text style={styles.emptyTitle}>Inga träffar på ”{term}”</Text>
             <Button variant="secondary" icon="stars" onPress={() => openDialog(false)}>

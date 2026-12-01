@@ -7,16 +7,19 @@ import { View, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, spacing, radius, findCards } from '../theme';
-import { CATEGORIES } from '../data/categories';
+import { useCategoryCardList } from '../lib/db/hooks';
+import { LoadError } from '../components/LoadState';
 import ScreenTop, { TOP_BAR_HEIGHT, useScrollTitle } from '../components/ScreenTop';
 import Reanimated from 'react-native-reanimated';
 import ScreenHeader from '../components/ScreenHeader';
 import EditorialCard from '../components/EditorialCard';
 
 const COLUMNS = 3;
-const SORTED = [...CATEGORIES].sort((a, b) => a.name.localeCompare(b.name, 'sv'));
 
 export default function CategoriesScreen() {
+  // Kategorikorten från Supabase (brief 87), i bokstavsordning.
+  const cardsQuery = useCategoryCardList();
+  const SORTED = [...(cardsQuery.data ?? [])].sort((a, b) => a.name.localeCompare(b.name, 'sv'));
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { scrollY, onScroll } = useScrollTitle();
@@ -35,6 +38,7 @@ export default function CategoriesScreen() {
       >
         <ScreenHeader title="Kategorier" />
         <View style={styles.grid}>
+          {cardsQuery.isError && !cardsQuery.data ? <LoadError onRetry={() => cardsQuery.refetch()} /> : null}
           {SORTED.map((c) => (
             <EditorialCard
               key={c.id}

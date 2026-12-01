@@ -13,8 +13,8 @@ import ScreenHeader from '../../components/ScreenHeader';
 import FilteredProducts from '../../components/FilteredProducts';
 import Pill from '../../components/Pill';
 import { useProductFilters } from '../../hooks/useProductFilters';
-import { AREAS } from '../../data/areas';
-import { getProductsForArea } from '../../lib/catalog';
+import { useAreas, useProducts } from '../../lib/db/hooks';
+import { LoadError, ProductGridPlaceholder } from '../../components/LoadState';
 import { useFollowedCollections } from '../../context/FollowedCollectionsContext';
 
 export default function AreaScreen() {
@@ -23,9 +23,21 @@ export default function AreaScreen() {
   const { scrollY, onScroll } = useScrollTitle();
   const styles = useStyles();
   const { isFollowed, toggleFollowed } = useFollowedCollections();
-  const area = AREAS.find((a) => a.id === id);
-  const products = useMemo(() => (area ? getProductsForArea(area) : []), [area]);
-  const filters = useProductFilters(products, { screen: 'area' });
+  // Området och dess produkter från Supabase (brief 87), filtrerade i frågan.
+  const areasQuery = useAreas();
+  const area = areasQuery.data?.find((a) => a.id === id);
+  const productsQuery = useProducts({ area: id }, !!area);
+  const products = useMemo(() => productsQuery.data?.products ?? [], [productsQuery.data]);
+  const filters = useProductFilters(products, { screen: 'area', offers: productsQuery.data?.offers });
+
+  if (areasQuery.isLoading || (areasQuery.isError && !areasQuery.data)) {
+    return (
+      <View style={[styles.container, { paddingTop: insets.top + TOP_BAR_HEIGHT }]}>
+        {areasQuery.isError ? <LoadError onRetry={() => areasQuery.refetch()} /> : <ProductGridPlaceholder />}
+        <ScreenTop title="" scrollY={scrollY} />
+      </View>
+    );
+  }
 
   if (!area) {
     return (
@@ -56,7 +68,13 @@ export default function AreaScreen() {
             </Pill>
           </View>
         </View>
-        <FilteredProducts filters={filters} style={styles.list} />
+        {productsQuery.isLoading ? (
+          <ProductGridPlaceholder style={styles.list} />
+        ) : productsQuery.isError && !productsQuery.data ? (
+          <LoadError onRetry={() => productsQuery.refetch()} />
+        ) : (
+          <FilteredProducts filters={filters} style={styles.list} />
+        )}
       </Reanimated.ScrollView>
       <ScreenTop title={area.name} scrollY={scrollY} />
     </View>

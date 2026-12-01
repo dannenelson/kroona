@@ -1,4 +1,6 @@
-// Kategorivy (brief 54): Kläder, Möbler eller Begagnat (data/categories.ts).
+// Kategorivy (brief 54): Kläder, Möbler, Elektronik eller Begagnat. Produkterna
+// hämtas filtrerade på kategori från Supabase (brief 87); Begagnat räknas fram
+// ur erbjudandena (produkter med ett begagnat erbjudande).
 // "Fråga AI" till höger om rubriken (brief 78) öppnar dialogen avgränsad till
 // kategorin. Filterraden (brief 77) har nivå 3 som snabbval (kön för Kläder, typ
 // för Möbler och Elektronik, kategori för Begagnat). Nås från Kategorier på Hitta och Alla kategorier.
@@ -12,11 +14,14 @@ import Reanimated from 'react-native-reanimated';
 import ScreenHeader from '../../components/ScreenHeader';
 import FilteredProducts from '../../components/FilteredProducts';
 import Pill from '../../components/Pill';
-import { getCategory, getCategoryProducts, type CategoryId } from '../../data/categories';
 import { useProductFilters } from '../../hooks/useProductFilters';
 import type { CategoryLevel } from '../../lib/productFilters';
+import { hasUsedOffer } from '../../lib/catalog';
+import { useCategoryCardList, useProducts } from '../../lib/db/hooks';
+import { USED_CATEGORY } from '../../data/usedCategory';
+import { LoadError, ProductGridPlaceholder } from '../../components/LoadState';
 
-const LEVEL: Record<CategoryId, CategoryLevel> = {
+const LEVEL: Record<string, CategoryLevel> = {
   klader: 'gender',
   mobler: 'type',
   elektronik: 'type',
@@ -29,9 +34,36 @@ export default function CategoryScreen() {
   const insets = useSafeAreaInsets();
   const { scrollY, onScroll } = useScrollTitle();
   const styles = useStyles();
-  const category = getCategory(id);
-  const products = useMemo(() => (category ? getCategoryProducts(category) : []), [category]);
-  const filters = useProductFilters(products, { screen: 'category', level: category ? LEVEL[category.id] : undefined });
+  const cardsQuery = useCategoryCardList();
+  const category = cardsQuery.data?.find((c) => c.id === id);
+  const isUsed = id === USED_CATEGORY.id;
+  const categoryQuery = useProducts({ category: id }, !!category && !isUsed);
+  const allQuery = useProducts({}, isUsed);
+  const productsQuery = isUsed ? allQuery : categoryQuery;
+  const productSet = productsQuery.data;
+  const products = useMemo(
+    () =>
+      !productSet
+        ? []
+        : isUsed
+          ? productSet.products.filter((p) => hasUsedOffer(p.id, productSet.offers))
+          : productSet.products,
+    [productSet, isUsed],
+  );
+  const filters = useProductFilters(products, {
+    screen: 'category',
+    level: category ? LEVEL[category.id] : undefined,
+    offers: productSet?.offers,
+  });
+
+  if (cardsQuery.isLoading || (cardsQuery.isError && !cardsQuery.data)) {
+    return (
+      <View style={[styles.container, { paddingTop: insets.top + TOP_BAR_HEIGHT }]}>
+        {cardsQuery.isError ? <LoadError onRetry={() => cardsQuery.refetch()} /> : <ProductGridPlaceholder />}
+        <ScreenTop title="" scrollY={scrollY} />
+      </View>
+    );
+  }
 
   if (!category) {
     return (
@@ -64,7 +96,13 @@ export default function CategoryScreen() {
             </Pill>
           }
         />
-        <FilteredProducts filters={filters} style={styles.list} />
+        {productsQuery.isLoading ? (
+          <ProductGridPlaceholder style={styles.list} />
+        ) : productsQuery.isError && !productSet ? (
+          <LoadError onRetry={() => productsQuery.refetch()} />
+        ) : (
+          <FilteredProducts filters={filters} style={styles.list} />
+        )}
       </Reanimated.ScrollView>
       <ScreenTop title={category.name} scrollY={scrollY} />
     </View>

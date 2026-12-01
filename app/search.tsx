@@ -11,6 +11,7 @@ import { makeStyles, useTheme, typography, fonts, spacing, radius, control, icon
 import Icon, { type IconName } from '../components/Icon';
 import EdgeFade from '../components/EdgeFade';
 import { searchSuggestions } from '../lib/search';
+import { useCatalog } from '../lib/db/hooks';
 import { useArchive } from '../context/ArchiveContext';
 
 /** Så många senaste sökningar visas i sökläget (arkivet har fler, brief 66). */
@@ -55,7 +56,9 @@ export default function SearchScreen() {
     else router.back();
   };
 
-  const suggestions = trimmed ? searchSuggestions(trimmed) : [];
+  // Förslagen räknas på katalogen från lib/db (brief 87); inga förslag förrän den finns.
+  const catalog = useCatalog().data;
+  const suggestions = trimmed && catalog ? searchSuggestions(trimmed, catalog) : [];
 
   return (
     <View style={styles.container}>

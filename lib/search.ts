@@ -3,10 +3,10 @@
 // kategori, stil eller material, direkt, via en enkel böjning (stolar → stol)
 // eller via synonymlistan (data/searchSynonyms.ts). Sortering: fler ord som
 // träffar i namnet först, annars katalogens ordning.
-import { PRODUCTS } from '../data/products';
+// Katalogen kommer från lib/db (brief 87) och tas som argument.
+// TODO Fas 1: sökning i databasen (fulltext) i stället för i telefonen.
 import { SEARCH_STOPWORDS, SEARCH_SYNONYMS } from '../data/searchSynonyms';
-import { AREAS } from '../data/areas';
-import { COLLECTIONS, RETAILER_COLLECTIONS } from '../data/collections';
+import type { Area, Collection } from '../types/catalog';
 import type { Product } from '../types/product';
 
 // Vanliga svenska och engelska böjningsändelser (plural, "svarta"), längst först.
@@ -37,7 +37,7 @@ function haystack(p: Product): string {
     .toLowerCase();
 }
 
-export function searchProducts(text: string, products: readonly Product[] = PRODUCTS): Product[] {
+export function searchProducts(text: string, products: readonly Product[]): Product[] {
   const words = tokenize(text);
   if (words.length === 0) return [];
   const wordVariants = words.map(variants);
@@ -58,26 +58,35 @@ export function searchProducts(text: string, products: readonly Product[] = PROD
 // som själva ger träffar tas med, så att ett förslag aldrig leder till en tom lista.
 const TYPE_TERMS = ['Stolar', 'Bord', 'Belysning', 'Teknik', 'Förvaring', 'Soffor', 'Mattor', 'Textil', 'Dekor'];
 
-// Räknas fram första gången (katalogen är statisk i Fas 0).
-let terms: string[] | null = null;
-function suggestionTerms(): string[] {
-  if (terms) return terms;
-  const all = [...TYPE_TERMS, ...AREAS.map((a) => a.name), ...COLLECTIONS.map((c) => c.name), ...RETAILER_COLLECTIONS.map((c) => c.name)];
+// Räknas fram en gång per katalog (samma produktlista ger samma förslag).
+let cache: { products: readonly Product[]; terms: string[] } | null = null;
+function suggestionTerms({ products, areas, collections, retailerCollections }: SuggestionSource): string[] {
+  if (cache && cache.products === products) return cache.terms;
+  const all = [...TYPE_TERMS, ...areas.map((a) => a.name), ...collections.map((c) => c.name), ...retailerCollections.map((c) => c.name)];
   const seen = new Set<string>();
-  terms = all.filter((t) => {
+  const terms = all.filter((t) => {
     const key = t.toLowerCase();
     if (seen.has(key)) return false;
     seen.add(key);
-    return searchProducts(t).length > 0;
+    return searchProducts(t, products).length > 0;
   });
+  cache = { products, terms };
   return terms;
 }
 
+/** Det som sökförslagen hämtar namn ur. */
+export type SuggestionSource = {
+  products: readonly Product[];
+  areas: readonly Area[];
+  collections: readonly Collection[];
+  retailerCollections: readonly Collection[];
+};
+
 /** Upp till `limit` förslag som matchar texten; de som börjar med texten först. */
-export function searchSuggestions(text: string, limit = 4): string[] {
+export function searchSuggestions(text: string, source: SuggestionSource, limit = 4): string[] {
   const q = text.trim().toLowerCase();
   if (!q) return [];
-  const scored = suggestionTerms()
+  const scored = suggestionTerms(source)
     .map((t) => {
       const l = t.toLowerCase();
       const score = l.startsWith(q) ? 2 : l.split(/\s+/).some((w) => w.startsWith(q)) ? 1 : l.includes(q) ? 0.5 : 0;

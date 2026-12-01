@@ -5,6 +5,8 @@
 import { keepPreviousData, QueryClient, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import type { Area, CatalogProduct, Collection, Offer, Person, Retailer } from '../../types/catalog';
+import { USED_CATEGORY } from '../../data/usedCategory';
+import { productImageUrl } from './logos';
 import type { Product } from '../../types/product';
 import {
   fetchAreas,
@@ -111,6 +113,23 @@ export function usePeople() {
 
 export function useCategoryCards() {
   return useQuery({ queryKey: queryKeys.categoryCards, queryFn: fetchCategoryCards });
+}
+
+/**
+ * Kategorikorten på Hitta och Alla kategorier: rotkategorierna från databasen
+ * och sist Begagnat (ingen kategori i databasen, data/usedCategory.ts).
+ */
+export function useCategoryCardList() {
+  const query = useCategoryCards();
+  const products = useProducts({}).data?.products;
+  const data = useMemo(() => {
+    if (!query.data) return undefined;
+    const image =
+      products?.find((p) => p.id === USED_CATEGORY.imageProductSlug)?.imageUrl ??
+      productImageUrl(USED_CATEGORY.imageProductSlug);
+    return [...query.data, { id: USED_CATEGORY.id, name: USED_CATEGORY.name, image }];
+  }, [query.data, products]);
+  return { ...query, data };
 }
 
 /** SVG-text för en logotyp; cachas som övriga frågor. */
