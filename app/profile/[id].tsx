@@ -1,5 +1,5 @@
-// Profilvy (brief 37, wireframes.md §4): en person man kan följa. Fas 0:
-// dummydata (data/people.ts), inga konton. Partnerdetaljens språk men liten:
+// Profilvy (brief 37, wireframes.md §4): en person man kan följa. Personerna är
+// påhittade användare med publik profil i Supabase (brief 87). Partnerdetaljens språk men liten:
 // avatar, namn, @handle, följare, bio, Följ och hyllan Samlingar (personens
 // publika samlingar). Samma hierarkirörelse som övriga detaljvyer: avataren
 // är zoommålet (profileScreenOptions i components/product/productTransition.ts).
@@ -9,8 +9,9 @@ import Transition, { useScreenAnimation } from 'react-native-screen-transitions'
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, typography, fonts, spacing, touchTarget, edgeBlur, motion, profileAvatar } from '../../theme';
-import { getPerson } from '../../data/people';
-import { getCollectionProducts, getPersonCollections } from '../../data/collections';
+import { getCollectionProducts, getPersonCollections } from '../../lib/collections';
+import { useCollections, usePeople, useProducts } from '../../lib/db/hooks';
+import { LoadError } from '../../components/LoadState';
 import { useFollowedPeople } from '../../context/FollowedPeopleContext';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
 import { PROFILE_BOUNDARY_GROUP } from '../../components/product/productTransition';
@@ -30,8 +31,11 @@ export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const styles = useStyles();
   const { isFollowingPerson, toggleFollowPerson } = useFollowedPeople();
-  const person = getPerson(id);
-  const collections = person ? getPersonCollections(person.id) : [];
+  const peopleQuery = usePeople();
+  const collectionsQuery = useCollections();
+  const allProducts = useProducts({}).data?.products ?? [];
+  const person = peopleQuery.data?.find((p) => p.id === id);
+  const collections = person && collectionsQuery.data ? getPersonCollections(person.id, collectionsQuery.data.peopleCollections) : [];
   const barHeight = touchTarget + spacing.sm * 2;
 
   // Innehållet under avataren tonas in på slutet av övergången (som övriga detaljvyer).
@@ -49,6 +53,23 @@ export default function ProfileScreen() {
   }));
 
   const back = () => router.back();
+
+  // Laddar: bara toppen (sidan är kort och tonar in). Fel: text och Försök igen.
+  if (peopleQuery.isLoading) {
+    return (
+      <View style={[styles.container, { paddingTop: insets.top }]}>
+        <TopBar tone="plain" left={{ name: 'back-arrow', accessibilityLabel: 'Tillbaka', onPress: back }} />
+      </View>
+    );
+  }
+  if (peopleQuery.isError) {
+    return (
+      <View style={[styles.container, { paddingTop: insets.top }]}>
+        <TopBar tone="plain" left={{ name: 'back-arrow', accessibilityLabel: 'Tillbaka', onPress: back }} />
+        <LoadError onRetry={() => peopleQuery.refetch()} />
+      </View>
+    );
+  }
 
   if (!person) {
     return (
@@ -98,7 +119,7 @@ export default function ProfileScreen() {
                   name={c.name}
                   tag={c.tag}
                   imageUrl={c.imageUrl}
-                  itemCount={getCollectionProducts(c).length}
+                  itemCount={getCollectionProducts(c, allProducts).length}
                   variant="style"
                 />
               ))}
