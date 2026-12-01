@@ -11,7 +11,7 @@ import type { Product } from '../types/product';
 // hem- och teknikmärkena (Sonora, Ljusverket, Ekens Verkstad, Nordform) finns inte.
 // aspectRatio = bildens bredd / höjd (bilderna är 500 px breda).
 // rating/reviewCount (brief 60): påhittade kundbetyg; '5' och '13' saknar betyg med avsikt.
-export const CATALOG: CatalogProduct[] = [
+const BASE_CATALOG: CatalogProduct[] = [
   {
     id: '1',
     brand: 'Filippa K',
@@ -300,6 +300,45 @@ export const CATALOG: CatalogProduct[] = [
     facts: { material: 'Bouclé och ek' },
   },
 ];
+
+// DUMMYDATA (brief 77): storlek, färg och material för filtren, så att alla
+// filter syns i demot. Ersätts av riktiga varianter och fakta i Fas 0.5.
+// Kläder har XS–XL, skor EU-storlekar, väskor och glasögon ingen storlek,
+// möbler och elektronik inga. `material` fyller bara i det som saknas i `facts`.
+const LETTER = ['XS', 'S', 'M', 'L', 'XL'];
+const DUMMY_ATTRIBUTES: Record<string, { sizes?: string[]; colors: string[]; material?: string }> = {
+  '1': { sizes: LETTER, colors: ['Beige', 'Vit'] },
+  '2': { colors: ['Brun'], material: 'Aluminium och läder' },
+  '3': { sizes: ['38', '39', '40', '41', '42', '43', '44'], colors: ['Svart', 'Grå'], material: 'Återvunnen mesh' },
+  '4': { colors: ['Beige'] },
+  '5': { sizes: ['37', '38', '39', '40', '41', '42'], colors: ['Röd'], material: 'Mesh och gummi' },
+  '6': { sizes: ['40', '41', '42', '43', '44', '45'], colors: ['Svart'] },
+  '7': { colors: ['Grå', 'Vit'], material: 'Tyg och plast' },
+  '8': { colors: ['Blå'] },
+  '9': { colors: ['Svart'], material: 'Plast och aluminium' },
+  '10': { colors: ['Svart', 'Grön'], material: 'Acetat' },
+  '11': { colors: ['Brun'] },
+  '12': { sizes: ['38', '39', '40', '41', '42', '43'], colors: ['Röd', 'Vit'], material: 'Mesh och mocka' },
+  '13': { sizes: ['36', '37', '38', '39', '40', '41'], colors: ['Brun'] },
+  '14': { colors: ['Brun'] },
+  '15': { colors: ['Svart'] },
+  '16': { colors: ['Beige'] },
+  '17': { colors: ['Brun'] },
+  '18': { colors: ['Brun', 'Svart'] },
+  '19': { sizes: ['XS', 'S', 'M', 'L'], colors: ['Röd'], material: 'Ullblandning' },
+  '20': { colors: ['Vit', 'Grå'] },
+};
+
+export const CATALOG: CatalogProduct[] = BASE_CATALOG.map((p) => {
+  const extra = DUMMY_ATTRIBUTES[p.id];
+  if (!extra) return p;
+  const { material, ...rest } = extra;
+  return {
+    ...p,
+    ...rest,
+    facts: material && !p.facts?.material ? { ...p.facts, material } : p.facts,
+  };
+});
 
 // Kortformatet som komponenterna läser (price, isNew, isUsed), härlett från erbjudandena.
 export const PRODUCTS: Product[] = CATALOG.map((p) => toCardProduct(p, OFFERS));

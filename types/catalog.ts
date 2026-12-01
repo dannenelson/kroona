@@ -43,6 +43,12 @@ export interface CatalogProduct {
   // Bara möbler
   type?: FurnitureType;
   facts?: ProductFacts;
+  /** DUMMYDATA (brief 77): storlekar som finns. Kläder XS–XL, skor EU-storlekar, möbler inga.
+   *  Ersätts av varianter i Fas 0.5. */
+  sizes?: string[];
+  /** DUMMYDATA (brief 77): färger med svenska namn (nycklar i data/colors.ts).
+   *  Ersätts av varianter i Fas 0.5. */
+  colors?: string[];
 }
 
 export type RetailerType = 'brand' | 'store' | 'secondhand';
@@ -91,6 +97,8 @@ export type OfferCondition = 'new' | 'used';
 /** Prisläge för begagnat: "Fast pris" eller "Auktion, bud från". */
 export type OfferPricing = 'fixed' | 'auction';
 export type OfferStock = 'in_stock' | 'few_left' | 'out_of_stock';
+/** Skickgrad för begagnat (brief 77), A bäst. */
+export type OfferConditionGrade = 'A' | 'B' | 'C' | 'D' | 'E' | 'F';
 
 /** Koppling Produkt ↔ Återförsäljare: var och hur varan kan köpas. */
 export interface Offer {
@@ -105,6 +113,11 @@ export interface Offer {
   /** Bara begagnat. */
   pricing?: OfferPricing;
   stock: OfferStock;
+  /** DUMMYDATA (brief 77): ordinarie pris, finns bara när erbjudandet är nedsatt.
+   *  Ersätts av riktig erbjudandedata i Fas 0.5. */
+  originalPrice?: number;
+  /** DUMMYDATA (brief 77): skickgrad A–F, bara begagnat. Ersätts i Fas 0.5. */
+  conditionGrade?: OfferConditionGrade;
   /** Geografi och frakt, som text. */
   shipping: string;
   /** Länk ut (dummy i Fas 0). */

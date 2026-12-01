@@ -1,10 +1,13 @@
 // Delade produktfilter (brief 59): Följers pillar (Alla, Kläder, Möbler,
 // Begagnat och följda områden). Skrivna för att kunna återanvändas av Hems
 // pillar senare (de rörs inte än). Rena funktioner, all data som argument.
-import type { Area, Offer } from '../types/catalog';
-import type { Product } from '../types/product';
+import type { Area, Offer, OfferConditionGrade, Retailer } from '../types/catalog';
+import type { ClothingGender, FurnitureType, Product, ProductCategory, ProductStyle } from '../types/product';
 import { AREAS } from '../data/areas';
 import { OFFERS } from '../data/offers';
+import { RETAILERS } from '../data/retailers';
+import { COLOR_ORDER } from '../data/colors';
+import { formatPrice } from '../utils/format';
 import { getProductsForArea, hasUsedOffer } from './catalog';
 
 export type ProductFilter =
@@ -64,4 +67,455 @@ export function filterProducts(
   offers: readonly Offer[] = OFFERS,
 ): Product[] {
   return products.filter((p) => matchesFilter(p, filter, areas, offers));
+}
+
+// ---------------------------------------------------------------------------
+// Kombinerbara filter och sortering i produktlistor (brief 77, designsystem.md
+// §26, wireframes.md §10). Ett tillstånd per skärminstans som snabbvalen och
+// Filter-sheeten skriver till. Rena funktioner, all data som argument.
+//
+// Erbjudandenivå: Skick, skickgrad, Butik, I lager och Nedsatt gäller
+// erbjudandena. En produkt är med när minst ett erbjudande klarar alla de
+// villkoren, och priset (filter och sortering) är det lägsta bland just dem.
+// ---------------------------------------------------------------------------
+
+/** Skick: båda (standard), bara nytt eller bara begagnat. */
+export type ConditionChoice = 'all' | 'new' | 'used';
+
+export interface ProductFilterState {
+  condition: ConditionChoice;
+  /** Skick A–F, bara när begagnat ingår. Tomt = alla. */
+  grades: OfferConditionGrade[];
+  priceMin?: number;
+  priceMax?: number;
+  inStock: boolean;
+  onSale: boolean;
+  sizes: string[];
+  colors: string[];
+  /** Materialgrupper (MATERIAL_GROUPS), inte fritexten i facts.material. */
+  materials: string[];
+  brands: string[];
+  /** Återförsäljarnas id. */
+  retailers: string[];
+  styles: ProductStyle[];
+  genders: ClothingGender[];
+  /** Kategorivy, nivå 3: möbeltyp (Möbler, Elektronik) och kategori (Begagnat). */
+  types: FurnitureType[];
+  categories: ProductCategory[];
+  /** Hållbarhetsindex minst (3 eller 4). Döljer "Ej redovisat" (G3). */
+  minIndex?: 3 | 4;
+}
+
+export const EMPTY_FILTER_STATE: ProductFilterState = {
+  condition: 'all',
+  grades: [],
+  inStock: false,
+  onSale: false,
+  sizes: [],
+  colors: [],
+  materials: [],
+  brands: [],
+  retailers: [],
+  styles: [],
+  genders: [],
+  types: [],
+  categories: [],
+};
+
+export type SortKey = 'recommended' | 'priceAsc' | 'priceDesc' | 'newest';
+
+/** Sorteringsval i menyn. I Sökresultat heter Rekommenderat "Relevans". */
+export function sortOptions(screen: FilterScreen): { key: SortKey; label: string }[] {
+  return [
+    { key: 'recommended', label: screen === 'search' ? 'Relevans' : 'Rekommenderat' },
+    { key: 'priceAsc', label: 'Lägst pris' },
+    { key: 'priceDesc', label: 'Högst pris' },
+    { key: 'newest', label: 'Nyast' },
+  ];
+}
+
+export type FilterScreen = 'category' | 'search' | 'area' | 'collection' | 'partner';
+
+/** Fasetter med listvärden (flerval). Ordningen per kategori sätts i availableFacets. */
+export type ListFacet = 'sizes' | 'colors' | 'genders' | 'materials' | 'brands' | 'retailers' | 'styles';
+
+/**
+ * Materialgrupper för filtret: fritexten i facts.material ("Ull och alpacka")
+ * matchas mot nyckelord. En produkt kan höra till flera grupper ("Bouclé och ek").
+ */
+export const MATERIAL_GROUPS: readonly { label: string; match: RegExp }[] = [
+  { label: 'Läder', match: /läder|mocka/i },
+  { label: 'Ull', match: /ull|alpacka/i },
+  { label: 'Trä', match: /\bek\b|ask|trä/i },
+  { label: 'Rotting', match: /rotting/i },
+  { label: 'Metall', match: /mässing|aluminium|stål/i },
+  { label: 'Textil', match: /bouclé|tyg|mesh|polyester|bomull|lin/i },
+  { label: 'Plast', match: /plast|acetat|gummi/i },
+];
+
+export const GENDER_LABEL: Record<ClothingGender, string> = { dam: 'Dam', herr: 'Herr', unisex: 'Unisex' };
+export const CATEGORY_LABEL: Record<ProductCategory, string> = { kläder: 'Kläder', möbler: 'Möbler', elektronik: 'Elektronik' };
+export const TYPE_LABEL: Record<FurnitureType, string> = {
+  stol: 'Stolar',
+  soffa: 'Soffor',
+  bord: 'Bord',
+  förvaring: 'Förvaring',
+  belysning: 'Belysning',
+  matta: 'Mattor',
+  textil: 'Textil',
+  dekor: 'Dekor',
+  teknik: 'Teknik',
+};
+
+const LETTER_SIZES = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL'];
+const STYLE_ORDER: ProductStyle[] = ['Minimalistisk', 'Skandinavisk', 'Urban', 'Vintage', 'Sportig', 'Lyxig'];
+const GENDER_ORDER: ClothingGender[] = ['dam', 'herr', 'unisex'];
+
+export function materialGroups(product: Product): string[] {
+  const text = product.facts?.material ?? product.material ?? '';
+  return MATERIAL_GROUPS.filter((g) => g.match.test(text)).map((g) => g.label);
+}
+
+/** Produktens värden för en fasett (retailers kräver erbjudandena). */
+function facetValues(product: Product, facet: ListFacet, offers: readonly Offer[]): string[] {
+  switch (facet) {
+    case 'sizes':
+      return product.sizes ?? [];
+    case 'colors':
+      return product.colors ?? [];
+    case 'genders':
+      return product.gender ? [product.gender] : [];
+    case 'materials':
+      return materialGroups(product);
+    case 'brands':
+      return [product.brand];
+    case 'retailers':
+      return [...new Set(offers.filter((o) => o.productId === product.id).map((o) => o.retailerId))];
+    case 'styles':
+      return [product.style];
+  }
+}
+
+/** Erbjudandena som klarar villkoren på erbjudandenivå (skick, grad, butik, lager, nedsatt). */
+export function matchingOffers(product: Product, state: ProductFilterState, offers: readonly Offer[] = OFFERS): Offer[] {
+  return offers.filter(
+    (o) =>
+      o.productId === product.id &&
+      (state.condition === 'all' || o.condition === state.condition) &&
+      (state.grades.length === 0 || o.condition === 'new' || (o.conditionGrade !== undefined && state.grades.includes(o.conditionGrade))) &&
+      (state.retailers.length === 0 || state.retailers.includes(o.retailerId)) &&
+      (!state.inStock || o.stock !== 'out_of_stock') &&
+      (!state.onSale || o.originalPrice !== undefined),
+  );
+}
+
+/** Lägsta pris bland de matchande erbjudandena (undefined = inget matchar). */
+export function priceFor(product: Product, state: ProductFilterState, offers: readonly Offer[] = OFFERS): number | undefined {
+  const prices = matchingOffers(product, state, offers).map((o) => o.price);
+  return prices.length ? Math.min(...prices) : undefined;
+}
+
+const intersects = <T,>(selected: readonly T[], values: readonly T[]) =>
+  selected.length === 0 || selected.some((v) => values.includes(v));
+
+function matchesState(product: Product, state: ProductFilterState, offers: readonly Offer[]): boolean {
+  const price = priceFor(product, state, offers);
+  if (price === undefined) return false;
+  if (state.priceMin !== undefined && price < state.priceMin) return false;
+  if (state.priceMax !== undefined && price > state.priceMax) return false;
+  if (state.minIndex !== undefined && (product.sustainabilityScore ?? 0) < state.minIndex) return false;
+  if (state.types.length && (!product.type || !state.types.includes(product.type))) return false;
+  if (state.categories.length && !state.categories.includes(product.category)) return false;
+  const facets: ListFacet[] = ['sizes', 'colors', 'genders', 'materials', 'brands', 'styles'];
+  return facets.every((f) => intersects(state[f] as string[], facetValues(product, f, offers)));
+}
+
+/** Produkterna som klarar alla valda filter, i samma ordning. Tomt tillstånd = alla. */
+export function applyFilters(
+  products: readonly Product[],
+  state: ProductFilterState,
+  offers: readonly Offer[] = OFFERS,
+): Product[] {
+  return products.filter((p) => matchesState(p, state, offers));
+}
+
+/** Antal produkter som tillståndet ger ("Visa N produkter"). */
+export function countFor(products: readonly Product[], state: ProductFilterState, offers: readonly Offer[] = OFFERS): number {
+  return applyFilters(products, state, offers).length;
+}
+
+/**
+ * Sortering. Rekommenderat/Relevans = listans egen ordning. Pris = lägsta pris
+ * bland erbjudandena som matchar tillståndet. Nyast = nyheter först (det finns
+ * inga datum i Fas 0), annars listans ordning. Stabil.
+ */
+export function sortProducts(
+  products: readonly Product[],
+  sort: SortKey,
+  state: ProductFilterState = EMPTY_FILTER_STATE,
+  offers: readonly Offer[] = OFFERS,
+): Product[] {
+  if (sort === 'recommended') return [...products];
+  const keyed = products.map((p, i) => ({ p, i, price: priceFor(p, state, offers) ?? p.price }));
+  keyed.sort((a, b) => {
+    if (sort === 'priceAsc') return a.price - b.price || a.i - b.i;
+    if (sort === 'priceDesc') return b.price - a.price || a.i - b.i;
+    return Number(!!b.p.isNew) - Number(!!a.p.isNew) || a.i - b.i;
+  });
+  return keyed.map((k) => k.p);
+}
+
+/** Ett värde i en fasett: nyckel, etikett och antal träffar (övriga val oförändrade). */
+export type FacetValue = { value: string; label: string; count: number };
+
+function facetLabel(facet: ListFacet, value: string, retailers: readonly Retailer[]): string {
+  if (facet === 'genders') return GENDER_LABEL[value as ClothingGender] ?? value;
+  if (facet === 'retailers') return retailers.find((r) => r.id === value)?.name ?? value;
+  return value;
+}
+
+function sortFacetValues(facet: ListFacet, values: string[], counts: Map<string, number>): string[] {
+  const byIndex = (order: readonly string[]) => (a: string, b: string) => order.indexOf(a) - order.indexOf(b);
+  switch (facet) {
+    case 'sizes': {
+      const letters = values.filter((v) => LETTER_SIZES.includes(v)).sort(byIndex(LETTER_SIZES));
+      const numbers = values.filter((v) => !LETTER_SIZES.includes(v)).sort((a, b) => Number(a) - Number(b));
+      return [...letters, ...numbers];
+    }
+    case 'colors':
+      return values.sort(byIndex(COLOR_ORDER));
+    case 'materials':
+      return values.sort(byIndex(MATERIAL_GROUPS.map((g) => g.label)));
+    case 'styles':
+      return values.sort(byIndex(STYLE_ORDER));
+    case 'genders':
+      return values.sort(byIndex(GENDER_ORDER));
+    default:
+      // Varumärke och Butik: flest produkter först, sedan alfabetiskt.
+      return values.sort((a, b) => (counts.get(b) ?? 0) - (counts.get(a) ?? 0) || a.localeCompare(b, 'sv'));
+  }
+}
+
+/**
+ * Värdena i en fasett med antal träffar: produkter som klarar alla andra val
+ * och har värdet. Värden med 0 träffar döljs, valda visas alltid.
+ */
+export function facetValueCounts(
+  products: readonly Product[],
+  state: ProductFilterState,
+  facet: ListFacet,
+  offers: readonly Offer[] = OFFERS,
+  retailers: readonly Retailer[] = RETAILERS,
+): FacetValue[] {
+  const all = new Set<string>();
+  const totals = new Map<string, number>();
+  for (const p of products) {
+    for (const v of facetValues(p, facet, offers)) {
+      all.add(v);
+      totals.set(v, (totals.get(v) ?? 0) + 1);
+    }
+  }
+  const selected = state[facet] as string[];
+  const values = sortFacetValues(facet, [...all], totals);
+  return values
+    .map((value) => ({
+      value,
+      label: facetLabel(facet, value, retailers),
+      count: countFor(products, { ...state, [facet]: [value] }, offers),
+    }))
+    .filter((v) => v.count > 0 || selected.includes(v.value));
+}
+
+/** Antal träffar om ett enskilt villkor sätts (skick, lager, nedsatt, index). */
+export function countWith(
+  products: readonly Product[],
+  state: ProductFilterState,
+  patch: Partial<ProductFilterState>,
+  offers: readonly Offer[] = OFFERS,
+): number {
+  return countFor(products, { ...state, ...patch }, offers);
+}
+
+export type FacetAvailability = {
+  /** Både nytt och begagnat finns. */
+  condition: boolean;
+  /** Minst två skickgrader bland de begagnade erbjudandena. */
+  grades: boolean;
+  /** Minst två olika priser. */
+  price: boolean;
+  /** Minst en produkt med index och minst en utan, eller olika nivåer. */
+  sustainability: boolean;
+  /** Listfasetterna med minst två värden, i visningsordning för listans kategori. */
+  lists: ListFacet[];
+  /** Prisets ytterlägen (för reglaget), avrundade till hundratal. */
+  priceBounds: { min: number; max: number };
+};
+
+/**
+ * Vilka filter som har minst två värden i listan. Ordningen följer kategorin:
+ * mode först Storlek, Färg och Kön; hem först Material och Färg.
+ */
+export function availableFacets(
+  products: readonly Product[],
+  opts: { hideBrandAndStore?: boolean } = {},
+  offers: readonly Offer[] = OFFERS,
+): FacetAvailability {
+  const ids = new Set(products.map((p) => p.id));
+  const own = offers.filter((o) => ids.has(o.productId));
+  const distinct = (facet: ListFacet) => new Set(products.flatMap((p) => facetValues(p, facet, offers))).size;
+  const fashion = products.filter((p) => p.category === 'kläder').length >= products.length / 2;
+  const order: ListFacet[] = fashion
+    ? ['sizes', 'colors', 'genders', 'materials', 'brands', 'retailers', 'styles']
+    : ['materials', 'colors', 'brands', 'retailers', 'styles', 'sizes', 'genders'];
+  const prices = products.map((p) => p.price);
+  const scores = new Set(products.map((p) => (p.sustainabilityScore === undefined ? 0 : p.sustainabilityScore >= 4 ? 4 : p.sustainabilityScore >= 3 ? 3 : 1)));
+  return {
+    condition: own.some((o) => o.condition === 'new') && own.some((o) => o.condition === 'used'),
+    grades: new Set(own.flatMap((o) => (o.conditionGrade ? [o.conditionGrade] : []))).size >= 2,
+    price: new Set(prices).size >= 2,
+    sustainability: scores.size >= 2,
+    lists: order.filter(
+      (f) => distinct(f) >= 2 && !(opts.hideBrandAndStore && (f === 'brands' || f === 'retailers')),
+    ),
+    priceBounds: {
+      min: prices.length ? Math.floor(Math.min(...prices) / 100) * 100 : 0,
+      max: prices.length ? Math.ceil(Math.max(...prices) / 100) * 100 : 0,
+    },
+  };
+}
+
+/** Ett snabbval i filterraden. `apply` växlar valet, `selected` läser det. */
+export type QuickPick = {
+  key: string;
+  label: string;
+  selected: (s: ProductFilterState) => boolean;
+  toggle: (s: ProductFilterState) => ProductFilterState;
+};
+
+const toggleIn = <T,>(list: readonly T[], value: T): T[] =>
+  list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
+
+function listPick<K extends 'genders' | 'types' | 'categories' | 'brands'>(
+  field: K,
+  value: ProductFilterState[K][number],
+  label: string,
+): QuickPick {
+  return {
+    key: `${field}:${value}`,
+    label,
+    selected: (s) => (s[field] as readonly string[]).includes(value),
+    toggle: (s) => ({ ...s, [field]: toggleIn(s[field] as readonly string[], value) }),
+  };
+}
+
+const USED_PICK: QuickPick = {
+  key: 'used',
+  label: 'Begagnat',
+  selected: (s) => s.condition === 'used',
+  toggle: (s) => ({ ...s, condition: s.condition === 'used' ? 'all' : 'used', grades: s.condition === 'used' ? [] : s.grades }),
+};
+const SALE_PICK: QuickPick = {
+  key: 'onSale',
+  label: 'Nedsatt',
+  selected: (s) => s.onSale,
+  toggle: (s) => ({ ...s, onSale: !s.onSale }),
+};
+const STOCK_PICK: QuickPick = {
+  key: 'inStock',
+  label: 'I lager',
+  selected: (s) => s.inStock,
+  toggle: (s) => ({ ...s, inStock: !s.inStock }),
+};
+
+/** Kategorivyns nivå 3: kön för Kläder, typ för Möbler och Elektronik, kategori för Begagnat. */
+export type CategoryLevel = 'gender' | 'type' | 'category';
+
+/**
+ * Snabbvalen (wireframes.md §10): i Kategorivy först nivå 3, sedan Begagnat,
+ * Nedsatt och I lager, och utanför Kategorivy de vanligaste märkena (högst fyra).
+ * Bara snabbval som ger träffar i listan och inte redan gäller alla. Valda visas alltid.
+ */
+export function quickPicks(
+  products: readonly Product[],
+  screen: FilterScreen,
+  opts: { level?: CategoryLevel; state?: ProductFilterState; hideBrands?: boolean } = {},
+  offers: readonly Offer[] = OFFERS,
+): QuickPick[] {
+  const picks: QuickPick[] = [];
+  if (screen === 'category' && opts.level) {
+    if (opts.level === 'gender') {
+      GENDER_ORDER.forEach((g) => picks.push(listPick('genders', g, GENDER_LABEL[g])));
+    } else if (opts.level === 'type') {
+      (Object.keys(TYPE_LABEL) as FurnitureType[]).forEach((t) => picks.push(listPick('types', t, TYPE_LABEL[t])));
+    } else {
+      (Object.keys(CATEGORY_LABEL) as ProductCategory[]).forEach((c) => picks.push(listPick('categories', c, CATEGORY_LABEL[c])));
+    }
+  }
+  picks.push(USED_PICK, SALE_PICK, STOCK_PICK);
+  if (screen !== 'category' && !opts.hideBrands) {
+    const counts = new Map<string, number>();
+    products.forEach((p) => counts.set(p.brand, (counts.get(p.brand) ?? 0) + 1));
+    [...counts.entries()]
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'sv'))
+      .slice(0, 4)
+      .forEach(([brand]) => picks.push(listPick('brands', brand, brand)));
+  }
+  const total = products.length;
+  const state = opts.state ?? EMPTY_FILTER_STATE;
+  return picks.filter((pick) => {
+    if (pick.selected(state)) return true;
+    const n = countFor(products, pick.toggle(EMPTY_FILTER_STATE), offers);
+    return n > 0 && n < total;
+  });
+}
+
+/** Ett valt värde (för raden och "Valda filter" i sheeten). `remove` tar bort just det. */
+export type SelectedFilter = { key: string; label: string; remove: (s: ProductFilterState) => ProductFilterState };
+
+export function priceLabel(min?: number, max?: number): string {
+  if (min !== undefined && max !== undefined) return `${formatPrice(min)}–${formatPrice(max)} kr`;
+  if (max !== undefined) return `Under ${formatPrice(max)} kr`;
+  return `Över ${formatPrice(min ?? 0)} kr`;
+}
+
+/** Alla valda värden i visningsordning. Snabbvalen ingår (raden filtrerar bort dem själv). */
+export function selectedFilters(state: ProductFilterState, retailers: readonly Retailer[] = RETAILERS): SelectedFilter[] {
+  const out: SelectedFilter[] = [];
+  const list = <K extends ListFacet | 'types' | 'categories'>(field: K, label: (v: string) => string) =>
+    (state[field] as string[]).forEach((v) =>
+      out.push({
+        key: `${field}:${v}`,
+        label: label(v),
+        remove: (s) => ({ ...s, [field]: (s[field] as string[]).filter((x) => x !== v) }),
+      }),
+    );
+  list('categories', (v) => CATEGORY_LABEL[v as ProductCategory] ?? v);
+  list('types', (v) => TYPE_LABEL[v as FurnitureType] ?? v);
+  list('genders', (v) => GENDER_LABEL[v as ClothingGender] ?? v);
+  if (state.condition !== 'all') {
+    out.push({ key: 'used', label: state.condition === 'used' ? 'Begagnat' : 'Ny', remove: (s) => ({ ...s, condition: 'all', grades: [] }) });
+  }
+  state.grades.forEach((g) =>
+    out.push({ key: `grade:${g}`, label: `Skick ${g}`, remove: (s) => ({ ...s, grades: s.grades.filter((x) => x !== g) }) }),
+  );
+  if (state.priceMin !== undefined || state.priceMax !== undefined) {
+    out.push({ key: 'price', label: priceLabel(state.priceMin, state.priceMax), remove: (s) => ({ ...s, priceMin: undefined, priceMax: undefined }) });
+  }
+  if (state.onSale) out.push({ key: 'onSale', label: 'Nedsatt', remove: (s) => ({ ...s, onSale: false }) });
+  if (state.inStock) out.push({ key: 'inStock', label: 'I lager', remove: (s) => ({ ...s, inStock: false }) });
+  list('sizes', (v) => v);
+  list('colors', (v) => v);
+  list('materials', (v) => v);
+  list('brands', (v) => v);
+  list('retailers', (v) => retailers.find((r) => r.id === v)?.name ?? v);
+  list('styles', (v) => v);
+  if (state.minIndex !== undefined) {
+    out.push({ key: 'minIndex', label: `Index ${state.minIndex} eller högre`, remove: (s) => ({ ...s, minIndex: undefined }) });
+  }
+  return out;
+}
+
+/** Antal valda filter (märket på Filter-pillen). */
+export function selectedCount(state: ProductFilterState): number {
+  return selectedFilters(state).length;
 }
