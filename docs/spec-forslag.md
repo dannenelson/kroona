@@ -222,6 +222,6 @@ Mode och Hem är grupper i datan, inte kort i appen.
 3. **Hållbarhetsfiltret** (index 4 eller högre / 3 eller högre) döljer produkter som är "Ej redovisat". Avsiktligt, i linje med B1.
 4. **Ingen sortering på hållbarhet** förrän det finns riktig data att gå på. Sortering i Fas 0: Rekommenderat (Relevans i sök), Lägst pris, Högst pris, Nyast.
 5. **Certifikat är inget filter.** De ska däremot påverka hållbarhetsindexet på något sätt. Hur är öppet (hör till "Så räknar vi" och spec §9).
-6. **Dialogens tolkning** visas som chips i träfflistan. De går inte att ta bort; ändringar görs i dialogen, så att AI:n har hela sammanhanget.
+6. **Dialogens tolkning fyller i de vanliga filtren** (ändrat 2026-12-01 efter test, ersätter separata chips). Träfflistan från dialogen har en egen rubrik i stället för sökfältet och dialogbannern. Användaren kan ändra filtren fritt; ändringar följer inte med tillbaka till dialogen.
 
 **Spec-konsekvens:** §3 får en kort beskrivning av filter och snabbval. §9 får en öppen punkt om hur certifikat påverkar indexet. **Datamodell:** Nedsatt kräver ordinarie pris på erbjudandet; kontrollera i `fas05-datamodell.md`.
