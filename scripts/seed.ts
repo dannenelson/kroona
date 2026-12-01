@@ -419,8 +419,9 @@ async function main() {
   // Användarens egna samlingar, sparat och följningar seedas inte (ligger lokalt till steg C).
   const collectionId = await upsert(
     'collections',
-    ALL_COLLECTIONS.map((c) => ({
+    ALL_COLLECTIONS.map((c, position) => ({
       slug: c.id,
+      position,
       name: c.name,
       description: null,
       cover_url: imageUrlByFile.get(c.imageUrl) ?? null,
