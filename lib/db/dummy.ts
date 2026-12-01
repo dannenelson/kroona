@@ -58,3 +58,20 @@ export const DEFAULT_FOLLOWED = new Set<string>([
   'area-hemmakontor',
   'area-mjukt-hem',
 ]);
+
+/**
+ * DUMMY: följs från start när inget är sparat (Kroonas samlingar och
+ * varumärkenas regelsamlingar, som COLLECTIONS i data/). Flyttas till nya
+ * konton i steg C.
+ */
+export const INITIALLY_FOLLOWED_COLLECTIONS = [
+  '1',
+  '4',
+  '2',
+  '3',
+  'k-smarta-hem',
+  'k-gaming-deluxe',
+  'k-handla-hallbart',
+  'k-second-hand',
+  'k-second-life',
+];

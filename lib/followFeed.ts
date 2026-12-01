@@ -2,12 +2,21 @@
 // det man följer och inspiration baserad på det blandas jämnt, i slumpad
 // ordning som byts varje gång fliken öppnas och vid pull-to-refresh.
 // Ingen källa visas på korten. Riktig rekommendation är Fas 1+.
-import type { Area } from '../types/catalog';
+// Katalogen kommer från lib/db (brief 87) och tas som argument.
+import type { Area, Collection, Offer, Retailer } from '../types/catalog';
 import type { Product } from '../types/product';
-import { AREAS } from '../data/areas';
-import { ALL_COLLECTIONS, getPersonCollections } from '../data/collections';
-import { PRODUCTS } from '../data/products';
+import { getPersonCollections } from './collections';
 import { getProductsForArea, getProductsForCollection, getProductsForRetailer, getRetailer } from './catalog';
+
+/** Det flödet räknar på (en del av katalogen från lib/db). */
+export type FeedCatalog = {
+  products: readonly Product[];
+  offers: readonly Offer[];
+  retailers: readonly Retailer[];
+  areas: readonly Area[];
+  allCollections: readonly Collection[];
+  peopleCollections: readonly Collection[];
+};
 
 /** Hur många kort flödet visar som mest (ingen oändlig scroll i Fas 0). */
 export const FEED_LIMIT = 40;
@@ -16,7 +25,7 @@ export const FEED_LIMIT = 40;
 export type FollowState = { followedKeys: readonly string[]; followedPeopleIds: readonly string[] };
 
 /** Följda områden, i följ-ordning (för pillarna). */
-export function getFollowedAreas(followedKeys: readonly string[], areas: readonly Area[] = AREAS): Area[] {
+export function getFollowedAreas(followedKeys: readonly string[], areas: readonly Area[]): Area[] {
   return followedKeys.map((k) => areas.find((a) => a.id === k)).filter((a): a is Area => !!a);
 }
 
@@ -29,24 +38,25 @@ export function followsAnything({ followedKeys, followedPeopleIds }: FollowState
  * (a) Produkter från allt man följer: samlingar (även varumärkens filtersamlingar),
  * varumärken och butiker (butiker via erbjudanden), områden och personers samlingar.
  */
-export function getFollowedProducts({ followedKeys, followedPeopleIds }: FollowState): Product[] {
+export function getFollowedProducts({ followedKeys, followedPeopleIds }: FollowState, catalog: FeedCatalog): Product[] {
+  const { products, offers, retailers, areas, allCollections, peopleCollections } = catalog;
   const out = new Map<string, Product>();
   const add = (list: Product[]) => list.forEach((p) => out.set(p.id, p));
   for (const key of followedKeys) {
-    const area = AREAS.find((a) => a.id === key);
+    const area = areas.find((a) => a.id === key);
     if (area) {
-      add(getProductsForArea(area));
+      add(getProductsForArea(area, products));
       continue;
     }
-    const collection = ALL_COLLECTIONS.find((c) => c.id === key);
+    const collection = allCollections.find((c) => c.id === key);
     if (collection) {
-      add(getProductsForCollection(collection));
+      add(getProductsForCollection(collection, products));
       continue;
     }
-    if (getRetailer(key)) add(getProductsForRetailer(key));
+    if (getRetailer(key, retailers)) add(getProductsForRetailer(key, products, offers, retailers));
   }
   for (const personId of followedPeopleIds) {
-    getPersonCollections(personId).forEach((c) => add(getProductsForCollection(c)));
+    getPersonCollections(personId, peopleCollections).forEach((c) => add(getProductsForCollection(c, products)));
   }
   return [...out.values()];
 }
@@ -55,7 +65,7 @@ export function getFollowedProducts({ followedKeys, followedPeopleIds }: FollowS
  * (b) Inspiration: produkter som inte kommer från en följd källa men delar
  * kategori, typ eller stil med något följt.
  */
-export function getInspirationProducts(followed: readonly Product[], products: readonly Product[] = PRODUCTS): Product[] {
+export function getInspirationProducts(followed: readonly Product[], products: readonly Product[]): Product[] {
   const ids = new Set(followed.map((p) => p.id));
   const categories = new Set(followed.map((p) => p.category));
   const styles = new Set(followed.map((p) => p.style));
@@ -94,11 +104,11 @@ export const newFeedSeed = () => Math.floor(Math.random() * 2 ** 31);
  * jämnt (följt/inspiration turas om, med slumpad start), ingen produkt två gånger.
  * Det som blir över när den ena tar slut läggs sist.
  */
-export function buildFollowFeed(state: FollowState, seed: number, limit = FEED_LIMIT): Product[] {
+export function buildFollowFeed(state: FollowState, seed: number, catalog: FeedCatalog, limit = FEED_LIMIT): Product[] {
   const rand = random(seed);
-  const followed = getFollowedProducts(state);
+  const followed = getFollowedProducts(state, catalog);
   const a = shuffle(followed, rand);
-  const b = shuffle(getInspirationProducts(followed), rand);
+  const b = shuffle(getInspirationProducts(followed, catalog.products), rand);
   const out: Product[] = [];
   let takeA = rand() < 0.5;
   while ((a.length || b.length) && out.length < limit) {

@@ -6,7 +6,7 @@ import React, {
   useState,
 } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { COLLECTIONS } from '../data/collections';
+import { INITIALLY_FOLLOWED_COLLECTIONS } from '../lib/db/dummy';
 
 const STORAGE_KEY = '@kroona/followedCollectionIds';
 
@@ -20,7 +20,7 @@ const FollowedCollectionsContext = createContext<FollowedCollectionsContextValue
 
 export function FollowedCollectionsProvider({ children }: { children: React.ReactNode }) {
   const [followedIds, setFollowedIds] = useState<Set<string>>(
-    () => new Set(COLLECTIONS.map((c) => c.id))
+    () => new Set(INITIALLY_FOLLOWED_COLLECTIONS)
   );
   const [isHydrated, setIsHydrated] = useState(false);
 

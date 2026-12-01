@@ -3,7 +3,7 @@
 // pull-to-refresh. Två vyer (masonry och en kolumn), pillar som filtrerar på
 // riktigt (lib/productFilters.ts) och ett tomläge med områden när man inte
 // följer något. Ingen text förklarar varför en produkt visas.
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,6 +13,8 @@ import { useFollowedCollections } from '../../context/FollowedCollectionsContext
 import { useFollowedPeople } from '../../context/FollowedPeopleContext';
 import ProductListView from '../../components/ProductListView';
 import TabHeader from '../../components/TabHeader';
+import { LoadError, ProductGridPlaceholder } from '../../components/LoadState';
+import { useCatalog } from '../../lib/db/hooks';
 import EdgeFade from '../../components/EdgeFade';
 import FilterPills from '../../components/FilterPills';
 import SegmentedIcons from '../../components/SegmentedIcons';
@@ -41,19 +43,27 @@ export default function FeedScreen() {
     () => ({ followedKeys: followedCollectionIds, followedPeopleIds }),
     [followedCollectionIds, followedPeopleIds],
   );
-  const options = useMemo(() => filterOptionsWithAreas(getFollowedAreas(followedCollectionIds)), [followedCollectionIds]);
+  // Katalogen från Supabase (brief 87): flödet blandar det följda med inspiration ur hela katalogen.
+  const catalogQuery = useCatalog();
+  const catalog = catalogQuery.data;
+  const options = useMemo(
+    () => filterOptionsWithAreas(getFollowedAreas(followedCollectionIds, catalog?.areas ?? [])),
+    [followedCollectionIds, catalog],
+  );
   // Slutar man följa området som är valt går pillen tillbaka till Alla.
   const option = options.find((o) => o.label === selected) ?? options[0];
-  const feed = useMemo(() => buildFollowFeed(follow, seed), [follow, seed]);
-  const shown = useMemo(() => filterProducts(feed, option.filter), [feed, option]);
+  const feed = useMemo(() => (catalog ? buildFollowFeed(follow, seed, catalog) : []), [follow, seed, catalog]);
+  const shown = useMemo(
+    () => (catalog ? filterProducts(feed, option.filter, catalog.areas, catalog.offers) : []),
+    [feed, option, catalog],
+  );
 
-  useEffect(() => {
-    if (refreshing) setRefreshing(false);
-  }, [seed, refreshing]);
-
-  const refresh = () => {
+  // Pull-to-refresh: hämtar katalogen på nytt (t.ex. ändrade priser) och blandar om.
+  const refresh = async () => {
     setRefreshing(true);
+    await catalogQuery.refetch();
     setSeed(newFeedSeed());
+    setRefreshing(false);
   };
 
   const empty = !followsAnything(follow);
@@ -78,6 +88,10 @@ export default function FeedScreen() {
 
         {empty ? (
           <EmptyFollow onAllAreas={() => router.push('/areas')} />
+        ) : catalogQuery.isLoading ? (
+          <ProductGridPlaceholder />
+        ) : catalogQuery.isError && !catalog ? (
+          <LoadError onRetry={() => catalogQuery.refetch()} />
         ) : (
           <>
             <FilterPills
