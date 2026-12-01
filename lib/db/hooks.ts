@@ -2,7 +2,7 @@
 // använder bara dessa; frågorna ligger i lib/db/queries.ts.
 // staleTime 5 minuter: flikbyten och tillbaka-navigering hämtar inte om.
 // Pull-to-refresh och omstart hämtar på nytt.
-import { QueryClient, useQueries, useQuery } from '@tanstack/react-query';
+import { QueryClient, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Area, CatalogProduct, Collection, Offer, Person, Retailer } from '../../types/catalog';
 import type { Product } from '../../types/product';
 import {
@@ -14,6 +14,7 @@ import {
   fetchRetailers,
   fetchSvg,
   type ProductQuery,
+  type ProductSet,
 } from './queries';
 
 export const STALE_TIME = 5 * 60 * 1000;
@@ -41,6 +42,33 @@ export const queryKeys = {
 /** Produktlista filtrerad i frågan. `enabled: false` väntar (t.ex. tills urvalet är känt). */
 export function useProducts(query: ProductQuery = {}, enabled = true) {
   return useQuery({ queryKey: queryKeys.products(query), queryFn: () => fetchProducts(query), enabled });
+}
+
+/**
+ * En produkt med erbjudanden. Finns produkten redan i en cachad lista (t.ex.
+ * kortet man tryckte på) visas den direkt medan den egna frågan hämtas, så att
+ * Produktdetalj inte blinkar och zoomen från kortet landar som förut.
+ */
+export function useProduct(slug: string | undefined) {
+  const client = useQueryClient();
+  return useQuery({
+    queryKey: queryKeys.products({ slugs: [slug ?? ''] }),
+    queryFn: () => fetchProducts({ slugs: [slug!] }),
+    enabled: !!slug,
+    placeholderData: (): ProductSet | undefined => {
+      for (const [, set] of client.getQueriesData<ProductSet>({ queryKey: ['products'] })) {
+        const product = set?.products.find((p) => p.id === slug);
+        if (set && product) {
+          return {
+            products: [product],
+            catalog: set.catalog.filter((p) => p.id === slug),
+            offers: set.offers.filter((o) => o.productId === slug),
+          };
+        }
+      }
+      return undefined;
+    },
+  });
 }
 
 export function useRetailers() {

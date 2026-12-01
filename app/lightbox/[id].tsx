@@ -40,7 +40,7 @@ import {
   useTapGesture,
 } from 'react-native-gesture-handler';
 import { motion, spacing } from '../../theme';
-import { PRODUCTS } from '../../data/products';
+import { useProduct } from '../../lib/db/hooks';
 import { getProductImages } from '../../lib/catalog';
 import {
   lightboxBackdrop,
@@ -68,7 +68,8 @@ export default function LightboxScreen() {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
 
-  const product = PRODUCTS.find((p) => p.id === id);
+  // Produkten finns redan i cachen från Produktdetalj (brief 87).
+  const product = useProduct(id).data?.products[0];
   const images = product ? getProductImages(product) : [];
   const lastIndex = Math.max(0, images.length - 1);
 

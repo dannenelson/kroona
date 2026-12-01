@@ -31,6 +31,17 @@ const ROOT_CATEGORY: Record<string, ProductCategory> = {
   elektronik: 'elektronik',
 };
 
+/** Produktens kategorislug i databasen: typen (löv) om den finns, annars roten. */
+export function categorySlugOf(product: { category: ProductCategory; type?: string }): string {
+  if (product.type) return product.type;
+  return Object.keys(ROOT_CATEGORY).find((k) => ROOT_CATEGORY[k] === product.category) ?? product.category;
+}
+
+/** Rotkategorins slug för en ProductCategory (kläder → klader). */
+export function rootCategorySlug(category: ProductCategory): string {
+  return Object.keys(ROOT_CATEGORY).find((k) => ROOT_CATEGORY[k] === category) ?? category;
+}
+
 // ---------------------------------------------------------------------------
 // Rader (det som frågorna i lib/db väljer ut)
 // ---------------------------------------------------------------------------

@@ -23,7 +23,6 @@ import HeroPager from '../../components/product/HeroPager';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, useTheme, typography, spacing, radius, touchTarget, edgeBlur, motion } from '../../theme';
-import { PRODUCTS } from '../../data/products';
 import {
   getLowestPrice,
   getProductImages,
@@ -49,6 +48,9 @@ import { useSaveActions } from '../../components/saved/SaveSheet';
 import { useBrandFollowItem } from '../../hooks/useBrandFollowItem';
 import OfferRow from '../../components/product/OfferRow';
 import Icon from '../../components/Icon';
+import { LoadError, ScreenPlaceholder } from '../../components/LoadState';
+import { useProduct, useProducts, useRetailers } from '../../lib/db/hooks';
+import { categorySlugOf } from '../../lib/db/map';
 import type { Offer } from '../../types/catalog';
 
 // Lokala layoutmått: hero 4:5 (referensen 390 × 500), liknande-kort 140 × 176.
@@ -86,7 +88,14 @@ export default function ProductScreen() {
   const { colors } = useTheme();
   const snackbar = useSnackbar();
 
-  const product = PRODUCTS.find((p) => p.id === id);
+  // Katalogdata från Supabase (brief 87): produkten med erbjudanden, liknande
+  // produkter i samma kategori och återförsäljarnas namn.
+  const productQuery = useProduct(id);
+  const product = productQuery.data?.products[0];
+  const offers = productQuery.data?.offers;
+  const similarQuery = useProducts(product ? { category: categorySlugOf(product) } : {}, !!product);
+  const retailersQuery = useRetailers();
+  const retailers = retailersQuery.data;
   const followItem = useBrandFollowItem(product?.brand ?? '');
   const heroHeight = width / HERO_ASPECT;
   // Toppen byter till nedscrollat läge när hero har passerat under toppbaren.
@@ -156,20 +165,21 @@ export default function ProductScreen() {
     setGestureNote(`start y=${y.toFixed(1)}  → AVVISAD: ${reason}`);
   };
 
+  const similarProducts = similarQuery.data?.products;
   const data = useMemo(() => {
-    if (!product) return null;
-    const lowest = getLowestPrice(product.id);
-    const lowestUsed = getLowestPrice(product.id, 'used');
-    const lowestNew = getLowestPrice(product.id, 'new');
+    if (!product || !offers || !retailers) return null;
+    const lowest = getLowestPrice(product.id, undefined, offers);
+    const lowestUsed = getLowestPrice(product.id, 'used', offers);
+    const lowestNew = getLowestPrice(product.id, 'new', offers);
     return {
       lowest,
       lowestIsUsed:
         lowestUsed !== undefined && (lowestNew === undefined || lowestUsed < lowestNew),
-      used: getUsedOffersByService(product.id),
-      fresh: getNewOffers(product.id),
-      similar: getSimilarProducts(product.id),
+      used: getUsedOffersByService(product.id, offers, retailers),
+      fresh: getNewOffers(product.id, 'price', offers),
+      similar: getSimilarProducts(product.id, 8, similarProducts ?? []),
     };
-  }, [product]);
+  }, [product, offers, retailers, similarProducts]);
 
   const back = () => router.back();
   const heroBoundaryId = b ?? id;
@@ -181,11 +191,36 @@ export default function ProductScreen() {
       params: { id, index: String(index) },
     });
   const onOffer = (offer: Offer) => {
-    const name = getRetailer(offer.retailerId)?.name ?? 'återförsäljaren';
+    const name = getRetailer(offer.retailerId, retailers ?? [])?.name ?? 'återförsäljaren';
     haptic.light();
     // Fas 0: ingen utlänk eller tracking, bara en bekräftelse.
     snackbar.show({ text: `Du skulle nu gå till ${name}` });
   };
+
+  // Laddar (ingen produkt i cachen än): lugn platshållare. Fel: text och Försök igen.
+  if (!product && (productQuery.isLoading || retailersQuery.isLoading)) {
+    return (
+      <View style={styles.container}>
+        <ScreenPlaceholder />
+        <View style={[styles.loadingTop, { paddingTop: insets.top }]}>
+          <TopBar tone="plain" left={{ name: 'back-arrow', accessibilityLabel: 'Tillbaka', onPress: back }} />
+        </View>
+      </View>
+    );
+  }
+  if ((productQuery.isError && !product) || (retailersQuery.isError && !retailers)) {
+    return (
+      <View style={[styles.container, { paddingTop: insets.top }]}>
+        <TopBar tone="plain" left={{ name: 'back-arrow', accessibilityLabel: 'Tillbaka', onPress: back }} />
+        <LoadError
+          onRetry={() => {
+            productQuery.refetch();
+            retailersQuery.refetch();
+          }}
+        />
+      </View>
+    );
+  }
 
   if (!product || !data) {
     return (
@@ -196,7 +231,7 @@ export default function ProductScreen() {
     );
   }
 
-  const brandProfile = getRetailerForBrand(product.brand);
+  const brandProfile = getRetailerForBrand(product.brand, retailers ?? []);
 
   // Scrollar så att rubriken Liknande hamnar under toppbaren (mer-menyn och
   // `scrollTo=similar` från kortmenyn). När innehållet är kort stannar det vid botten.
@@ -359,7 +394,7 @@ export default function ProductScreen() {
               <SectionTitle title="Köp hos" leadingIcon="shopping-bag" style={styles.sectionTitle} />
               <View style={styles.group}>
                 {data.fresh.map((offer, i) => {
-                  const retailer = getRetailer(offer.retailerId);
+                  const retailer = getRetailer(offer.retailerId, retailers ?? []);
                   return (
                     <OfferRow
                       key={offer.id}
@@ -550,6 +585,12 @@ const useStyles = makeStyles((t) => ({
   },
   similarCard: {
     width: SIMILAR_WIDTH,
+  },
+  loadingTop: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
   },
   topChrome: {
     position: 'absolute',
