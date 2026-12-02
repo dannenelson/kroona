@@ -168,6 +168,75 @@ async function checkPermanentAccounts(admin: SupabaseClient, productId: string) 
   }
 }
 
+/** Alla rader som hör till användaren, i alla tabeller med användardata. */
+async function rowsFor(userId: string): Promise<number> {
+  return count(`select (
+    (select count(*) from auth.users where id = '${userId}')
+    + (select count(*) from public.profiles where id = '${userId}')
+    + (select count(*) from public.collections where owner_user_id = '${userId}')
+    + (select count(*) from public.collection_items i join public.collections c on c.id = i.collection_id where c.owner_user_id = '${userId}')
+    + (select count(*) from public.saved_products where user_id = '${userId}')
+    + (select count(*) from public.follows where user_id = '${userId}' or target_id = '${userId}')
+    + (select count(*) from public.memberships where user_id = '${userId}')
+    + (select count(*) from private.ai_usage where user_id = '${userId}')
+  )::int as n`);
+}
+
+async function checkDeleteAccount(admin: SupabaseClient, productId: string) {
+  const ids: string[] = [];
+  const callDelete = (bearer: string) =>
+    fetch(`${env.url}/functions/v1/delete-account`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${bearer}`, apikey: env.anonKey },
+    });
+  try {
+    const noUser = await callDelete(env.anonKey);
+    report(noUser.status === 401, 'delete-account avvisar ett anrop utan användar-JWT', `${noUser.status}`);
+
+    // En annan användare som följer kontots lista och personen.
+    const follower = await newGuest();
+    ids.push(follower.id);
+
+    for (const kind of ['ett riktigt konto', 'en gäst'] as const) {
+      const guest = await newGuest();
+      ids.push(guest.id);
+      let client = guest.client;
+      let token = guest.token;
+      if (kind === 'ett riktigt konto') {
+        const email = `verify-delete-${randomBytes(3).toString('hex')}@${TEST_DOMAIN}`;
+        await admin.auth.admin.updateUserById(guest.id, { email, email_confirm: true });
+        client = createClient(env.url, env.anonKey, noSession);
+        const link = await admin.auth.admin.generateLink({ type: 'magiclink', email });
+        const signed = await client.auth.verifyOtp({ email, token: (link.data.properties as { email_otp?: string }).email_otp ?? '', type: 'email' });
+        token = signed.data.session?.access_token ?? '';
+      }
+      await client.from('saved_products').insert({ user_id: guest.id, product_id: productId });
+      const list = await client.from('collections').insert({ name: 'Radera (kontroll)', owner_user_id: guest.id }).select('id').single();
+      await client.from('collection_items').insert({ collection_id: list.data!.id, product_id: productId });
+      const area = (await admin.from('areas').select('id').limit(1).single()).data as { id: string };
+      await client.from('follows').insert({ user_id: guest.id, target_type: 'area', target_id: area.id });
+      await admin.rpc('consume_ai_call', { p_user: guest.id });
+      await admin.from('follows').insert([
+        { user_id: follower.id, target_type: 'collection', target_id: list.data!.id },
+        { user_id: follower.id, target_type: 'person', target_id: guest.id },
+      ]);
+      const before = await rowsFor(guest.id);
+      const res = await callDelete(token);
+      const after = await rowsFor(guest.id);
+      const othersLeft = await count(
+        `select count(*)::int as n from public.follows where user_id = '${follower.id}' and target_id in ('${list.data!.id}', '${guest.id}')`,
+      );
+      report(
+        res.status === 200 && before > 0 && after === 0 && othersLeft === 0,
+        `delete-account raderar ${kind} och alla rader`,
+        `${res.status}, ${before} → ${after} rader, andras följningar kvar: ${othersLeft}`,
+      );
+    }
+  } finally {
+    for (const id of ids) await admin.auth.admin.deleteUser(id).catch(() => undefined);
+  }
+}
+
 let pgClient: Client | null = null;
 const pg = () => pgClient!;
 const count = async (sql: string) => (await pg().query<{ n: number }>(sql)).rows[0].n;
@@ -352,6 +421,10 @@ async function main() {
     // --- Riktigt konto och ihopslagning (brief 89) ---------------------------
     console.log('\nRiktigt konto (brief 89)');
     await checkPermanentAccounts(admin, productId);
+
+    // --- Radera konto (brief 90) ----------------------------------------------
+    console.log('\nRadera konto (brief 90)');
+    await checkDeleteAccount(admin, productId);
 
     // --- Constraints (i en transaktion som rullas tillbaka) ------------------
     console.log('\nConstraints');
