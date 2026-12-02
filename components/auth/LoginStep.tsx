@@ -1,0 +1,313 @@
+// Inloggningsarket (brief 89): Sign in with Apple och e-post med engångskod.
+// Ett steg i den befintliga Sheet: öppnas ensamt (Profil, Sparat) eller pushas
+// i ett flöde (Publik i Skapa/Redigera samling, med `reason` och `onDone`).
+// Fel visas lugnt som en rad under fältet; avbrutet av användaren visas inte.
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-native';
+import * as AppleAuthentication from 'expo-apple-authentication';
+import { makeStyles, typography, fonts, spacing, radius, control, useTheme } from '../../theme';
+import { SheetContent, useSheet, type SheetStep } from '../Sheet';
+import { useSnackbar } from '../Snackbar';
+import Button from '../Button';
+import { useCollectionNameStyles } from '../saved/CreateCollectionStep';
+import {
+  CODE_LENGTH,
+  LOGIN_ERROR_TEXT,
+  LoginError,
+  resendEmail,
+  signInWithApple,
+  startEmail,
+  verifyEmail,
+  type EmailMode,
+} from '../../lib/auth';
+
+/** Texterna i arket; går att byta här. */
+export const LOGIN_TEXT = {
+  title: 'Logga in',
+  why: 'Logga in så finns det du sparat kvar på alla dina enheter.',
+  whyPublic: 'Du behöver ett konto för att göra en samling publik.',
+  or: 'eller',
+  emailLabel: 'E-post',
+  emailPlaceholder: 'namn@exempel.se',
+  sendCode: 'Skicka kod',
+  codeSent: (email: string) => `Vi har skickat en kod till ${email}.`,
+  codeLabel: 'Kod',
+  signIn: 'Logga in',
+  resend: 'Skicka ny kod',
+  resendIn: (s: number) => `Skicka ny kod om ${s} s`,
+  changeEmail: 'Byt e-postadress',
+  done: 'Du är inloggad',
+};
+
+/** Sekunder innan "Skicka ny kod" går att trycka på. */
+const RESEND_AFTER = 60;
+
+type Options = {
+  /** Raden om varför; standard är LOGIN_TEXT.why. */
+  reason?: string;
+  /** Efter inloggningen. Utan den stängs arket och snackbaren visas. */
+  onDone?: () => void;
+};
+
+export function makeLoginStep(options: Options = {}): SheetStep {
+  return { title: LOGIN_TEXT.title, render: () => <LoginStep {...options} /> };
+}
+
+function LoginStep({ reason = LOGIN_TEXT.why, onDone }: Options) {
+  const styles = useStyles();
+  const fieldStyles = useCollectionNameStyles();
+  const { scheme } = useTheme();
+  const sheet = useSheet();
+  const snackbar = useSnackbar();
+  const [email, setEmail] = useState('');
+  const [code, setCode] = useState('');
+  const [mode, setMode] = useState<EmailMode | null>(null);
+  const [busy, setBusy] = useState<'apple' | 'email' | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [resendLeft, setResendLeft] = useState(0);
+  const [focused, setFocused] = useState(false);
+
+  useEffect(() => {
+    if (resendLeft <= 0) return;
+    const t = setTimeout(() => setResendLeft((s) => s - 1), 1000);
+    return () => clearTimeout(t);
+  }, [resendLeft]);
+
+  const done = () => {
+    if (onDone) onDone();
+    else sheet.close();
+    snackbar.show({ text: LOGIN_TEXT.done });
+  };
+
+  const fail = (e: unknown) => setError(LOGIN_ERROR_TEXT[e instanceof LoginError ? e.kind : 'unknown']);
+
+  const apple = async () => {
+    setError(null);
+    setBusy('apple');
+    try {
+      if ((await signInWithApple()) === 'signed_in') done();
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+  const validCode = code.length >= CODE_LENGTH.min && code.length <= CODE_LENGTH.max;
+
+  const send = async () => {
+    if (!validEmail) {
+      setError(LOGIN_ERROR_TEXT.invalid_email);
+      return;
+    }
+    setError(null);
+    setBusy('email');
+    try {
+      setMode(await startEmail(email));
+      setCode('');
+      setResendLeft(RESEND_AFTER);
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const resend = async () => {
+    if (!mode) return;
+    setError(null);
+    try {
+      await resendEmail(email, mode);
+      setResendLeft(RESEND_AFTER);
+    } catch (e) {
+      fail(e);
+    }
+  };
+
+  const verify = async () => {
+    if (!mode || !validCode) return;
+    setError(null);
+    setBusy('email');
+    try {
+      await verifyEmail(email, code, mode);
+      done();
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const changeEmail = () => {
+    setMode(null);
+    setCode('');
+    setError(null);
+  };
+
+  return (
+    <SheetContent
+      footer={
+        mode ? (
+          <Button disabled={!validCode || busy !== null} onPress={verify}>
+            {LOGIN_TEXT.signIn}
+          </Button>
+        ) : (
+          <Button disabled={!validEmail || busy !== null} onPress={send}>
+            {LOGIN_TEXT.sendCode}
+          </Button>
+        )
+      }
+    >
+      <Text style={styles.why}>{reason}</Text>
+
+      {mode ? (
+        <View style={styles.block}>
+          <Text style={styles.sent}>{LOGIN_TEXT.codeSent(email.trim())}</Text>
+          <Text style={fieldStyles.label} nativeID="login-code-label">
+            {LOGIN_TEXT.codeLabel}
+          </Text>
+          <TextInput
+            value={code}
+            onChangeText={(t) => setCode(t.replace(/\D/g, '').slice(0, CODE_LENGTH.max))}
+            keyboardType="number-pad"
+            textContentType="oneTimeCode"
+            autoComplete="one-time-code"
+            autoFocus
+            maxLength={CODE_LENGTH.max}
+            returnKeyType="done"
+            onSubmitEditing={verify}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+            selectionColor={fieldStyles.input.color}
+            accessibilityLabelledBy="login-code-label"
+            accessibilityLabel={LOGIN_TEXT.codeLabel}
+            style={[fieldStyles.input, styles.code, focused && fieldStyles.inputFocused]}
+          />
+          {error ? <Text style={styles.error} accessibilityLiveRegion="polite">{error}</Text> : null}
+          <View style={styles.links}>
+            <Pressable onPress={resend} disabled={resendLeft > 0} accessibilityRole="button" hitSlop={spacing.sm}>
+              <Text style={[styles.link, resendLeft > 0 && styles.linkDisabled]}>
+                {resendLeft > 0 ? LOGIN_TEXT.resendIn(resendLeft) : LOGIN_TEXT.resend}
+              </Text>
+            </Pressable>
+            <Pressable onPress={changeEmail} accessibilityRole="button" hitSlop={spacing.sm}>
+              <Text style={styles.link}>{LOGIN_TEXT.changeEmail}</Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : (
+        <View style={styles.block}>
+          <View style={styles.apple}>
+            <AppleAuthentication.AppleAuthenticationButton
+              buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
+              buttonStyle={
+                scheme === 'dark'
+                  ? AppleAuthentication.AppleAuthenticationButtonStyle.WHITE
+                  : AppleAuthentication.AppleAuthenticationButtonStyle.BLACK
+              }
+              cornerRadius={radius.card}
+              style={styles.appleButton}
+              onPress={apple}
+            />
+            {busy === 'apple' ? <ActivityIndicator style={styles.appleBusy} /> : null}
+          </View>
+          <View style={styles.orRow}>
+            <View style={styles.rule} />
+            <Text style={styles.or}>{LOGIN_TEXT.or}</Text>
+            <View style={styles.rule} />
+          </View>
+          <Text style={fieldStyles.label} nativeID="login-email-label">
+            {LOGIN_TEXT.emailLabel}
+          </Text>
+          <TextInput
+            value={email}
+            onChangeText={(t) => {
+              setEmail(t);
+              if (error) setError(null);
+            }}
+            placeholder={LOGIN_TEXT.emailPlaceholder}
+            placeholderTextColor={fieldStyles.placeholder.color}
+            keyboardType="email-address"
+            textContentType="emailAddress"
+            autoComplete="email"
+            autoCapitalize="none"
+            autoCorrect={false}
+            returnKeyType="send"
+            onSubmitEditing={send}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+            selectionColor={fieldStyles.input.color}
+            accessibilityLabelledBy="login-email-label"
+            accessibilityLabel={LOGIN_TEXT.emailLabel}
+            style={[fieldStyles.input, focused && fieldStyles.inputFocused]}
+          />
+          {error ? <Text style={styles.error} accessibilityLiveRegion="polite">{error}</Text> : null}
+        </View>
+      )}
+    </SheetContent>
+  );
+}
+
+const useStyles = makeStyles((t) => ({
+  why: {
+    ...typography.body,
+    color: t.colors.textSecondary,
+    marginBottom: spacing.xl,
+  },
+  block: {
+    gap: spacing.sm,
+  },
+  apple: {
+    justifyContent: 'center',
+  },
+  appleButton: {
+    height: control.fieldHeight,
+    width: '100%',
+  },
+  appleBusy: {
+    position: 'absolute',
+    right: spacing.lg,
+  },
+  orRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    marginVertical: spacing.lg,
+  },
+  rule: {
+    flex: 1,
+    height: 1, // hårlinje, som avdelare i listorna
+    backgroundColor: t.colors.border,
+  },
+  or: {
+    ...typography.label,
+    color: t.colors.textSecondary,
+  },
+  sent: {
+    ...typography.body,
+    color: t.colors.textPrimary,
+    marginBottom: spacing.md,
+  },
+  code: {
+    letterSpacing: spacing.xs,
+  },
+  error: {
+    ...typography.label,
+    fontFamily: fonts.ui400,
+    color: t.colors.textPrimary,
+    marginTop: spacing.xs,
+  },
+  links: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: spacing.md,
+  },
+  link: {
+    ...typography.label,
+    color: t.colors.textPrimary,
+  },
+  linkDisabled: {
+    color: t.colors.textTertiary,
+  },
+}));

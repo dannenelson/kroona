@@ -20,6 +20,7 @@ export const userKeys = {
   saved: (userId: string | null) => ['user', userId, 'saved'] as const,
   collections: (userId: string | null) => ['user', userId, 'collections'] as const,
   follows: (userId: string | null) => ['user', userId, 'follows'] as const,
+  profile: (userId: string | null) => ['user', userId, 'profile'] as const,
 };
 
 const MUTATION_SCOPE = { id: 'userData' };

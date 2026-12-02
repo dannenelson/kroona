@@ -16,9 +16,11 @@ export type SessionState = {
   isAnonymous: boolean;
   /** Sant när en session finns. */
   ready: boolean;
+  /** Kontots e-post (riktiga konton, brief 89). Kan vara en relay-adress från Apple. */
+  email: string | null;
 };
 
-const EMPTY: SessionState = { userId: null, isAnonymous: false, ready: false };
+const EMPTY: SessionState = { userId: null, isAnonymous: false, ready: false, email: null };
 const RETRY_MIN_MS = 5_000;
 const RETRY_MAX_MS = 60_000;
 
@@ -31,9 +33,16 @@ let retryTimer: ReturnType<typeof setTimeout> | null = null;
 
 function setSession(session: Session | null) {
   const next: SessionState = session
-    ? { userId: session.user.id, isAnonymous: !!session.user.is_anonymous, ready: true }
+    ? { userId: session.user.id, isAnonymous: !!session.user.is_anonymous, ready: true, email: session.user.email ?? null }
     : EMPTY;
-  if (next.userId === state.userId && next.isAnonymous === state.isAnonymous && next.ready === state.ready) return;
+  if (
+    next.userId === state.userId &&
+    next.isAnonymous === state.isAnonymous &&
+    next.ready === state.ready &&
+    next.email === state.email
+  ) {
+    return;
+  }
   state = next;
   listeners.forEach((l) => l());
 }
