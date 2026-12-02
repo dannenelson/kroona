@@ -6,3 +6,6 @@ node_modules
 .DS_Store
 **/.DS_Store
 supabase/.temp
+
+# Produktflöden (stora, riktiga filer)
+supabase/feeds/
