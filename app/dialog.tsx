@@ -23,7 +23,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { makeStyles, useTheme, typography, fonts, spacing, radius, iconSize, touchTarget } from '../theme';
 import { useCatalog } from '../lib/db/hooks';
 import { Product } from '../types/product';
-import { askClaude, ClaudeMessage } from '../lib/claudeProxy';
+import { askClaude, ClaudeMessage, DAILY_LIMIT_TEXT, DailyLimitError } from '../lib/claudeProxy';
 import { buildHittaSystemPrompt, SHOW_PRODUCTS_TOOL } from '../lib/kroonaSystemPrompt';
 import ProductGrid from '../components/ProductGrid';
 import TopBar from '../components/TopBar';
@@ -209,7 +209,10 @@ export default function DialogScreen() {
         {
           id,
           role: 'error',
-          text: 'Kunde inte nå dialogen just nu. Kontrollera uppkopplingen och försök igen.',
+          text:
+            err instanceof DailyLimitError
+              ? DAILY_LIMIT_TEXT
+              : 'Kunde inte nå dialogen just nu. Kontrollera uppkopplingen och försök igen.',
         },
       ]);
     } finally {

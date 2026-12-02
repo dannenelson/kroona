@@ -5,9 +5,20 @@
 // Supabase, aldrig i appen. Servern bestämmer modell och max_tokens och släpper
 // bara verktyget show_products.
 //
-// Appen har bara projektets URL och anon-nyckel (EXPO_PUBLIC_SUPABASE_URL,
-// EXPO_PUBLIC_SUPABASE_ANON_KEY). Anon-nyckeln är publik: tills inloggning och
-// hastighetsbegränsning finns (steg C) kan den som har den anropa proxyn.
+// Sedan brief 88 skickas användarens JWT (anonymt eller inloggat konto), och
+// proxyn har ett tak per användare och dygn (429 över taket).
+import { getAccessToken } from './session';
+
+/** Texten i dialogen när dagens tak för frågor är nått (brief 88). */
+export const DAILY_LIMIT_TEXT = 'Du har ställt många frågor i dag. Försök igen i morgon.';
+
+/** Dagens tak för frågor är nått (proxyn svarade 429). */
+export class DailyLimitError extends Error {
+  constructor() {
+    super('daily_limit');
+    this.name = 'DailyLimitError';
+  }
+}
 
 const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
@@ -51,10 +62,14 @@ export async function askClaude({
     throw new Error('Saknar EXPO_PUBLIC_SUPABASE_URL eller EXPO_PUBLIC_SUPABASE_ANON_KEY — kolla .env');
   }
 
+  // Användarens token; skapar en anonym session om den saknas.
+  const accessToken = await getAccessToken();
+  if (!accessToken) throw new Error('Ingen session (inget nät?)');
+
   const res = await fetch(`${SUPABASE_URL}/functions/v1/claude-proxy`, {
     method: 'POST',
     headers: {
-      Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+      Authorization: `Bearer ${accessToken}`,
       apikey: SUPABASE_ANON_KEY,
       'content-type': 'application/json',
     },
@@ -67,6 +82,7 @@ export async function askClaude({
     }),
   });
 
+  if (res.status === 429) throw new DailyLimitError();
   if (!res.ok) {
     const errBody = await res.text().catch(() => '');
     throw new Error(`Claude API-fel (${res.status}): ${errBody}`);
