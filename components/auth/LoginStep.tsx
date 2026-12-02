@@ -259,9 +259,9 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.textSecondary,
     marginBottom: spacing.xl,
   },
-  block: {
-    gap: spacing.sm,
-  },
+  // Inget gap i blocket: avstånden står på elementen (etikett 8 till fältet,
+  // fält 12 till knappen), som i Skapa samling (brief 92-rättelse).
+  block: {},
   orRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -289,7 +289,7 @@ const useStyles = makeStyles((t) => ({
     ...typography.label,
     fontFamily: fonts.ui400,
     color: t.colors.textPrimary,
-    marginTop: spacing.xs,
+    marginTop: spacing.sm,
   },
   links: {
     flexDirection: 'row',
