@@ -1,6 +1,6 @@
 # Kroona — Process
 
-*Hur vi arbetar, på en sida. Ändras sällan. Planen (`plan.md`) säger vad vi gör, det här säger hur. Senast: 2026-11-18.*
+*Hur vi arbetar, på en sida. Ändras sällan. Planen (`plan.md`) säger vad vi gör, det här säger hur. Senast: 2026-12-02.*
 
 ## Flödet
 **Krav → Design → UX → Kod → Besiktning.** Ett steg i taget, och varje steg har en granskning innan nästa startar.
@@ -16,6 +16,17 @@
 **Skärmar före komponenter.** Look och känsla designas på hela skärmar med riktiga foton och godkänns visuellt av Daniel innan basskomponenter byggs i kod (lärdom från brief 03, 2026-11-18).
 
 Före pilotdemot: en samlad granskning av hela appen (säkerhet, tillgänglighet, kod), med Ultracode eller motsvarande. Inte tidigare.
+
+## Ny tråd: uppstart (2026-12-02)
+Varje ny tråd i Claude-projektet börjar utan kontakt med repot. Claude kör därför den här rutinen först, innan något annat, och Daniel godkänner bara åtkomstfrågan:
+
+1. **Be om åtkomst** till `~/Documents/Cursor/kroona` (Daniel godkänner prompten).
+2. **Git-läge:** `git status -sb` och `git log --oneline -10`. Oskickade ändringar? Senaste commit?
+3. **Var vi är:** `docs/plan.md` (Nu och Fas 0.5-tabellen) och den senaste briefen och rapporten i `docs/briefs/` (högsta nummer).
+4. **Vid kod- eller databasarbete även:** `supabase/migrations/` och `lib/db/`.
+5. **Rapportera på 3–5 rader:** senaste commit, senaste brief, aktivt steg och avvikelser (t.ex. att planen eller projektets kopior ligger efter repot). Vänta på Daniels OK innan arbetet börjar.
+
+Repot är master. Projektets kopior i Claude kan ligga efter, så Claude läser repot när de skiljer sig.
 
 ## Spelregler
 1. **Ett mål per session.** Sväller det, delar vi upp det.
