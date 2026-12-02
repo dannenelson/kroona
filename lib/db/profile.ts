@@ -30,24 +30,39 @@ export function useOwnProfile() {
   return isAnonymous ? null : (query.data ?? null);
 }
 
-export type ConfirmHandleResult = 'ok' | 'taken' | 'invalid' | 'failed';
+/** Svaret från kontrollen av handle (databasfunktionen handle_available). */
+export type HandleCheck = 'ok' | 'taken' | 'invalid' | 'length';
 
-/** Bekräftar handle och gör profilen publik (handle-arket, brief 89). */
-export function useConfirmHandle() {
+/** Är handle ledigt för den inloggade? Fel eller inget nät ger null. */
+export async function checkHandle(handle: string): Promise<HandleCheck | null> {
+  const { data, error } = await supabase.rpc('handle_available', { p_handle: handle });
+  return error ? null : (data as HandleCheck);
+}
+
+/** Byter handle och gör profilen publik/privat. Hålls ihop med cachen för profilen. */
+export function useProfileActions() {
   const { userId } = useSession();
   const queryClient = useQueryClient();
-  return async (handle: string): Promise<ConfirmHandleResult> => {
+  const refresh = () => queryClient.invalidateQueries({ queryKey: userKeys.profile(userId) });
+
+  /** 'ok', 'taken' (unik krock i databasen), 'invalid' eller 'failed'. */
+  const updateHandle = async (handle: string): Promise<'ok' | 'taken' | 'invalid' | 'failed'> => {
     if (!userId) return 'failed';
     if (!HANDLE_PATTERN.test(handle)) return 'invalid';
-    const { error } = await supabase.from('profiles').update({ handle, is_public: true }).eq('id', userId);
-    if (error) {
-      if (error.code === '23505') return 'taken'; // unique
-      if (error.code === '23514') return 'invalid'; // check
-      return 'failed';
-    }
-    await queryClient.invalidateQueries({ queryKey: userKeys.profile(userId) });
+    const { error } = await supabase.from('profiles').update({ handle }).eq('id', userId);
+    if (error) return error.code === '23505' ? 'taken' : error.code === '23514' ? 'invalid' : 'failed';
+    await refresh();
     return 'ok';
   };
+
+  const setPublic = async (isPublic: boolean): Promise<boolean> => {
+    if (!userId) return false;
+    const { error } = await supabase.from('profiles').update({ is_public: isPublic }).eq('id', userId);
+    if (!error) await refresh();
+    return !error;
+  };
+
+  return { updateHandle, setPublic };
 }
 
 /** Texterna för namnet överst på Profil och på Hem (brief 89–90); går att byta här. */

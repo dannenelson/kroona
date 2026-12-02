@@ -18,6 +18,9 @@ import { GroupedRow, GroupedSection } from '../components/GroupedList';
 import { useSnackbar } from '../components/Snackbar';
 import { useSession } from '../lib/session';
 import { deleteAccount } from '../lib/auth';
+import { useOwnProfile, useProfileActions } from '../lib/db/profile';
+import { useSheet } from '../components/Sheet';
+import { makeHandleEditStep } from '../components/auth/HandleEditStep';
 
 const APPEARANCE: { value: ThemePreference; label: string; icon?: 'sun' | 'moon'; text?: string }[] = [
   { value: 'light', label: 'Ljust', icon: 'sun' },
@@ -28,6 +31,14 @@ const APPEARANCE: { value: ThemePreference; label: string; icon?: 'sun' | 'moon'
 /** Konto (brief 90): radera med bekräftelse. Texterna går att byta här. */
 const ACCOUNT_TEXT = {
   section: 'Konto',
+  /** Publik profil och användarnamn (brief 91), bara riktiga konton. */
+  publicProfile: 'Publik profil',
+  publicHint: 'Andra kan se ditt namn, ditt användarnamn och dina publika samlingar.',
+  privateHint: 'Bara du ser dina samlingar, även de som är märkta Publik.',
+  handle: 'Användarnamn',
+  nowPublic: 'Din profil är publik',
+  nowPrivate: 'Din profil är privat',
+  toggleFailed: 'Det gick inte att ändra. Kontrollera uppkopplingen och försök igen.',
   cancel: 'Avbryt',
   confirm: 'Radera',
   failed: 'Det gick inte att radera. Kontrollera uppkopplingen och försök igen.',
@@ -68,6 +79,19 @@ export default function SettingsScreen() {
   const { isAnonymous } = useSession();
   const [deleting, setDeleting] = useState(false);
   const account = isAnonymous ? ACCOUNT_TEXT.guest : ACCOUNT_TEXT.account;
+  const profile = useOwnProfile();
+  const { setPublic } = useProfileActions();
+  const sheet = useSheet();
+  const [publicDraft, setPublicDraft] = useState<boolean | null>(null);
+  const isPublic = publicDraft ?? profile?.isPublic ?? false;
+
+  // Publik eller privat profil (brief 91): visas direkt, återställs om det inte sparades.
+  const togglePublic = async (on: boolean) => {
+    setPublicDraft(on);
+    const ok = await setPublic(on);
+    setPublicDraft(null);
+    snackbar.show({ text: ok ? (on ? ACCOUNT_TEXT.nowPublic : ACCOUNT_TEXT.nowPrivate) : ACCOUNT_TEXT.toggleFailed });
+  };
 
   // Radera konto (brief 90): på riktigt, efter en tydlig bekräftelse.
   const confirmDelete = () => {
@@ -129,7 +153,23 @@ export default function SettingsScreen() {
           <GroupedSection title="Om">
             <GroupedRow label="Version" value={version} />
           </GroupedSection>
-          <GroupedSection title={ACCOUNT_TEXT.section}>
+          {!isAnonymous && profile ? (
+            <GroupedSection
+              title={ACCOUNT_TEXT.section}
+              footer={isPublic ? ACCOUNT_TEXT.publicHint : ACCOUNT_TEXT.privateHint}
+            >
+              <GroupedRow
+                label={ACCOUNT_TEXT.publicProfile}
+                trailing={<Toggle accessibilityLabel={ACCOUNT_TEXT.publicProfile} value={isPublic} onValueChange={togglePublic} />}
+              />
+              <GroupedRow
+                label={ACCOUNT_TEXT.handle}
+                value={profile.handle ? `@${profile.handle}` : undefined}
+                onPress={() => sheet.open(makeHandleEditStep(profile.handle ?? ''))}
+              />
+            </GroupedSection>
+          ) : null}
+          <GroupedSection title={!isAnonymous && profile ? undefined : ACCOUNT_TEXT.section}>
             <GroupedRow icon="trash" label={account.row} onPress={deleting ? undefined : confirmDelete} />
           </GroupedSection>
 

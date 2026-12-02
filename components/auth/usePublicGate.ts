@@ -2,13 +2,13 @@
 // och 5). Används av Skapa och Redigera samling:
 // - `requestPublic`: en gäst som väljer Publik får inloggningsarket (med en rad
 //   om varför). Efter inloggningen tillbaka till steget, och valet är Publik.
-// - `beforeSavePublic`: första gången ett riktigt konto sparar något publikt
-//   bekräftas handle ("Så här syns du"); sedan sparas det. Bara en gång,
-//   eftersom bekräftelsen gör profilen publik.
+// - `beforeSavePublic`: sparar ett riktigt konto med privat profil något
+//   publikt visas först "Gör profilen publik" (brief 91), som gör profilen
+//   publik; sedan sparas det.
 import { useQueryClient } from '@tanstack/react-query';
 import { useSheet } from '../Sheet';
 import { LOGIN_TEXT, makeLoginStep } from './LoginStep';
-import { makeHandleStep } from './HandleStep';
+import { makePublishProfileStep } from './PublishProfileStep';
 import { supabase } from '../../lib/supabase';
 import { fetchOwnProfile } from '../../lib/db/profile';
 import { userKeys } from '../../lib/db/userHooks';
@@ -50,7 +50,7 @@ export function usePublicGate() {
       save();
       return;
     }
-    sheet.push(makeHandleStep(profile, save));
+    sheet.push(makePublishProfileStep(profile, save));
   };
 
   return { requestPublic, beforeSavePublic };

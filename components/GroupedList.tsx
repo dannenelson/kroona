@@ -3,11 +3,11 @@
 // raderna, rader minst 44 höga. Valfri sektionsrubrik ovanför gruppen.
 import { Children, Fragment, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { makeStyles, useTheme, typography, spacing, radius, touchTarget, iconSize } from '../theme';
+import { makeStyles, useTheme, typography, fonts, spacing, radius, touchTarget, iconSize } from '../theme';
 import Icon, { type IconName } from './Icon';
 
-/** En grupp rader, med valfri rubrik ("Utseende", "Notiser" …). */
-export function GroupedSection({ title, children }: { title?: string; children: ReactNode }) {
+/** En grupp rader, med valfri rubrik ("Utseende", "Notiser" …) och hjälptext under (brief 91). */
+export function GroupedSection({ title, footer, children }: { title?: string; footer?: string; children: ReactNode }) {
   const styles = useStyles();
   const rows = Children.toArray(children).filter(Boolean);
   return (
@@ -25,6 +25,7 @@ export function GroupedSection({ title, children }: { title?: string; children: 
           </Fragment>
         ))}
       </View>
+      {footer ? <Text style={styles.sectionFooter}>{footer}</Text> : null}
     </View>
   );
 }
@@ -75,6 +76,12 @@ const useStyles = makeStyles((t) => ({
   },
   sectionTitle: {
     ...typography.label,
+    color: t.colors.textSecondary,
+    paddingHorizontal: spacing.screenMargin + spacing.lg,
+  },
+  sectionFooter: {
+    ...typography.label,
+    fontFamily: fonts.ui400,
     color: t.colors.textSecondary,
     paddingHorizontal: spacing.screenMargin + spacing.lg,
   },
