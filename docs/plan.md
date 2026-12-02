@@ -75,6 +75,9 @@ Fas 0-demot (nuvarande app) räcker för att visa en pilotpartner. Fas 0.5 är i
 - `ProductGrid` lägger varannan produkt i varje kolumn (inte kortaste kolumn, som Följers masonry).
 - Fem produkter har tillfälligt långa testnamn (`// TESTDATA` i `data/products.ts`).
 - Expo Gos lagring delas mellan utvecklingsservrar: testdata och temaval från tester kan synas i Daniels app (rensas efter varje test).
+- `data/ideas.ts` hämtar sina bilder ur `productImages.ts`, så alla 20 lokala dummybilder följer fortfarande med i appen. Idékorten kan ta bilderna från Storage (`catalog`), och då kan `assets/dummy/products/` tas bort ur appen. (Fynd brief 87, 2026-12-01.)
+- Vyn `product_cards` används inte av appen sedan brief 87, eftersom korten byggs ur produkter och erbjudanden. Ta bort eller gör om den i steg D.
+- Produkter sorteras på slug som tal (1–20). Det fungerar bara med dummykatalogen och behöver en riktig sortering i Fas 1.
 
 ## Senare — Fas 1 och framåt (byggs inte i Fas 0)
 Supabase-projekt och schema (collections, collection_items, follows) · konton · följa andra användare och Profildetalj · riktig personalisering · tracking och provision · första riktiga återförsäljaren · admin för handlare · DPP
