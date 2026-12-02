@@ -36,13 +36,12 @@ const FACIT: Record<string, number> = {
   collection_items: 61,
 };
 /**
- * Sedan brief 88 skapar appen ett anonymt konto (profil) per installation, med
- * egna samlingar. Facit gäller bara seedens rader: profilerna för konton som
- * inte är anonyma (påhittade personer och portalmedlemmar) och samlingarna
- * som inte ägs av ett anonymt konto. Från brief 89 finns även riktiga
- * permanenta konton; då behöver facit avgränsas på seedens e-postdomän.
+ * Sedan brief 88 skapar appen ett anonymt konto (profil) per installation, och
+ * sedan brief 89 kan det bli ett riktigt konto. Facit gäller bara seedens
+ * rader: konton på seedens e-postdomän (påhittade personer och
+ * portalmedlemmar) och samlingar som inte ägs av appens användare.
  */
-const SEED_USER = `(select id from auth.users where not is_anonymous)`;
+const SEED_USER = `(select id from auth.users where email like '%@${TEST_DOMAIN}' and email not like 'verify-%')`;
 const SEEDED_ONLY: Record<string, string> = {
   profiles: ` where id in ${SEED_USER}`,
   collections: ` where owner_user_id is null or owner_user_id in ${SEED_USER}`,
@@ -71,12 +70,114 @@ async function createTestUser(admin: SupabaseClient, tag: string) {
   return { id: data.user.id, email, password };
 }
 
+/** Ett anonymt testkonto med egen klient. */
+async function newGuest() {
+  const client = createClient(env.url, env.anonKey, noSession);
+  const { data, error } = await client.auth.signInAnonymously();
+  if (error || !data.user || !data.session) throw new Error(`Anonymt konto: ${error?.message}`);
+  return { client, id: data.user.id, token: data.session.access_token };
+}
+
+async function checkPermanentAccounts(admin: SupabaseClient, productId: string) {
+  const ids: string[] = [];
+  try {
+    // Gäst: inget publikt, varken samling eller profil.
+    const guest = await newGuest();
+    ids.push(guest.id);
+    const publicInsert = await guest.client.from('collections').insert({ name: 'Publik (kontroll)', owner_user_id: guest.id, visibility: 'public' });
+    report(denied(publicInsert.error), 'en gäst kan inte skapa en publik samling', publicInsert.error?.code ?? 'accepterades');
+    const own = await guest.client.from('collections').insert({ name: 'Privat (kontroll)', owner_user_id: guest.id }).select('id').single();
+    const publicUpdate = await guest.client.from('collections').update({ visibility: 'public' }).eq('id', own.data?.id ?? '');
+    report(denied(publicUpdate.error), 'en gäst kan inte göra sin samling publik', publicUpdate.error?.code ?? 'accepterades');
+    const publicProfile = await guest.client.from('profiles').update({ is_public: true }).eq('id', guest.id);
+    report(denied(publicProfile.error), 'en gäst kan inte göra sin profil publik', publicProfile.error?.code ?? 'accepterades');
+
+    // Gästen blir riktig (e-posten bekräftad): samma id, namn och handle från e-posten.
+    const email = `verify-upgrade-${randomBytes(3).toString('hex')}@${TEST_DOMAIN}`;
+    const upgraded = await admin.auth.admin.updateUserById(guest.id, { email, email_confirm: true });
+    report(!upgraded.error && upgraded.data.user?.is_anonymous === false, 'en gäst blir ett riktigt konto med samma id', upgraded.error?.message ?? '');
+    const profile = (await admin.from('profiles').select('name, handle').eq('id', guest.id).single()).data as { name: string; handle: string | null } | null;
+    report(
+      profile?.name === email.split('@')[0] && /^verifyupgrade[a-f0-9]{6}$/.test(profile.handle ?? ''),
+      'namn och handle sätts från e-posten',
+      JSON.stringify(profile),
+    );
+    await admin.auth.admin.updateUserById(guest.id, { user_metadata: { full_name: 'Åsa Öberg' } });
+    const named = (await admin.from('profiles').select('name, handle').eq('id', guest.id).single()).data as { name: string; handle: string } | null;
+    report(named?.name === 'Åsa Öberg' && /^asaoberg\d*$/.test(named.handle), 'Apples namn ersätter namnet från e-posten', JSON.stringify(named));
+
+    // Ett konto som bara har en relay-adress från Apple får inget namn eller handle därifrån.
+    const relayGuest = await newGuest();
+    ids.push(relayGuest.id);
+    await admin.auth.admin.updateUserById(relayGuest.id, { email: `verify${randomBytes(3).toString('hex')}@privaterelay.appleid.com`, email_confirm: true });
+    const relay = (await admin.from('profiles').select('name, handle').eq('id', relayGuest.id).single()).data as { name: string; handle: string } | null;
+    report(relay?.name === '' && /^kroona\d*$/.test(relay.handle), 'inget namn eller handle från en relay-adress', JSON.stringify(relay));
+
+    // Ihopslagning: en ny gäst med sparat, följning och en lista med samma namn
+    // som en av målkontots slås ihop med det riktiga kontot ovan.
+    const target = guest;
+    await admin.from('collections').insert({ name: 'Bastu', owner_user_id: target.id });
+    await admin.from('saved_products').insert({ user_id: target.id, product_id: productId });
+    const signedIn = createClient(env.url, env.anonKey, noSession);
+    const link = await admin.auth.admin.generateLink({ type: 'magiclink', email });
+    const otp = (link.data.properties as { email_otp?: string } | null)?.email_otp ?? '';
+    const session = await signedIn.auth.verifyOtp({ email, token: otp, type: 'email' });
+    report(!session.error && session.data.user?.id === target.id, 'kan logga in på det riktiga kontot med kod', session.error?.message ?? '');
+
+    const second = await newGuest();
+    ids.push(second.id);
+    const { data: products } = await admin.from('products').select('id').limit(2);
+    const [p1, p2] = (products as { id: string }[]).map((p) => p.id);
+    await second.client.from('saved_products').insert([{ user_id: second.id, product_id: productId }, { user_id: second.id, product_id: p2 === productId ? p1 : p2 }]);
+    const bastu = await second.client.from('collections').insert({ name: 'Bastu', owner_user_id: second.id }).select('id').single();
+    await second.client.from('collection_items').insert({ collection_id: bastu.data!.id, product_id: productId });
+    const area = (await admin.from('areas').select('id').limit(1).single()).data as { id: string };
+    await second.client.from('follows').insert({ user_id: second.id, target_type: 'area', target_id: area.id });
+
+    const callMerge = (bearer: string, guestToken: string) =>
+      fetch(`${env.url}/functions/v1/merge-guest`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${bearer}`, apikey: env.anonKey, 'content-type': 'application/json' },
+        body: JSON.stringify({ guest_access_token: guestToken }),
+      });
+    const swapped = await callMerge(second.token, session.data.session!.access_token);
+    report(swapped.status === 400, 'merge-guest avvisar ombytta roller (riktigt konto som gäst)', `${swapped.status}`);
+    const forged = await callMerge(session.data.session!.access_token, 'inte-en-token');
+    report(forged.status === 401, 'merge-guest avvisar en ogiltig gäst-token', `${forged.status}`);
+    const merged = await callMerge(session.data.session!.access_token, second.token);
+    report(merged.status === 200, 'merge-guest slår ihop gästen', `${merged.status}`);
+
+    const saved = await count(`select count(*)::int as n from public.saved_products where user_id = '${target.id}'`);
+    report(saved === 2, 'sparat läggs ihop utan dubbletter', `${saved} av 2`);
+    const lists = (await pg().query<{ name: string; items: number }>(
+      `select c.name, (select count(*)::int from public.collection_items i where i.collection_id = c.id) as items
+       from public.collections c where owner_user_id = $1 and name like 'Bastu%' order by created_at`,
+      [target.id],
+    )).rows;
+    report(
+      lists.map((l) => `${l.name}:${l.items}`).join(',') === 'Bastu:0,Bastu 2:1',
+      'gästens lista flyttas med innehåll, namnkrock får " 2"',
+      lists.map((l) => `${l.name}:${l.items}`).join(','),
+    );
+    const followsArea = await count(`select count(*)::int as n from public.follows where user_id = '${target.id}' and target_type = 'area'`);
+    report(followsArea === 1, 'följningar läggs ihop');
+    const guestLeft = await count(`select count(*)::int as n from auth.users where id = '${second.id}'`);
+    report(guestLeft === 0, 'gästkontot tas bort');
+  } finally {
+    for (const id of ids) await admin.auth.admin.deleteUser(id).catch(() => undefined);
+  }
+}
+
+let pgClient: Client | null = null;
+const pg = () => pgClient!;
+const count = async (sql: string) => (await pg().query<{ n: number }>(sql)).rows[0].n;
+
 async function main() {
-  const pg = new Client(dbConfig);
-  await pg.connect();
+  pgClient = new Client(dbConfig);
+  await pgClient.connect();
+  const pg = pgClient;
   const admin = createClient(env.url, env.secretKey, noSession);
   const anon = createClient(env.url, env.anonKey, noSession);
-  const count = async (sql: string) => (await pg.query<{ n: number }>(sql)).rows[0].n;
 
   // --- Antal rader mot facit ----------------------------------------------
   console.log('Antal rader');
@@ -244,9 +345,13 @@ async function main() {
       report(Number(leftovers) === 0, 'raderat konto lämnar inga rader kvar');
     }
     const trigger = await count(
-      `select count(*)::int as n from pg_trigger where tgname = 'on_auth_user_created' and tgrelid = 'auth.users'::regclass`,
+      `select count(*)::int as n from pg_trigger where tgname in ('on_auth_user_created', 'on_auth_user_upgraded') and tgrelid = 'auth.users'::regclass`,
     );
-    report(trigger === 1, 'triggern på auth.users finns');
+    report(trigger === 2, 'triggrarna på auth.users finns');
+
+    // --- Riktigt konto och ihopslagning (brief 89) ---------------------------
+    console.log('\nRiktigt konto (brief 89)');
+    await checkPermanentAccounts(admin, productId);
 
     // --- Constraints (i en transaktion som rullas tillbaka) ------------------
     console.log('\nConstraints');

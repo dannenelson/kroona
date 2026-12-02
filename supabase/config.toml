@@ -7,3 +7,8 @@ project_id = "kroona"
 # JWT-verifiering på (Supabase-standard): bara anrop med giltig anon-nyckel
 # eller session-token når funktionen.
 verify_jwt = true
+
+[functions.merge-guest]
+# Brief 89: verifierar själv båda användarna med getUser (inloggad i
+# Authorization, gästen i body). JWT-verifiering på även här.
+verify_jwt = true
