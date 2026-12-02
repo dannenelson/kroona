@@ -495,6 +495,9 @@ Det här tillkom när modellen blev tabeller. Grundregeln var att allt appen vis
 | Profil | `handle` med formatet `^[a-z0-9]{2,30}$`. Triggern `private.handle_user_upgrade` på `auth.users` fyller namn och handle när kontot blir riktigt (Apples namn, annars delen före @, aldrig från en relay-adress) så länge profilen inte är publik (brief 89) | Handle genereras och bekräftas en gång när något görs publikt (beslut 5) |
 | Ihopslagning | `public.merge_guest` (bara service role) och Edge Function `merge-guest`, som verifierar båda användarnas JWT (brief 89) | Gäst som loggar in på ett befintligt konto (beslut 4) |
 | Radera konto | Edge Function `delete-account` (användaren ur JWT:n, `auth.admin.deleteUser`). Triggrar på `profiles` och `collections` tar bort andras följningar av en raderad person eller samling, eftersom `follows.target_id` saknar foreign key (brief 90) | Inga rader kvar efter radering (beslut 7) |
+| Samling, Följning | Restriktiva regler: en gäst (`is_anonymous`) kan inte skapa rader i `collections` och inte följa `person`. Befintliga listor kan ändras och tas bort (brief 91) | Egna listor och att följa personer kräver konto (beslut 3, ändrat) |
+| Samling | Regeln för läsning: en samling märkt Publik som ägs av en användare syns för andra bara när ägarens profil är publik (`private.profile_is_public`). Inställningen på samlingen ligger kvar (brief 91) | Privat profil, 0.5-varianten av spec-forslag H3 |
+| Profil | `handle_set_by_user` (sätts när användaren själv ändrar handle; då fylls det aldrig om automatiskt) och `public.handle_available(text)` → `ok` · `taken` · `invalid` · `length`, bara för inloggade (brief 91) | Handle i Inställningar med kontroll medan man skriver |
 
 Hjälp- och triggerfunktioner ligger i schemat `private`, som inte nås via API:t.
 
