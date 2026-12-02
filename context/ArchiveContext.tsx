@@ -2,6 +2,7 @@
 // Lokalt på enheten i Fas 0; synk mellan enheter är Fas 1+.
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { onLocalReset } from '../lib/localData';
 import {
   ARCHIVE_STORAGE_KEY,
   LEGACY_RECENT_KEY,
@@ -76,6 +77,8 @@ export function ArchiveProvider({ children }: { children: ReactNode }) {
   const saveDialog = useCallback((dialog: ArchivedDialog) => setEntries((prev) => withDialog(prev, dialog)), []);
   const remove = useCallback((id: string) => setEntries((prev) => prev.filter((e) => e.id !== id)), []);
   const clear = useCallback(() => setEntries([]), []);
+  // Utloggning och radering (brief 90) rensar arkivet på enheten.
+  useEffect(() => onLocalReset(clear), [clear]);
   const getDialog = useCallback(
     (id: string) => entries.find((e): e is ArchivedDialog => e.kind === 'dialog' && e.id === id),
     [entries],

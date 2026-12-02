@@ -4,7 +4,8 @@
 // Inställningar); Hjälp har ingen sida än och visar en platshållare.
 // Brief 89: en gäst ser en neutral personikon, "Gäst" och raden "Logga in"
 // överst; ett riktigt konto ser sitt namn, @handle och sin e-post.
-import { Text, View } from 'react-native';
+import { useState } from 'react';
+import { Alert, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, typography, spacing, profileAvatar } from '../theme';
@@ -12,6 +13,8 @@ import { useSession } from '../lib/session';
 import { useOwnProfile } from '../lib/db/profile';
 import { useSheet } from '../components/Sheet';
 import { makeLoginStep } from '../components/auth/LoginStep';
+import { useSnackbar } from '../components/Snackbar';
+import { signOut } from '../lib/auth';
 import { useSavedProducts } from '../context/SavedProductsContext';
 import { useFollowedCollections } from '../context/FollowedCollectionsContext';
 import { useFollowedPeople } from '../context/FollowedPeopleContext';
@@ -39,6 +42,27 @@ export default function MeScreen() {
   const guest = isAnonymous || !profile;
   const name = guest ? PROFILE_TEXT.guest : profile.name || PROFILE_TEXT.noName;
   const initial = name.trim().charAt(0).toUpperCase();
+  const snackbar = useSnackbar();
+  const [signingOut, setSigningOut] = useState(false);
+
+  // Logga ut (brief 90): bara riktiga konton, efter en kort bekräftelse.
+  const confirmSignOut = () =>
+    Alert.alert(PROFILE_TEXT.signOutTitle, PROFILE_TEXT.signOutMessage, [
+      { text: PROFILE_TEXT.cancel, style: 'cancel' },
+      {
+        text: PROFILE_TEXT.signOut,
+        style: 'destructive',
+        onPress: async () => {
+          setSigningOut(true);
+          try {
+            await signOut();
+            snackbar.show({ text: PROFILE_TEXT.signedOut });
+          } finally {
+            setSigningOut(false);
+          }
+        },
+      },
+    ]);
 
   return (
     <View style={styles.container}>
@@ -84,6 +108,11 @@ export default function MeScreen() {
               onPress={() => router.push({ pathname: '/placeholder', params: { title: 'Hjälp' } })}
             />
           </GroupedSection>
+          {!isAnonymous && profile ? (
+            <GroupedSection>
+              <GroupedRow icon="log-out" label={PROFILE_TEXT.signOut} onPress={signingOut ? undefined : confirmSignOut} />
+            </GroupedSection>
+          ) : null}
         </View>
       </Reanimated.ScrollView>
       <ScreenTop title={name} scrollY={scrollY} threshold={NAME_THRESHOLD} />
@@ -97,6 +126,11 @@ const PROFILE_TEXT = {
   /** Riktigt konto utan namn (Apple med dold e-post och utan namn). */
   noName: 'Kroona-användare',
   signIn: 'Logga in',
+  signOut: 'Logga ut',
+  signOutTitle: 'Logga ut?',
+  signOutMessage: 'Det du sparat finns kvar i ditt konto. Dialoger och sökningar på den här enheten tas bort.',
+  cancel: 'Avbryt',
+  signedOut: 'Du är utloggad',
 };
 
 function Stat({ value, label }: { value: number; label: string }) {

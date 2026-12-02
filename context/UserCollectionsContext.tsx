@@ -20,6 +20,7 @@ import {
   updateOwnCollection,
 } from '../lib/db/userData';
 import { userKeys, useUserMutation, useUserQuery } from '../lib/db/userHooks';
+import { onLocalReset } from '../lib/localData';
 
 /** Senast öppnade egna samling (brief 43, hyllan "Fortsätt där du var" på Hem). */
 const LAST_OPENED_KEY = '@kroona/lastOpenedCollection';
@@ -81,6 +82,16 @@ export function UserCollectionsProvider({ children }: { children: React.ReactNod
       })
       .catch((error) => console.warn('Kunde inte läsa senast öppnade samling', error));
   }, []);
+
+  // Utloggning och radering (brief 90): senast öppnade samling hör till kontot.
+  useEffect(
+    () =>
+      onLocalReset(() => {
+        setLastOpenedId(null);
+        setLastOpenedAt(0);
+      }),
+    [],
+  );
 
   const create = useUserMutation(userKeys.collections, userId, NONE, {
     run: (uid, c: UserCollection) => createOwnCollection(uid, c),

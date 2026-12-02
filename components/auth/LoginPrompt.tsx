@@ -11,6 +11,7 @@ import Button from '../Button';
 import { useSheet } from '../Sheet';
 import { makeLoginStep } from './LoginStep';
 import { useSession } from '../../lib/session';
+import { onLocalReset } from '../../lib/localData';
 
 const DISMISSED_KEY = '@kroona/loginPromptDismissed';
 
@@ -36,6 +37,8 @@ export default function LoginPrompt({ hasContent, style }: { hasContent: boolean
       .then((v) => setDismissed(v === '1'))
       .catch(() => setDismissed(false));
   }, []);
+  // Ny gäst efter utloggning eller radering (brief 90): frågan kan visas igen.
+  useEffect(() => onLocalReset(() => setDismissed(false)), []);
 
   if (!isAnonymous || !hasContent || dismissed !== false) return null;
 

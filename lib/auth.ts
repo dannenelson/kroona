@@ -14,6 +14,8 @@ import * as Crypto from 'expo-crypto';
 import type { AuthError } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 import { queryClient } from './db/hooks';
+import { resetLocalData } from './localData';
+import { getAccessToken } from './session';
 
 /** Felen arket visar (avbrutet av användaren visas inte). */
 export type LoginErrorKind = 'code' | 'invalid_email' | 'rate_limit' | 'network' | 'apple' | 'unknown';
@@ -207,3 +209,46 @@ export async function verifyEmail(email: string, code: string, mode: EmailMode):
 
 /** Koden är 6–8 siffror (längden styrs av projektets inställning). */
 export const CODE_LENGTH = { min: 6, max: 8 } as const;
+
+// ---------------------------------------------------------------------------
+// Logga ut och radera konto (brief 90; fas05-datamodell, Del 2, beslut 7–8)
+// ---------------------------------------------------------------------------
+
+/**
+ * Efter utloggning eller radering: lokal data och användarcachen bort, och en
+ * ny anonym session (session.ts skapar den vid SIGNED_OUT). Den nya gästen får
+ * förvalt följda av databasen.
+ */
+async function startOverAsGuest(): Promise<void> {
+  await resetLocalData();
+  queryClient.removeQueries({ queryKey: ['user'] });
+  queryClient.removeQueries({ queryKey: ['importLocal'] });
+  await getAccessToken();
+}
+
+/** Loggar ut på den här enheten (övriga enheter förblir inloggade). */
+export async function signOut(): Promise<void> {
+  await supabase.auth.signOut({ scope: 'local' });
+  await startOverAsGuest();
+}
+
+/**
+ * Raderar kontot (riktigt eller gäst) med all data, via Edge Function
+ * delete-account som läser användaren ur JWT:n. Kastar LoginError om det inte
+ * gick; då har inget rensats.
+ */
+export async function deleteAccount(): Promise<void> {
+  const { data } = await supabase.auth.getSession();
+  const access = data.session?.access_token;
+  if (!access) throw new LoginError('network');
+  const res = await fetch(`${process.env.EXPO_PUBLIC_SUPABASE_URL}/functions/v1/delete-account`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${access}`, apikey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '' },
+  }).catch((e) => {
+    throw new LoginError('network', e);
+  });
+  if (!res.ok) throw new LoginError('unknown', `delete-account ${res.status}`);
+  // Användaren finns inte längre; utloggningen rensar bara sessionen på enheten.
+  await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+  await startOverAsGuest();
+}
