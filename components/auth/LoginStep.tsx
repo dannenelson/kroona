@@ -174,7 +174,7 @@ function LoginStep({ reason = LOGIN_TEXT.why, onDone }: Options) {
             style={[fieldStyles.input, styles.code, focused && fieldStyles.inputFocused]}
           />
           {error ? <Text style={styles.error} accessibilityLiveRegion="polite">{error}</Text> : null}
-          <Button size="medium" stretch disabled={!validCode || busy !== null} onPress={verify} style={styles.action}>
+          <Button size="medium" disabled={!validCode || busy !== null} onPress={verify} style={styles.action}>
             {LOGIN_TEXT.signIn}
           </Button>
           <View style={styles.links}>
@@ -191,7 +191,7 @@ function LoginStep({ reason = LOGIN_TEXT.why, onDone }: Options) {
       ) : (
         <View style={styles.block}>
           {/* Apples egen knapp (brief 92): systemet skriver "Fortsätt med Apple" på
-              enhetens språk. Svart i ljust tema, vit i mörkt, pill i medium-höjd. */}
+              enhetens språk. Svart i ljust tema, vit i mörkt, pill, fast bredd. */}
           <AppleAuthentication.AppleAuthenticationButton
             buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
             buttonStyle={
@@ -199,7 +199,7 @@ function LoginStep({ reason = LOGIN_TEXT.why, onDone }: Options) {
                 ? AppleAuthentication.AppleAuthenticationButtonStyle.WHITE
                 : AppleAuthentication.AppleAuthenticationButtonStyle.BLACK
             }
-            cornerRadius={control.mediumHeight / 2}
+            cornerRadius={control.appleButtonHeight / 2}
             style={styles.apple}
             onPress={busy !== null ? () => undefined : apple}
           />
@@ -234,7 +234,7 @@ function LoginStep({ reason = LOGIN_TEXT.why, onDone }: Options) {
             style={[fieldStyles.input, focused && fieldStyles.inputFocused]}
           />
           {error ? <Text style={styles.error} accessibilityLiveRegion="polite">{error}</Text> : null}
-          <Button size="medium" stretch disabled={!validEmail || busy !== null} onPress={send} style={styles.action}>
+          <Button size="medium" disabled={!validEmail || busy !== null} onPress={send} style={styles.action}>
             {LOGIN_TEXT.sendCode}
           </Button>
         </View>
@@ -244,10 +244,12 @@ function LoginStep({ reason = LOGIN_TEXT.why, onDone }: Options) {
 }
 
 const useStyles = makeStyles((t) => ({
-  // Samma höjd och bredd som e-postens knapp (fältets bredd).
+  // Aldrig full bredd (designsystemet): fast bredd, centrerad. Höjden styr
+  // systemets textstorlek, så att den ligger nära "Skicka kod" (17).
   apple: {
-    height: control.mediumHeight,
-    width: '100%',
+    height: control.appleButtonHeight,
+    width: control.appleButtonWidth,
+    alignSelf: 'center',
   },
   action: {
     marginTop: spacing.md,

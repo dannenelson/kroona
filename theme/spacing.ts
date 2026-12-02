@@ -43,6 +43,9 @@ export const control = {
   /** Medium (brief 91–92): 44, samma höjd som Apples knapp i inloggningsarket. */
   mediumHeight: 44,
   mediumPaddingX: 24,
+  /** Sign in with Apple (systemets knapp): höjden styr textstorleken; fast bredd, centrerad. */
+  appleButtonHeight: 40,
+  appleButtonWidth: 240,
   fieldHeight: 56,
   /** Val-cirkel i listor (tom ring / fylld med bock), brief 36. */
   checkSize: 28,

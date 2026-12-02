@@ -12,8 +12,6 @@ type Props = {
   /** cta = minst 56 hög (17/600), medium = 44 hög (17/600, brief 91–92: inloggningsarket,
    *  samma höjd som Apple-knappen), compact = 36 hög (t.ex. snackbarens åtgärd). */
   size?: 'cta' | 'medium' | 'compact';
-  /** Fyller förälderns bredd (brief 92: inloggningsarket, lika bred som Apple-knappen och fältet). */
-  stretch?: boolean;
   disabled?: boolean;
   icon?: IconName;
   accessibilityLabel?: string;
@@ -33,7 +31,6 @@ export default function Button({
   disabled = false,
   icon,
   accessibilityLabel,
-  stretch = false,
   style,
 }: Props) {
   const styles = useStyles();
@@ -62,7 +59,6 @@ export default function Button({
         style={[
           styles.shape,
           compact ? styles.compact : medium ? styles.medium : styles.cta,
-          stretch && styles.stretch,
           primary ? styles.primary : styles.secondary,
           disabled && styles.disabled,
           press.scaleStyle,
@@ -93,9 +89,6 @@ const useStyles = makeStyles((t) => ({
   medium: {
     height: control.mediumHeight,
     paddingHorizontal: control.mediumPaddingX,
-  },
-  stretch: {
-    alignSelf: 'stretch',
   },
   compact: {
     height: control.compactHeight,
