@@ -49,7 +49,7 @@
 | Status | fel, klart | `error`, `done` | F1+ | fil finns |
 | Länkar | extern länk | `link-external` | F0 | fil finns |
 | Länkar | kopiera länk | `copy`, `link` | F1+ | fil finns |
-| Övrigt | notis | `notification`, `notification-filled` | F0 | i bruk (Hem-toppen via `NotificationIcon`, kontur). `notification-filled` (klocka med prick) finns men inget läge i appen använder den än; pricken har hårdkodad färg, se rapport 58 |
+| Övrigt | notis | `notification`, `notification-filled` | F0 | i bruk (Hem-toppen via `NotificationIcon`). Kontur utan olästa; `notification-filled` (klocka med prick) vid olästa notiser. Pricken (`#111111` i filen) byts mot `accentColor` i `.svgrrc` och ritas i `danger` (brief 91) |
 | Övrigt | inställningar, profil, kamera | `settings`, `user`, `camera` | F1+ | fil finns |
 | Övrigt | vy: rader, kort | `list`, `grid`, `one-column-grid` | F0 | `list`, `grid` i bruk (Sparat); `one-column-grid` fil finns |
 | Övrigt | lås (privat) | `lock` | F0 | i bruk (privata samlingar) |
@@ -69,5 +69,5 @@ Instagram, Pinterest, TikTok, Facebook, YouTube, X och LinkedIn: `assets/svg/bra
 
 ## Öppet
 - Följ: `user-add`/`user-check` för personer och `company-add`/`company-check` för företag, efter läge (brief 67). Samlingar och områden behåller `user-add` som platshållare.
-- `notification-filled.svg`: pricken är hårdkodad `#111111` (syns inte i mörkt läge) och klockans kontur är öppen vid pricken.
+- ~~`notification-filled.svg`: pricken är hårdkodad `#111111` (syns inte i mörkt läge)~~ ✅ brief 91: pricken ritas i `danger` via `accentColor` och syns i båda temana.
 - Kodfyllning passar inte alla ikoner (rapport 58).
