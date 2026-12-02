@@ -48,6 +48,7 @@ import I_link from '../assets/svg/icons/link.svg';
 import I_link_external from '../assets/svg/icons/link-external.svg';
 import I_list from '../assets/svg/icons/list.svg';
 import I_lock from '../assets/svg/icons/lock.svg';
+import I_lock_open from '../assets/svg/icons/lock-open.svg';
 import I_log_in from '../assets/svg/icons/log-in.svg';
 import I_log_out from '../assets/svg/icons/log-out.svg';
 import I_map_pin from '../assets/svg/icons/map-pin.svg';
@@ -143,6 +144,7 @@ export const iconRegistry = {
   'link-external': I_link_external,
   'list': I_list,
   'lock': I_lock,
+  'lock-open': I_lock_open,
   'log-in': I_log_in,
   'log-out': I_log_out,
   'map-pin': I_map_pin,

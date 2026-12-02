@@ -51,8 +51,7 @@ const SNACKBAR_ICONS: Record<SnackbarIcon, IconName> = {
   created: 'folder-add',
   edited: 'edit',
   private: 'lock',
-  // Tills ikonsystemet har ett öppet lås eller en glob (brief 93): profilen syns för andra.
-  public: 'user',
+  public: 'lock-open',
   // Som Följ-knapparna (brief 67): person, samling och område user-*, företag company-*.
   follow: 'user-check',
   unfollow: 'user-add',

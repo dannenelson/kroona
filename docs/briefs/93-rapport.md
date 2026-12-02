@@ -36,7 +36,7 @@ Tre ändringar i `components/Snackbar.tsx`. `tsc --noEmit` är utan fel, och Met
 | `created` | `folder-add` | samling eller önskelista skapades |
 | `edited` | `edit` | heter nu …, ditt användarnamn är nu … |
 | `private` | `lock` | samlingen eller profilen är nu privat |
-| `public` | `user` (tills vidare) | samlingen eller profilen är nu publik |
+| `public` | `lock-open` | samlingen eller profilen är nu publik |
 | `follow` / `unfollow` | `user-check` / `user-add` | följer, eller följer inte längre, en person, samling eller ett område |
 | `followCompany` / `unfollowCompany` | `company-check` / `company-add` | följer, eller följer inte längre, ett varumärke eller en butik (som Följ-knapparna i brief 67) |
 | `share` | `share` | Delning kommer senare |
@@ -50,7 +50,7 @@ Tre ändringar i `components/Snackbar.tsx`. `tsc --noEmit` är utan fel, och Met
 ## Mina egna beslut
 
 1. **Fyra typer för följningar** (`follow`, `unfollow`, `followCompany` och `unfollowCompany`) i stället för en parameter. `useFollowToggle` har fått `company: true` från Partnerdetalj, PartnerCard (företag), Sparat › Följer (varumärken) och produktmenyns Följ <märke>.
-2. **Publik använder tills vidare `user`,** eftersom ikonsystemet saknar både ett öppet lås och en glob. Lägg en `lock-open.svg` eller `globe.svg` i `assets/svg/icons/` (registreras i `iconRegistry.ts`), så byter jag. Det är en rad i `SNACKBAR_ICONS`.
+2. **Publik använder `lock-open`** (Daniels nya ikon, registrerad i `iconRegistry.ts` och `docs/ikonlista.md`). Först användes `user` tills ikonen fanns.
 3. **Ikonen för Sparad är fylld,** som bokmärket när något är sparat. Övriga ikoner är linjeikoner.
 4. **Ikonrutans yta är `surfaceRaised`,** samma ton som miniatyrens platshållare. Den syns svagt mot snackbarens glas, särskilt i mörkt tema.
 

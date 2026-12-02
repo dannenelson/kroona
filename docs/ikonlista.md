@@ -53,6 +53,7 @@
 | Övrigt | inställningar, profil, kamera | `settings`, `user`, `camera` | F1+ | fil finns |
 | Övrigt | vy: rader, kort | `list`, `grid`, `one-column-grid` | F0 | `list`, `grid` i bruk (Sparat); `one-column-grid` fil finns |
 | Övrigt | lås (privat) | `lock` | F0 | i bruk (privata samlingar) |
+| Övrigt | öppet lås (publik) | `lock-open` | F0 | i bruk (snackbaren: samling eller profil är nu publik, brief 93) |
 
 Övriga filer i uppsättningen (inga planerade platser än): `ai-chat`, `arrow-up`, `calendar`, `chat`, `clock`, `document-1`, `document-2`, `document-add`, `flag`, `folder`, `folder-add`, `gift`, `image`, `image-add`, `layers`, `log-in`, `log-out`, `map-pin`, `maximize`, `message`, `moon`, `redo`, `refresh-1/2/3`, `shield`, `shopping-bag`, `slash`, `sorting`, `sun`, `tag`, `thumb-up`, `thumb-down`, `trend-neutral`, `trending-up`, `trending-down`, `undo`, `verified`, `verified-filled`, `wifi-off`.
 
