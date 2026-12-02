@@ -77,14 +77,18 @@ export const PROFILE_NAME_TEXT = {
  * riktigt konto, namnet, initialen och förnamnet (för hälsningen, null utan namn).
  */
 export function useProfileDisplay() {
-  const { isAnonymous } = useSession();
+  const { isAnonymous, ready } = useSession();
   const profile = useOwnProfile();
-  const guest = isAnonymous || !profile;
-  const realName = guest ? '' : profile.name.trim();
-  const name = guest ? PROFILE_NAME_TEXT.guest : realName || PROFILE_NAME_TEXT.noName;
+  // Riktigt konto vars profil inte hämtats än (brief 91): varken gäst eller namn,
+  // så att "Gäst" inte blinkar förbi. Visas som en lugn platshållare.
+  const loading = !ready || (!isAnonymous && !profile);
+  const guest = ready && isAnonymous;
+  const realName = profile && !isAnonymous ? profile.name.trim() : '';
+  const name = loading ? '' : guest ? PROFILE_NAME_TEXT.guest : realName || PROFILE_NAME_TEXT.noName;
   return {
     guest,
-    profile,
+    loading,
+    profile: isAnonymous ? null : profile,
     name,
     initial: name.charAt(0).toUpperCase(),
     firstName: realName ? realName.split(/\s+/)[0] : null,

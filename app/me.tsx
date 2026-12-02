@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { Alert, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { makeStyles, typography, spacing, profileAvatar } from '../theme';
+import { makeStyles, typography, spacing, radius, profileAvatar } from '../theme';
 import { useSession } from '../lib/session';
 import { useProfileDisplay } from '../lib/db/profile';
 import { useSheet } from '../components/Sheet';
@@ -37,7 +37,7 @@ export default function MeScreen() {
   const { followedPeopleIds } = useFollowedPeople();
   const following = followedCollectionIds.length + followedPeopleIds.length;
   const { isAnonymous, email } = useSession();
-  const { guest, profile, name, initial } = useProfileDisplay();
+  const { guest, loading, profile, name, initial } = useProfileDisplay();
   const sheet = useSheet();
   const snackbar = useSnackbar();
   const [signingOut, setSigningOut] = useState(false);
@@ -74,9 +74,14 @@ export default function MeScreen() {
           <View style={styles.head}>
             <Avatar initial={initial} anonymous={guest} size={profileAvatar} />
             <View style={styles.names}>
-              <Text style={styles.name} accessibilityRole="header">
-                {name}
-              </Text>
+              {loading ? (
+                // Platshållare medan profilen hämtas (brief 91), i namnradens höjd.
+                <View style={styles.namePlaceholder} accessibilityLabel="Laddar" accessible />
+              ) : (
+                <Text style={styles.name} accessibilityRole="header">
+                  {name}
+                </Text>
+              )}
               {!guest && profile?.handle ? <Text style={styles.handle}>@{profile.handle}</Text> : null}
               {!guest && email ? <Text style={styles.handle}>{email}</Text> : null}
             </View>
@@ -158,6 +163,12 @@ const useStyles = makeStyles((t) => ({
   name: {
     ...typography.title1,
     color: t.colors.textPrimary,
+  },
+  namePlaceholder: {
+    height: typography.title1.lineHeight,
+    width: profileAvatar * 1.5,
+    borderRadius: radius.control,
+    backgroundColor: t.colors.placeholder,
   },
   handle: {
     ...typography.body,

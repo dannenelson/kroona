@@ -31,7 +31,7 @@ export default function Header() {
             in från vänster (brief 64). */}
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Profil, ${name}`}
+          accessibilityLabel={name ? `Profil, ${name}` : 'Profil'}
           hitSlop={(touchTarget - homeHeader.avatar) / 2}
           onPress={() => router.push('/me')}
         >

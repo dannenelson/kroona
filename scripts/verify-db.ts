@@ -273,7 +273,8 @@ async function checkDeleteAccount(admin: SupabaseClient, productId: string) {
         token = signed.data.session?.access_token ?? '';
       }
       await client.from('saved_products').insert({ user_id: guest.id, product_id: productId });
-      const list = await client.from('collections').insert({ name: 'Radera (kontroll)', owner_user_id: guest.id }).select('id').single();
+      // Listan skapas med service role (en gäst får inte skapa listor sedan brief 91).
+      const list = await admin.from('collections').insert({ name: 'Radera (kontroll)', owner_user_id: guest.id }).select('id').single();
       await client.from('collection_items').insert({ collection_id: list.data!.id, product_id: productId });
       const area = (await admin.from('areas').select('id').limit(1).single()).data as { id: string };
       await client.from('follows').insert({ user_id: guest.id, target_type: 'area', target_id: area.id });
