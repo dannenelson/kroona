@@ -16,3 +16,9 @@ verify_jwt = true
 [functions.delete-account]
 # Brief 90: läser användaren ur JWT:n (getUser) och raderar den.
 verify_jwt = true
+
+[functions.import-feed]
+# Brief 94: anropas med projektets hemliga nyckel (skriptet feed:import) eller
+# av en Kroona-admin; funktionen kontrollerar själv. JWT-kontrollen i Supabase
+# är av eftersom de nya hemliga nycklarna (sb_secret_) inte är JWT:er.
+verify_jwt = false

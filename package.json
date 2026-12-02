@@ -9,7 +9,9 @@
     "web": "expo start --web",
     "postinstall": "patch-package",
     "db:seed": "tsx scripts/seed.ts",
-    "db:verify": "tsx scripts/verify-db.ts"
+    "db:verify": "tsx scripts/verify-db.ts",
+    "feed:import": "tsx scripts/feed-import.ts",
+    "feed:verify": "tsx scripts/feed-verify.ts"
   },
   "dependencies": {
     "@expo-google-fonts/familjen-grotesk": "^0.4.2",

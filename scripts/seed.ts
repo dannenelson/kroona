@@ -23,6 +23,7 @@ import { PEOPLE } from '../data/people';
 import { CATEGORIES } from '../data/categories';
 import { CATEGORY_TREE, RENAMED_CATEGORIES, categorySlug as treeSlug, type CategoryNode } from '../data/categoryTree';
 import { ALL_COLLECTIONS } from '../data/collections';
+import { FEED_ORGANIZATIONS, FEED_SOURCES } from '../data/feedSources';
 import { COLLECTION_LOGOS, RETAILER_LOGOS } from '../data/logos';
 import type { CatalogProduct, Offer } from '../types/catalog';
 import type { FurnitureType } from '../types/product';
@@ -485,6 +486,49 @@ async function main() {
     ),
   );
 
+  // --- Säljare med produktfil, källor och kategorimappning (brief 94) -------
+  const feedOrgId = await upsert(
+    'organizations',
+    FEED_ORGANIZATIONS.map((o, i) => ({
+      slug: o.slug,
+      position: RETAILERS.length + i,
+      name: o.name,
+      profile_type: o.profileType,
+      commercial_mode: o.commercialMode,
+      description: o.description,
+      initial: o.initial,
+      status: 'active',
+    })),
+  );
+  const sourceId = await upsert(
+    'sources',
+    FEED_SOURCES.map((src) => ({
+      slug: src.slug,
+      organization_id: feedOrgId.get(src.organization),
+      type: src.type,
+      format: src.format,
+      url_secret: src.urlSecret ?? null,
+      storage_path: src.storagePath ?? null,
+      network: src.network ?? null,
+      program_id: src.programId ?? null,
+      selection: src.selection ?? null,
+      is_active: true,
+    })),
+  );
+  for (const src of FEED_SOURCES) {
+    const rows = readFileSync(path.join(__dirname, '..', src.mappingFile), 'utf8')
+      .split('\n')
+      .slice(1)
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .map((l) => {
+        const [prefix, target] = l.split('|');
+        if (target !== '-' && !categoryId.has(target)) throw new Error(`${src.mappingFile}: okänd kategori ${target}`);
+        return { source_id: sourceId.get(src.slug), prefix, category_id: target === '-' ? null : categoryId.get(target) };
+      });
+    await replace('category_mappings', 'source_id', [sourceId.get(src.slug)!], rows);
+  }
+
   // --- Gamla kategorier (före brief 94) ------------------------------------
   // Produkter och områden pekar nu på de nya (stol → stolar, soffa → soffor,
   // förvaring → forvaring, matta → mattor); de gamla tas bort.
@@ -496,7 +540,7 @@ async function main() {
   console.log(
     `Klart: ${orgId.size} organisationer, ${brandId.size} varumärken, ${productId.size} produkter, ` +
       `${variantRows.length} varianter, ${offerRows.length} erbjudanden, ${collectionId.size} samlingar, ` +
-      `${personUserId.size + companyUserId.size} påhittade användare`,
+      `${personUserId.size + companyUserId.size} påhittade användare, ${sourceId.size} källor`,
   );
 }
 

@@ -1,0 +1,68 @@
+// Säljare med produktfil och deras källor (brief 94). Källa för scripts/seed.ts.
+// url_secret är namnet på hemligheten med filens adress (Edge Function
+// secrets), aldrig själva adressen. Kategorimappningen läses ur
+// supabase/mappings/<källa>-categories.csv ("-" = hoppa över).
+
+export type FeedOrganization = {
+  slug: string;
+  name: string;
+  profileType: 'store';
+  commercialMode: 'network' | 'direct';
+  initial: string;
+  description: string;
+};
+
+export type FeedSource = {
+  slug: string;
+  organization: string;
+  type: 'direct' | 'network' | 'manual';
+  format: 'awin_csv';
+  urlSecret?: string;
+  storagePath?: string;
+  network?: string;
+  programId?: string;
+  selection?: { per_category: number; images_per_product: number };
+  mappingFile: string;
+};
+
+export const FEED_ORGANIZATIONS: FeedOrganization[] = [
+  {
+    slug: 'homeroom',
+    name: 'Homeroom',
+    profileType: 'store',
+    commercialMode: 'network',
+    initial: 'H',
+    description: 'Inredning, möbler och textil. Säljs via Awin.',
+  },
+  {
+    // Påhittad butik för styrda testfall (brief 94).
+    slug: 'testbutiken',
+    name: 'Testbutiken',
+    profileType: 'store',
+    commercialMode: 'direct',
+    initial: 'T',
+    description: 'Påhittad butik för test av inläsningen (demo).',
+  },
+];
+
+export const FEED_SOURCES: FeedSource[] = [
+  {
+    slug: 'homeroom-awin',
+    organization: 'homeroom',
+    type: 'network',
+    format: 'awin_csv',
+    urlSecret: 'AWIN_HOMEROOM_FEED_URL',
+    network: 'awin',
+    programId: '12846',
+    selection: { per_category: 25, images_per_product: 2 },
+    mappingFile: 'supabase/mappings/homeroom-categories.csv',
+  },
+  {
+    slug: 'testbutiken',
+    organization: 'testbutiken',
+    type: 'direct',
+    format: 'awin_csv',
+    storagePath: 'testbutiken/latest.csv',
+    mappingFile: 'supabase/mappings/testbutiken-categories.csv',
+  },
+];

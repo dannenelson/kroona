@@ -19,7 +19,8 @@ import { useCatalog } from '../../lib/db/hooks';
 
 // Rent visuell filterrad (pillar sedan brief 46): byter bara vald pill och
 // filtrerar ingenting ännu.
-const FILTERS = ['Allt', 'Kläder', 'Möbler', 'Begagnat'] as const;
+// Etiketterna följer kategoriträdets rötter (brief 94).
+const FILTERS = ['Allt', 'Mode', 'Hem & inredning', 'Begagnat'] as const;
 type Filter = (typeof FILTERS)[number];
 
 export default function HomeScreen() {
