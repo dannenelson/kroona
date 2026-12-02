@@ -10,6 +10,8 @@ type FollowedPeopleContextValue = {
   followedPeopleIds: string[];
   isFollowingPerson: (id: string) => boolean;
   toggleFollowPerson: (id: string) => void;
+  /** Följer (oavsett läge), t.ex. efter inloggningen i "Följ" (brief 91). */
+  followPerson: (id: string) => void;
 };
 
 const FollowedPeopleContext = createContext<FollowedPeopleContextValue | null>(null);
@@ -34,6 +36,7 @@ export function FollowedPeopleProvider({ children }: { children: React.ReactNode
       followedPeopleIds: ids,
       isFollowingPerson: (id) => ids.includes(id),
       toggleFollowPerson: (id) => follow({ id, followed: !ids.includes(id) }),
+      followPerson: (id) => follow({ id, followed: true }),
     }),
     [ids, follow],
   );

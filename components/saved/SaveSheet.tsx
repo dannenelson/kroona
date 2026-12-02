@@ -24,6 +24,8 @@ import { useSnackbar } from '../Snackbar';
 import ListRow from '../ListRow';
 import CollectionMosaic from '../CollectionMosaic';
 import { makeCreateCollectionStep } from './CreateCollectionStep';
+import { REQUIRE_ACCOUNT_TEXT, useRequireAccount } from '../auth/useRequireAccount';
+import { useSession } from '../../lib/session';
 import Icon from '../Icon';
 
 /** Samlingar (inkl. Sparade produkter) produkten lagts till i under ett öppet kort (id → namn). */
@@ -41,6 +43,7 @@ export function useIsSaved(productId: string) {
 /** Öppnar "Spara i …" för en produkt (långt tryck på Spara, menyvalet "Spara i …", "Ändra"). */
 export function useOpenSaveSheet() {
   const sheet = useSheet();
+  const requireAccount = useRequireAccount();
   const snackbar = useSnackbar();
   const router = useRouter();
   const { addProductToCollection } = useUserCollections();
@@ -57,12 +60,19 @@ export function useOpenSaveSheet() {
       // Spara där skapar samlingen och lägger produkten i den.
       headerAction: {
         label: 'Ny samling',
+        // Egna listor kräver ett riktigt konto (brief 91): en gäst loggar in i
+        // ett pushat steg, sedan Skapa.
         onPress: () =>
-          sheet.push(
-            makeCreateCollectionStep((id, name) => {
-              addProductToCollection(id, productId);
-              session.set(id, name);
-            }),
+          requireAccount(
+            REQUIRE_ACCOUNT_TEXT.list,
+            () =>
+              sheet.push(
+                makeCreateCollectionStep((id, name) => {
+                  addProductToCollection(id, productId);
+                  session.set(id, name);
+                }),
+              ),
+            { mode: 'push' },
           ),
       },
       render: () => <SaveSheetStep productId={productId} session={session} />,
@@ -142,10 +152,14 @@ function SaveList({ productId, session }: { productId: string; session: Session 
   const { userCollections, addProductToCollection, removeProductFromCollection } = useUserCollections();
   const inSavedProducts = isSaved(productId);
   const sorted = sortByName(userCollections, (c) => c.name);
-  const groups = [
-    { label: 'Samlingar', items: sorted.filter((c) => c.kind === 'collection') },
-    { label: 'Önskelistor', items: sorted.filter((c) => c.kind === 'wishlist') },
-  ].filter((g) => g.items.length > 0);
+  // En gäst ser bara Sparade produkter (brief 91: egna listor kräver konto).
+  const { isAnonymous } = useSession();
+  const groups = isAnonymous
+    ? []
+    : [
+        { label: 'Samlingar', items: sorted.filter((c) => c.kind === 'collection') },
+        { label: 'Önskelistor', items: sorted.filter((c) => c.kind === 'wishlist') },
+      ].filter((g) => g.items.length > 0);
 
   const check = (on: boolean) => (
     <View style={[styles.check, on ? styles.checkOn : styles.checkOff]}>

@@ -39,6 +39,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from '../lib/db/hooks';
 import { SnackbarProvider } from '../components/Snackbar';
 import UserDataErrors from '../components/UserDataErrors';
+import { removeObsoleteKeys } from '../lib/localData';
 import { SheetProvider } from '../components/Sheet';
 import { AnchoredMenuProvider } from '../components/AnchoredMenu';
 
@@ -82,6 +83,8 @@ function AppShell() {
   // Tröskel för distansbaserad stängning av Produktdetalj (patchat bibliotek).
   useEffect(() => installDismissThresholds(), []);
   useEffect(() => installReduceMotionSync(), []);
+  // Nycklar som inte används längre (brief 91).
+  useEffect(() => removeObsoleteKeys(), []);
   // Navigationens tema följer vårt tema (spik brief 16): native-stackens
   // container får sin bakgrund härifrån och syns bakom en skärm som krymper
   // (zoom-stängning). Utan detta syntes standardtemats ljusa grå.

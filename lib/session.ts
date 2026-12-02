@@ -106,6 +106,11 @@ function subscribe(listener: () => void) {
   return () => listeners.delete(listener);
 }
 
+/** Användar-id just nu (utanför React, t.ex. när en ändring skickas). */
+export function currentUserId(): string | null {
+  return state.userId;
+}
+
 /** Användar-id och om kontot är anonymt. Startar sessionen vid första anropet. */
 export function useSession(): SessionState {
   return useSyncExternalStore(subscribe, () => state);

@@ -4,6 +4,7 @@
 // publika samlingar). Samma hierarkirörelse som övriga detaljvyer: avataren
 // är zoommålet (profileScreenOptions i components/product/productTransition.ts).
 import { ScrollView, Text, View } from 'react-native';
+import { REQUIRE_ACCOUNT_TEXT, useRequireAccount } from '../../components/auth/useRequireAccount';
 import Reanimated, { Extrapolation, interpolate, useAnimatedStyle } from 'react-native-reanimated';
 import Transition, { useScreenAnimation } from 'react-native-screen-transitions';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -30,7 +31,9 @@ export default function ProfileScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const styles = useStyles();
-  const { isFollowingPerson, toggleFollowPerson } = useFollowedPeople();
+  const { isFollowingPerson, toggleFollowPerson, followPerson } = useFollowedPeople();
+  // Följa en person kräver ett riktigt konto (brief 91); sluta följa är fritt.
+  const requireAccount = useRequireAccount();
   const peopleQuery = usePeople();
   const collectionsQuery = useCollections();
   const allProducts = useProducts({}).data?.products ?? [];
@@ -102,7 +105,15 @@ export default function ProfileScreen() {
               {collections.length === 1 ? 'samling' : 'samlingar'}
             </Text>
             <Text style={styles.bio}>{person.bio}</Text>
-            <Pill variant="filled" selected={following} onPress={() => toggleFollowPerson(person.id)}>
+            <Pill
+              variant="filled"
+              selected={following}
+              onPress={() =>
+                following
+                  ? toggleFollowPerson(person.id)
+                  : requireAccount(REQUIRE_ACCOUNT_TEXT.person, () => followPerson(person.id))
+              }
+            >
               {following ? 'Följer' : 'Följ'}
             </Pill>
           </Reanimated.View>

@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { REQUIRE_ACCOUNT_TEXT, useRequireAccount } from './auth/useRequireAccount';
 import { Animated, View, Text, Pressable, StyleSheet } from 'react-native';
 import { useCardPress } from '../hooks/useCardPress';
 import { useRouter } from 'expo-router';
@@ -30,7 +31,9 @@ type Props = {
 export default function ProfileCard({ name, initial, partnerId, personId }: Props) {
   const styles = useStyles();
   const router = useRouter();
-  const { isFollowingPerson, toggleFollowPerson } = useFollowedPeople();
+  const { isFollowingPerson, toggleFollowPerson, followPerson } = useFollowedPeople();
+  // Följa en person kräver ett riktigt konto (brief 91); sluta följa är fritt.
+  const requireAccount = useRequireAccount();
   const followToggle = useFollowToggle();
   // Samma tryckrespons som produktkorten (krympning, ingen opacitet).
   const press = useCardPress();
@@ -59,11 +62,11 @@ export default function ProfileCard({ name, initial, partnerId, personId }: Prop
             icon: isFollowingPerson(personId) ? 'user-check' : 'user-add',
             // Bekräftas med följ-snackbaren (brief 73), utan miniatyr.
             onPress: () =>
-              followToggle({
-                followed: isFollowingPerson(personId),
-                name,
-                toggle: () => toggleFollowPerson(personId),
-              }),
+              isFollowingPerson(personId)
+                ? followToggle({ followed: true, name, toggle: () => toggleFollowPerson(personId) })
+                : requireAccount(REQUIRE_ACCOUNT_TEXT.person, () =>
+                    followToggle({ followed: false, name, toggle: () => followPerson(personId) }),
+                  ),
           },
           { label: 'Öppna', icon: 'chevron-right', navigation: true, onPress: open },
         ]

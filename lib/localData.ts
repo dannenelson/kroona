@@ -7,8 +7,6 @@ export const ACCOUNT_LOCAL_KEYS = [
   // Arkivet: dialoger och sökningar (och den äldre nyckeln för sökningar).
   '@kroona/archive',
   '@kroona/recentSearches',
-  // Mjuka frågan om inloggning i Sparat.
-  '@kroona/loginPromptDismissed',
   // Senast öppnade samling ("Fortsätt där du var").
   '@kroona/lastOpenedCollection',
   '@kroona/lastOpenedCollectionAt',
@@ -33,4 +31,11 @@ export function onLocalReset(listener: () => void): () => void {
 export async function resetLocalData(): Promise<void> {
   await AsyncStorage.multiRemove([...ACCOUNT_LOCAL_KEYS]);
   listeners.forEach((l) => l());
+}
+
+/** Nycklar som inte används längre och tas bort vid start (brief 91: den mjuka frågan i Sparat). */
+const OBSOLETE_KEYS = ['@kroona/loginPromptDismissed'];
+
+export function removeObsoleteKeys(): void {
+  AsyncStorage.multiRemove(OBSOLETE_KEYS).catch((error) => console.warn('Kunde inte ta bort gamla nycklar', error));
 }

@@ -21,6 +21,7 @@ import {
 } from '../lib/db/userData';
 import { userKeys, useUserMutation, useUserQuery } from '../lib/db/userHooks';
 import { onLocalReset } from '../lib/localData';
+import { currentUserId } from '../lib/session';
 
 /** Senast öppnade egna samling (brief 43, hyllan "Fortsätt där du var" på Hem). */
 const LAST_OPENED_KEY = '@kroona/lastOpenedCollection';
@@ -142,7 +143,8 @@ export function UserCollectionsProvider({ children }: { children: React.ReactNod
   // Åtgärderna läser det senaste läget ur cachen, inte renderingens: "Ny
   // samling" skapar listan och lägger direkt till produkten i samma tryck.
   const queryClient = useQueryClient();
-  const latest = () => queryClient.getQueryData<UserCollection[]>(userKeys.collections(userId)) ?? collections;
+  // Kontot just nu (det kan ha bytts vid en inloggning innan omrenderingen, brief 91).
+  const latest = () => queryClient.getQueryData<UserCollection[]>(userKeys.collections(currentUserId())) ?? collections;
   const latestOne = (id: string) => latest().find((c) => c.id === id);
 
   const createCollection = (

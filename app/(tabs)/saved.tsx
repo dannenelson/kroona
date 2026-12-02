@@ -39,7 +39,7 @@ import {
 } from '../../components/product/productTransition';
 import Avatar from '../../components/Avatar';
 import TabHeader from '../../components/TabHeader';
-import LoginPrompt from '../../components/auth/LoginPrompt';
+import { REQUIRE_ACCOUNT_TEXT, useRequireAccount } from '../../components/auth/useRequireAccount';
 import EdgeFade from '../../components/EdgeFade';
 import BrandLogo from '../../components/BrandLogo';
 import TextTabs from '../../components/TextTabs';
@@ -124,7 +124,14 @@ export default function SavedScreen() {
   const [tab, setTab] = useState<(typeof TABS)[number]>('Mina listor');
   const [viewMode, setViewMode] = useViewMode();
   // "+" och tomläget öppnar Skapa med typen i segmentet förvald.
-  const openCreate = () => sheet.open(makeCreateStepOfKind(listKind));
+  // Egna listor kräver ett riktigt konto (brief 91): en gäst loggar in först,
+  // sedan öppnas Skapa (som ersätter inloggningsarket).
+  const requireAccount = useRequireAccount();
+  const openCreate = () =>
+    requireAccount(REQUIRE_ACCOUNT_TEXT.list, () => sheet.open(makeCreateStepOfKind(listKind)), {
+      mode: 'open',
+      closeAfter: false,
+    });
   const wishlists = listKind === 'wishlist';
 
   const cardWidth = (width - spacing.screenMargin * 2 - spacing.gutter) / 2;
@@ -164,7 +171,6 @@ export default function SavedScreen() {
             {/* Sparade produkter överst, alltid som rad oavsett vyväljaren (brief 85),
                 24 under flikarnas understrykning; sedan avdelare, verktygsraden och listan. */}
             {/* Mjuk fråga om inloggning för gäster (brief 89). */}
-            <LoginPrompt hasContent={savedProducts.length > 0 || userCollections.length > 0} style={styles.savedRow} />
             <View style={styles.savedRow}>
               <SavedProductsRow subtitle={savedSubtitle} />
             </View>

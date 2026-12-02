@@ -11,7 +11,7 @@
 // till produkt i listan". networkMode 'always': utan nät misslyckas ändringen
 // direkt och rullas tillbaka i stället för att vänta.
 import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
-import { useSession } from '../session';
+import { currentUserId, useSession } from '../session';
 import { importLocalData } from './importLocal';
 import { reportUserDataError } from './userData';
 
@@ -65,7 +65,7 @@ export function useUserQuery<T>(
  */
 export function useUserMutation<T, V>(
   key: (userId: string | null) => QueryKey,
-  userId: string | null,
+  _userId: string | null,
   fallback: T,
   options: {
     run: (userId: string, vars: V) => Promise<void>;
@@ -74,24 +74,29 @@ export function useUserMutation<T, V>(
   },
 ) {
   const queryClient = useQueryClient();
-  const queryKey = key(userId);
+  // Kontot läses från sessionen när ändringen görs, inte från renderingen:
+  // efter en inloggning (brief 91: "logga in och följ") kan kontot ha bytts
+  // innan komponenten hunnit rendera om.
+  type Call = { vars: V; userId: string | null };
+  // Fast nyckel per sort (saved, collections, follows), oavsett konto.
+  const mutationKey = ['userData', ...key(null).slice(2)];
   const mutation = useMutation({
-    mutationKey: queryKey,
+    mutationKey,
     scope: MUTATION_SCOPE,
     networkMode: 'always',
-    mutationFn: async (vars: V) => {
+    mutationFn: async ({ vars, userId }: Call) => {
       if (!userId) throw new Error('Ingen session ännu');
       await options.run(userId, vars);
     },
-    onError: (error, vars) => {
-      queryClient.setQueryData<T>(queryKey, (old) => options.revert(old ?? fallback, vars));
+    onError: (error, { vars, userId }) => {
+      queryClient.setQueryData<T>(key(userId), (old) => options.revert(old ?? fallback, vars));
       reportUserDataError(error);
     },
-    onSettled: () => {
+    onSettled: (_data, _error, { userId }) => {
       // Läs om när den sista pågående ändringen är klar (annars kan en
       // halvfärdig läsning skriva över optimistiska ändringar).
-      if (queryClient.isMutating({ mutationKey: queryKey }) <= 1) {
-        void queryClient.invalidateQueries({ queryKey });
+      if (queryClient.isMutating({ mutationKey }) <= 1) {
+        void queryClient.invalidateQueries({ queryKey: key(userId) });
       }
     },
   });
@@ -100,8 +105,10 @@ export function useUserMutation<T, V>(
   // En pågående läsning avbryts utan att återställa (revert: false), så att den
   // inte skriver över ändringen.
   return (vars: V) => {
+    const userId = currentUserId();
+    const queryKey = key(userId);
     void queryClient.cancelQueries({ queryKey }, { revert: false });
     queryClient.setQueryData<T>(queryKey, (old) => options.apply(old ?? fallback, vars));
-    mutation.mutate(vars);
+    mutation.mutate({ vars, userId });
   };
 }
