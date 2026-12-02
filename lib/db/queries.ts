@@ -155,7 +155,12 @@ export async function fetchCollections(): Promise<CollectionSets> {
     supabase.from('profiles').select('id, slug').eq('is_public', true),
   ]);
   const personSlug = new Map((must(people) as { id: string; slug: string | null }[]).flatMap((p) => (p.slug ? [[p.id, p.slug] as const] : [])));
-  const all = (must(rows) as unknown as CollectionRow[]).map((r) => toCollection(r, personSlug));
+  // Användares samlingar visas bara när ägaren har en publik profil (de
+  // påhittade personerna). Anonyma konton (brief 88) kan göra en samling
+  // publik, men den ska inte dyka upp i katalogen hos andra.
+  const all = (must(rows) as unknown as CollectionRow[])
+    .filter((r) => !r.owner_user_id || personSlug.has(r.owner_user_id))
+    .map((r) => toCollection(r, personSlug));
   const collections = all.filter((c) => c.curator.kind === 'kroona' || (c.curator.kind === 'retailer' && c.filter.type !== 'products'));
   const retailerCollections = all.filter((c) => c.curator.kind === 'retailer' && c.filter.type === 'products');
   const peopleCollections = all.filter((c) => c.curator.kind === 'user');

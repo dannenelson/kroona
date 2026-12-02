@@ -38,6 +38,7 @@ import { ContextMenuProvider } from '../components/ProductContextMenu';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from '../lib/db/hooks';
 import { SnackbarProvider } from '../components/Snackbar';
+import UserDataErrors from '../components/UserDataErrors';
 import { SheetProvider } from '../components/Sheet';
 import { AnchoredMenuProvider } from '../components/AnchoredMenu';
 
@@ -104,6 +105,8 @@ function AppShell() {
         <ContextMenuProvider>
           {/* Bekräftelser (snackbar, brief 33) ovanför alla skärmar och lager. */}
           <SnackbarProvider>
+          {/* Snackbar när en ändring i sparat, listor eller följningar inte sparades (brief 88). */}
+          <UserDataErrors />
           {/* Förankrad meny vid knappar (⋯, brief 70), ovanför skärmar och sheets. */}
           <AnchoredMenuProvider>
           {/* Helskärmslager för miniflöden (Sheet, brief 33). */}

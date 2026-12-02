@@ -1,0 +1,286 @@
+// Användardata i Supabase (brief 88): sparade produkter, egna samlingar och
+// önskelistor samt följningar. Kontexterna (context/*) pratar bara med det här
+// lagret, aldrig med Supabase direkt.
+//
+// Appen använder slugs (produkt '7', samling 'k-smarta-hem', 'uc_…'), databasen
+// uuid. Uppslagen cachas per installation (katalogen är liten i 0.5).
+// TODO Fas 1: uppslag i frågorna i stället för hela listor.
+//
+// Följningar har samma nycklar som förut i appen:
+//   samlingens slug → ('collection', collections.id)
+//   varumärkesorganisationens slug (brand-…) → ('brand', brands.id för varumärket den äger)
+//   butik/andrahand (store-…, sh-…) → ('store', organizations.id)
+//   områdets slug (area-…) → ('area', areas.id)
+//   personens slug (p-…) → ('person', profiles.id)
+import { supabase } from '../supabase';
+import type { UserCollection } from '../../types/catalog';
+
+/** Texten i snackbaren när en ändring inte kunde sparas (rullas då tillbaka). */
+export const SAVE_FAILED_TEXT = 'Det gick inte att spara. Kontrollera uppkopplingen.';
+
+type FollowTargetType = 'brand' | 'store' | 'collection' | 'area' | 'person';
+type Target = { type: FollowTargetType; id: string };
+
+function must<T>(result: { data: T; error: { message: string } | null }): T {
+  if (result.error) throw new Error(result.error.message);
+  return result.data;
+}
+
+// ---------------------------------------------------------------------------
+// Fel → snackbar. Kontexterna ligger utanför SnackbarProvider, så felen går via
+// den här lilla kanalen till <UserDataErrors /> (components/UserDataErrors.tsx).
+// ---------------------------------------------------------------------------
+
+const errorListeners = new Set<(message: string) => void>();
+
+export function onUserDataError(listener: (message: string) => void): () => void {
+  errorListeners.add(listener);
+  return () => errorListeners.delete(listener);
+}
+
+export function reportUserDataError(error: unknown) {
+  console.warn('Kunde inte spara användardata', error instanceof Error ? error.message : error);
+  errorListeners.forEach((l) => l(SAVE_FAILED_TEXT));
+}
+
+// ---------------------------------------------------------------------------
+// Uppslag slug ↔ uuid
+// ---------------------------------------------------------------------------
+
+let productIndex: Promise<Map<string, string>> | null = null;
+
+/** Produktens slug → uuid. */
+function productIds(): Promise<Map<string, string>> {
+  productIndex ??= (async () => {
+    const rows = must(await supabase.from('products').select('id, slug')) as { id: string; slug: string }[];
+    return new Map(rows.map((r) => [r.slug, r.id]));
+  })().catch((e) => {
+    productIndex = null;
+    throw e;
+  });
+  return productIndex;
+}
+
+type FollowIndex = { byKey: Map<string, Target>; byTarget: Map<string, string> };
+let followIndex: Promise<FollowIndex> | null = null;
+
+const targetKey = (t: Target) => `${t.type}:${t.id}`;
+
+/** Följ-nycklarna i appen ↔ följningens mål i databasen. */
+function followTargets(): Promise<FollowIndex> {
+  followIndex ??= (async () => {
+    const [collections, areas, organizations, brands, people] = await Promise.all([
+      supabase.from('collections').select('id, slug').eq('visibility', 'public'),
+      supabase.from('areas').select('id, slug'),
+      supabase.from('organizations').select('id, slug, profile_type'),
+      supabase.from('brands').select('id, owner_organization_id').not('owner_organization_id', 'is', null),
+      supabase.from('profiles').select('id, slug').not('slug', 'is', null),
+    ]);
+    const byKey = new Map<string, Target>();
+    for (const c of must(collections) as { id: string; slug: string }[]) byKey.set(c.slug, { type: 'collection', id: c.id });
+    for (const a of must(areas) as { id: string; slug: string }[]) byKey.set(a.slug, { type: 'area', id: a.id });
+    const ownedBrand = new Map(
+      (must(brands) as { id: string; owner_organization_id: string }[]).map((b) => [b.owner_organization_id, b.id]),
+    );
+    for (const o of must(organizations) as { id: string; slug: string; profile_type: string }[]) {
+      if (o.profile_type === 'brand') {
+        const brandId = ownedBrand.get(o.id);
+        if (brandId) byKey.set(o.slug, { type: 'brand', id: brandId });
+      } else {
+        byKey.set(o.slug, { type: 'store', id: o.id });
+      }
+    }
+    for (const p of must(people) as { id: string; slug: string }[]) byKey.set(p.slug, { type: 'person', id: p.id });
+    const byTarget = new Map([...byKey].map(([key, t]) => [targetKey(t), key]));
+    return { byKey, byTarget };
+  })().catch((e) => {
+    followIndex = null;
+    throw e;
+  });
+  return followIndex;
+}
+
+// ---------------------------------------------------------------------------
+// Sparade produkter
+// ---------------------------------------------------------------------------
+
+/** Sparade produkters slugs, i den ordning de sparades (äldst först). */
+export async function fetchSaved(userId: string): Promise<string[]> {
+  const rows = must(
+    await supabase
+      .from('saved_products')
+      .select('saved_at, product:products(slug)')
+      .eq('user_id', userId)
+      .order('saved_at'),
+  ) as unknown as { product: { slug: string } | null }[];
+  return rows.flatMap((r) => (r.product ? [r.product.slug] : []));
+}
+
+export async function setSaved(userId: string, slug: string, saved: boolean): Promise<void> {
+  const productId = (await productIds()).get(slug);
+  if (!productId) return; // Produkten finns inte längre: inget att spara.
+  if (saved) {
+    must(
+      await supabase
+        .from('saved_products')
+        .upsert({ user_id: userId, product_id: productId }, { onConflict: 'user_id,product_id', ignoreDuplicates: true }),
+    );
+  } else {
+    must(await supabase.from('saved_products').delete().eq('user_id', userId).eq('product_id', productId));
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Egna samlingar och önskelistor
+// ---------------------------------------------------------------------------
+
+type OwnCollectionRow = {
+  id: string;
+  slug: string;
+  name: string;
+  kind: UserCollection['kind'];
+  visibility: UserCollection['visibility'];
+  created_at: string;
+  items: { position: number; added_at: string; product: { slug: string } | null }[];
+};
+
+/** Användarens egna listor i skapad ordning, med produkterna i sin ordning. */
+export async function fetchOwnCollections(userId: string): Promise<UserCollection[]> {
+  const rows = must(
+    await supabase
+      .from('collections')
+      .select('id, slug, name, kind, visibility, created_at, items:collection_items(position, added_at, product:products(slug))')
+      .eq('owner_user_id', userId)
+      .order('created_at'),
+  ) as unknown as OwnCollectionRow[];
+  return rows.map((r) => ({
+    id: r.slug,
+    kind: r.kind,
+    name: r.name,
+    visibility: r.kind === 'wishlist' ? 'private' : r.visibility,
+    createdAt: r.created_at,
+    productIds: [...r.items]
+      .sort((a, b) => a.position - b.position || a.added_at.localeCompare(b.added_at))
+      .flatMap((i) => (i.product ? [i.product.slug] : [])),
+  }));
+}
+
+/** Ny slug för en egen lista (som före brief 88, så att den finns direkt i appen). */
+export function newCollectionSlug(): string {
+  // Avgränsare `_`, inte `:` (används i boundary-id:n, se ProductCard).
+  return `uc_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+}
+
+async function collectionUuid(userId: string, slug: string): Promise<string | null> {
+  const row = must(
+    await supabase.from('collections').select('id').eq('slug', slug).eq('owner_user_id', userId).maybeSingle(),
+  ) as { id: string } | null;
+  return row?.id ?? null;
+}
+
+/** Skapar en lista, eller låter en befintlig med samma slug vara (importen kan köras igen). */
+export async function createOwnCollection(userId: string, c: UserCollection): Promise<void> {
+  must(
+    await supabase.from('collections').upsert(
+      {
+        slug: c.id,
+        name: c.name,
+        kind: c.kind,
+        visibility: c.kind === 'wishlist' ? 'private' : c.visibility,
+        owner_user_id: userId,
+        created_at: c.createdAt,
+      },
+      { onConflict: 'slug', ignoreDuplicates: true },
+    ),
+  );
+}
+
+export async function updateOwnCollection(
+  userId: string,
+  slug: string,
+  changes: { name?: string; visibility?: UserCollection['visibility'] },
+): Promise<void> {
+  must(await supabase.from('collections').update(changes).eq('slug', slug).eq('owner_user_id', userId));
+}
+
+export async function deleteOwnCollection(userId: string, slug: string): Promise<void> {
+  must(await supabase.from('collections').delete().eq('slug', slug).eq('owner_user_id', userId));
+}
+
+/** Sätter listans produkter i den här ordningen (lägger till saknade, flyttar befintliga). */
+export async function setCollectionItems(userId: string, slug: string, productSlugs: readonly string[]): Promise<void> {
+  const collectionId = await collectionUuid(userId, slug);
+  if (!collectionId) throw new Error(`Listan ${slug} finns inte`);
+  const ids = await productIds();
+  const rows = productSlugs.flatMap((s, position) => {
+    const productId = ids.get(s);
+    return productId ? [{ collection_id: collectionId, product_id: productId, position }] : [];
+  });
+  if (rows.length) must(await supabase.from('collection_items').upsert(rows, { onConflict: 'collection_id,product_id' }));
+}
+
+export async function addCollectionItem(userId: string, slug: string, productSlug: string, position: number): Promise<void> {
+  const [collectionId, ids] = await Promise.all([collectionUuid(userId, slug), productIds()]);
+  const productId = ids.get(productSlug);
+  if (!collectionId || !productId) throw new Error('Listan eller produkten finns inte');
+  must(
+    await supabase
+      .from('collection_items')
+      .upsert({ collection_id: collectionId, product_id: productId, position }, { onConflict: 'collection_id,product_id', ignoreDuplicates: true }),
+  );
+}
+
+export async function removeCollectionItem(userId: string, slug: string, productSlug: string): Promise<void> {
+  const [collectionId, ids] = await Promise.all([collectionUuid(userId, slug), productIds()]);
+  const productId = ids.get(productSlug);
+  if (!collectionId || !productId) return;
+  must(await supabase.from('collection_items').delete().eq('collection_id', collectionId).eq('product_id', productId));
+}
+
+// ---------------------------------------------------------------------------
+// Följningar
+// ---------------------------------------------------------------------------
+
+export type Follows = {
+  /** Samlingar, varumärken, butiker och områden (samma nycklar som förut). */
+  keys: string[];
+  /** Personernas slugs. */
+  people: string[];
+};
+
+/** Användarens följningar, i den ordning de lades till. */
+export async function fetchFollows(userId: string): Promise<Follows> {
+  const [rows, index] = await Promise.all([
+    supabase.from('follows').select('target_type, target_id').eq('user_id', userId).order('created_at').order('target_id'),
+    followTargets(),
+  ]);
+  const keys: string[] = [];
+  const people: string[] = [];
+  for (const r of must(rows) as { target_type: FollowTargetType; target_id: string }[]) {
+    const key = index.byTarget.get(targetKey({ type: r.target_type, id: r.target_id }));
+    if (!key) continue; // Målet finns inte längre eller är inte publikt.
+    (r.target_type === 'person' ? people : keys).push(key);
+  }
+  return { keys, people };
+}
+
+/** Följer eller slutar följa nycklarna (okända nycklar hoppas över). */
+export async function setFollowed(userId: string, keys: readonly string[], followed: boolean): Promise<void> {
+  const index = await followTargets();
+  const targets = keys.flatMap((k) => index.byKey.get(k) ?? []);
+  if (!targets.length) return;
+  if (followed) {
+    must(
+      await supabase.from('follows').upsert(
+        targets.map((t) => ({ user_id: userId, target_type: t.type, target_id: t.id })),
+        { onConflict: 'user_id,target_type,target_id', ignoreDuplicates: true },
+      ),
+    );
+  } else {
+    for (const t of targets) {
+      must(
+        await supabase.from('follows').delete().eq('user_id', userId).eq('target_type', t.type).eq('target_id', t.id),
+      );
+    }
+  }
+}

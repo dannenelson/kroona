@@ -19,7 +19,7 @@ import type {
 } from '../../types/catalog';
 import type { ClothingAgeGroup, ClothingGender, FurnitureType, ProductCategory, ProductStyle } from '../../types/product';
 import { COLOR_ORDER } from '../../data/colors';
-import { COLLECTION_FOLLOWERS, DEFAULT_FOLLOWED, PERSON_FOLLOWERS, RETAILER_FOLLOWERS } from './dummy';
+import { COLLECTION_FOLLOWERS, PERSON_FOLLOWERS, RETAILER_FOLLOWERS } from './dummy';
 
 const NEW_DAYS = 30;
 const DAY = 24 * 60 * 60 * 1000;
@@ -131,6 +131,8 @@ export type CollectionRow = {
   owner_is_kroona: boolean;
   owner_user_id: string | null;
   selection_mode: 'handpicked' | 'rule';
+  /** Förvalt följd för nya konton (brief 88). */
+  default_followed: boolean;
   owner_org: { slug: string } | null;
   rule_brand: { name: string } | null;
   rule_style: { name: string } | null;
@@ -138,7 +140,7 @@ export type CollectionRow = {
 };
 
 export const COLLECTION_SELECT = `slug, name, tag, cover_url, logo_url, position, owner_is_kroona, owner_user_id,
-  selection_mode,
+  selection_mode, default_followed,
   owner_org:organizations(slug),
   rule_brand:brands(name),
   rule_style:styles(name),
@@ -293,7 +295,6 @@ export function toRetailer(row: OrganizationRow): Retailer {
   const owned = row.brands[0]?.name;
   if (row.profile_type === 'brand' && owned) retailer.brandName = owned;
   if (row.logo_url) retailer.logoUrl = row.logo_url;
-  if (DEFAULT_FOLLOWED.has(row.slug)) retailer.defaultFollowed = true;
   if (row.sustainability_score != null) retailer.sustainabilityIndex = Number(row.sustainability_score);
   const certifications = row.certifications.flatMap((c) =>
     c.certification
@@ -348,7 +349,7 @@ export function toCollection(row: CollectionRow, personSlug: Map<string, string>
     curator,
   };
   if (row.logo_url) collection.logoUrl = row.logo_url;
-  if (DEFAULT_FOLLOWED.has(row.slug)) collection.defaultFollowed = true;
+  if (row.default_followed) collection.defaultFollowed = true;
   return collection;
 }
 
@@ -384,6 +385,5 @@ export function toArea(row: AreaRow): Area {
   const styles = row.styles.flatMap((s) => (s.style ? [s.style.name as ProductStyle] : []));
   if (styles.length) filter.styles = styles;
   const area: Area = { id: row.slug, kind: 'area', name: row.name, description: row.description ?? '', filter };
-  if (DEFAULT_FOLLOWED.has(row.slug)) area.defaultFollowed = true;
   return area;
 }

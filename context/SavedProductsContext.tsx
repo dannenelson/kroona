@@ -1,16 +1,12 @@
-import React, {
-  createContext,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-} from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+// Sparade produkter. Sedan brief 88 ligger de i Supabase (saved_products) för
+// det anonyma eller inloggade kontot; samma API mot komponenterna som förut.
+// Ändringar visas direkt och rullas tillbaka med snackbar om de inte sparas.
+import React, { createContext, useContext, useMemo } from 'react';
 import { Product } from '../types/product';
 import { bySlug } from '../lib/db/map';
 import { useProductsBySlugs } from '../lib/db/hooks';
-
-const STORAGE_KEY = '@kroona/savedProductIds';
+import { fetchSaved, setSaved } from '../lib/db/userData';
+import { userKeys, useUserMutation, useUserQuery } from '../lib/db/userHooks';
 
 type SavedProductsContextValue = {
   /** Katalogens ordning. */
@@ -23,50 +19,23 @@ type SavedProductsContextValue = {
 
 const SavedProductsContext = createContext<SavedProductsContextValue | null>(null);
 
+const NONE: string[] = [];
+
 export function SavedProductsProvider({ children }: { children: React.ReactNode }) {
-  const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
-  const [isHydrated, setIsHydrated] = useState(false);
+  // Slugs i den ordning de sparades.
+  const { data: savedSlugs, userId } = useUserQuery(userKeys.saved, fetchSaved, NONE);
+  const save = useUserMutation(userKeys.saved, userId, NONE, {
+    run: (uid, { id, saved }: { id: string; saved: boolean }) => setSaved(uid, id, saved),
+    apply: (list, { id, saved }) => (saved ? [...list.filter((s) => s !== id), id] : list.filter((s) => s !== id)),
+    revert: (list, { id, saved }) => (saved ? list.filter((s) => s !== id) : [...list, id]),
+  });
 
-  useEffect(() => {
-    (async () => {
-      try {
-        const raw = await AsyncStorage.getItem(STORAGE_KEY);
-        if (raw) {
-          setSavedIds(new Set(JSON.parse(raw)));
-        }
-      } catch (error) {
-        console.warn('Kunde inte läsa sparade produkter från AsyncStorage', error);
-      } finally {
-        setIsHydrated(true);
-      }
-    })();
-  }, []);
-
-  useEffect(() => {
-    if (!isHydrated) return;
-    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(Array.from(savedIds))).catch(
-      (error) => console.warn('Kunde inte spara produkter till AsyncStorage', error)
-    );
-  }, [savedIds, isHydrated]);
-
-  const toggleSaved = (id: string) => {
-    setSavedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) {
-        next.delete(id);
-      } else {
-        next.add(id);
-      }
-      return next;
-    });
-  };
-
-  const isSaved = (id: string) => savedIds.has(id);
+  const savedSet = useMemo(() => new Set(savedSlugs), [savedSlugs]);
+  const isSaved = (id: string) => savedSet.has(id);
+  const toggleSaved = (id: string) => save({ id, saved: !savedSet.has(id) });
 
   // Produkterna slås upp mot databasen via slug (brief 87); slugs som inte
-  // längre finns hoppas över tyst. Set behåller tilläggsordningen, även genom
-  // lagringen (JSON-listan).
-  const savedSlugs = useMemo(() => Array.from(savedIds), [savedIds]);
+  // längre finns hoppas över tyst.
   const { products: savedProductsInOrder } = useProductsBySlugs(savedSlugs);
   // Katalogens ordning, som förut.
   const savedProducts = useMemo(

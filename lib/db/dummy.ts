@@ -48,30 +48,3 @@ export const PERSON_FOLLOWERS: Record<string, number> = {
   'p-ali': 540,
   'p-elin': 3080,
 };
-
-/** DUMMY: förvalt följda i demot (bara data, logiken byggs i steg C). */
-export const DEFAULT_FOLLOWED = new Set<string>([
-  'brand-j-lindeberg',
-  'brand-filippa-k',
-  '1',
-  '2',
-  'area-hemmakontor',
-  'area-mjukt-hem',
-]);
-
-/**
- * DUMMY: följs från start när inget är sparat (Kroonas samlingar och
- * varumärkenas regelsamlingar, som COLLECTIONS i data/). Flyttas till nya
- * konton i steg C.
- */
-export const INITIALLY_FOLLOWED_COLLECTIONS = [
-  '1',
-  '4',
-  '2',
-  '3',
-  'k-smarta-hem',
-  'k-gaming-deluxe',
-  'k-handla-hallbart',
-  'k-second-hand',
-  'k-second-life',
-];

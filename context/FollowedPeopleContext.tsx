@@ -1,9 +1,10 @@
-// Följda personer (brief 37), samma mönster som FollowedCollectionsContext men
-// egen AsyncStorage-nyckel och TOM från start (ingen förvald följning).
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-
-const STORAGE_KEY = '@kroona/followedPeopleIds';
+// Följda personer (brief 37). Sedan brief 88 ligger de i Supabase (follows,
+// target_type 'person'), i samma fråga som övriga följningar. Inga förvalda.
+// Ändringar visas direkt och rullas tillbaka med snackbar om de inte sparas.
+import React, { createContext, useContext, useMemo } from 'react';
+import { fetchFollows, setFollowed } from '../lib/db/userData';
+import { userKeys, useUserMutation, useUserQuery } from '../lib/db/userHooks';
+import { NO_FOLLOWS } from './FollowedCollectionsContext';
 
 type FollowedPeopleContextValue = {
   followedPeopleIds: string[];
@@ -14,33 +15,27 @@ type FollowedPeopleContextValue = {
 const FollowedPeopleContext = createContext<FollowedPeopleContextValue | null>(null);
 
 export function FollowedPeopleProvider({ children }: { children: React.ReactNode }) {
-  const [ids, setIds] = useState<string[]>([]);
-  const [isHydrated, setIsHydrated] = useState(false);
+  const { data, userId } = useUserQuery(userKeys.follows, fetchFollows, NO_FOLLOWS);
+  const follow = useUserMutation(userKeys.follows, userId, NO_FOLLOWS, {
+    run: (uid, { id, followed }: { id: string; followed: boolean }) => setFollowed(uid, [id], followed),
+    apply: (f, { id, followed }) => ({
+      ...f,
+      people: followed ? [...f.people.filter((p) => p !== id), id] : f.people.filter((p) => p !== id),
+    }),
+    revert: (f, { id, followed }) => ({
+      ...f,
+      people: followed ? f.people.filter((p) => p !== id) : [...f.people, id],
+    }),
+  });
 
-  useEffect(() => {
-    AsyncStorage.getItem(STORAGE_KEY)
-      .then((raw) => {
-        if (raw) setIds(JSON.parse(raw));
-      })
-      .catch((error) => console.warn('Kunde inte läsa följda personer från AsyncStorage', error))
-      .finally(() => setIsHydrated(true));
-  }, []);
-
-  useEffect(() => {
-    if (!isHydrated) return;
-    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(ids)).catch((error) =>
-      console.warn('Kunde inte spara följda personer till AsyncStorage', error),
-    );
-  }, [ids, isHydrated]);
-
+  const ids = data.people;
   const value = useMemo<FollowedPeopleContextValue>(
     () => ({
       followedPeopleIds: ids,
       isFollowingPerson: (id) => ids.includes(id),
-      toggleFollowPerson: (id) =>
-        setIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id])),
+      toggleFollowPerson: (id) => follow({ id, followed: !ids.includes(id) }),
     }),
-    [ids],
+    [ids, follow],
   );
 
   return <FollowedPeopleContext.Provider value={value}>{children}</FollowedPeopleContext.Provider>;
