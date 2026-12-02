@@ -562,6 +562,11 @@ Det här tillkom när modellen blev tabeller. Grundregeln var att allt appen vis
 | Samling, Följning | Restriktiva regler: en gäst (`is_anonymous`) kan inte skapa rader i `collections` och inte följa `person`. Befintliga listor kan ändras och tas bort (brief 91) | Egna listor och att följa personer kräver konto (beslut 3, ändrat) |
 | Samling | Regeln för läsning: en samling märkt Publik som ägs av en användare syns för andra bara när ägarens profil är publik (`private.profile_is_public`). Inställningen på samlingen ligger kvar (brief 91) | Privat profil, 0.5-varianten av spec-forslag H3 |
 | Profil | `handle_set_by_user` (sätts när användaren själv ändrar handle; då fylls det aldrig om automatiskt) och `public.handle_available(text)` → `ok` · `taken` · `invalid` · `length`, bara för inloggade (brief 91) | Handle i Inställningar med kontroll medan man skriver |
+| Källa | `sources` med `format` (`awin_csv`; `google_xml`/`google_csv` finns som värden utan parser), `url_secret` = namnet på hemligheten (aldrig adressen), `storage_path` för testfiler och `selection` (urval, t.ex. 25 per kategori och 2 bilder) (brief 94) | Inläsningen av en fil (1b) |
+| Källa, Produkt | Grupp-id per källa i `product_sources (source_id, source_group_id, product_id)` i stället för `products.source_group_id` (borttagen) (brief 94) | En produkt kan få erbjudanden från flera källor (regel 2), och varje källa har sitt eget grupp-id |
+| Inläsning | `import_runs` (räknare, fas och markör), `import_errors`, `import_staging` (mellanlagring under en körning) och `import_image_queue`; funktionerna `import_select`, `import_apply` och `import_finish` (bara service role); privat bucket `feeds` (brief 94) | Edge Function `import-feed` delar inläsningen i steg inom gränserna för CPU och minne |
+| Kategori | `category_mappings (källa, prefix → kategori, null = hoppa över)` och `category_google_ids` (brief 94) | Mappning per källa och Google-id för Google-format senare |
+| Erbjudande, Bild, Variant | `offers.source_id` och `merchant_url` (unik per källa och säljar-id), `product_images.source_url` (unik), `variants.mpn` (regel 3) (brief 94) | Matchning, och att samma bild inte laddas ned två gånger |
 
 Hjälp- och triggerfunktioner ligger i schemat `private`, som inte nås via API:t.
 
