@@ -1,8 +1,11 @@
 import { Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
-import { makeStyles, typography, fonts, radius } from '../theme';
+import { makeStyles, typography, fonts, radius, iconSize, useTheme } from '../theme';
+import Icon from './Icon';
 
 type Props = {
   initial: string;
+  /** Neutral personikon i stället för initialen (gäst på Profil, brief 89). */
+  anonymous?: boolean;
   size: number;
   style?: StyleProp<ViewStyle>;
   /** Typografi för initialerna när standardstegen inte passar (t.ex. Hem-toppen, brief 51). */
@@ -14,13 +17,18 @@ type Props = {
  * riktiga bilder finns. Yta `surfaceRaised`; texten skalar med storleken
  * (`micro` under 32, `body` för små, `title1` från 64 och uppåt).
  */
-export default function Avatar({ initial, size, style, initialStyle }: Props) {
+export default function Avatar({ initial, anonymous = false, size, style, initialStyle }: Props) {
   const styles = useStyles();
+  const { colors } = useTheme();
   const large = size >= LARGE;
   const tiny = size < SMALL;
   return (
     <View style={[styles.circle, { width: size, height: size }, style]}>
-      <Text style={[large ? styles.textLarge : tiny ? styles.textTiny : styles.text, initialStyle]}>{initial}</Text>
+      {anonymous ? (
+        <Icon name="user" color={colors.textSecondary} size={large ? iconSize.lg : iconSize.md} />
+      ) : (
+        <Text style={[large ? styles.textLarge : tiny ? styles.textTiny : styles.text, initialStyle]}>{initial}</Text>
+      )}
     </View>
   );
 }

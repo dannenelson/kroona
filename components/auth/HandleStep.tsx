@@ -7,7 +7,7 @@ import { Text, TextInput, View } from 'react-native';
 import { makeStyles, typography, fonts, spacing } from '../../theme';
 import { SheetContent, type SheetStep } from '../Sheet';
 import Button from '../Button';
-import { useCollectionNameStyles } from '../saved/CreateCollectionStep';
+import { useFieldStyles } from '../fieldStyles';
 import { useConfirmHandle, type OwnProfile } from '../../lib/db/profile';
 import { LOGIN_ERROR_TEXT } from '../../lib/auth';
 
@@ -27,7 +27,7 @@ export function makeHandleStep(profile: OwnProfile, onConfirmed: () => void): Sh
 
 function HandleStep({ profile, onConfirmed }: { profile: OwnProfile; onConfirmed: () => void }) {
   const styles = useStyles();
-  const fieldStyles = useCollectionNameStyles();
+  const fieldStyles = useFieldStyles();
   const confirmHandle = useConfirmHandle();
   const [handle, setHandle] = useState(profile.handle ?? '');
   const [error, setError] = useState<string | null>(null);

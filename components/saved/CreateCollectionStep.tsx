@@ -1,13 +1,15 @@
 import { useState } from 'react';
 import { Switch, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { makeStyles, typography, fonts, spacing, radius, control } from '../../theme';
+import { makeStyles, typography, fonts, spacing, radius } from '../../theme';
 import { useUserCollections } from '../../context/UserCollectionsContext';
 import { SheetContent, useSheet, type SheetStep } from '../Sheet';
 import { useSnackbar } from '../Snackbar';
 import Button from '../Button';
 import SegmentedIcons from '../SegmentedIcons';
 import type { UserCollection } from '../../types/catalog';
+import { usePublicGate } from '../auth/usePublicGate';
+import { useFieldStyles } from '../fieldStyles';
 
 export const MAX_NAME = 40;
 
@@ -17,6 +19,13 @@ const KINDS = [
   { value: 'wishlist', label: 'Önskelista', text: 'Önskelista' },
 ] as const;
 const WISHLIST_HINT = 'Önskelistor är alltid privata. Du kan dela dem med andra senare.';
+
+/**
+ * Utkastet hör till steget, inte komponenten: inloggningsarket (Publik, brief
+ * 89) pushas ovanpå, och när det poppas monteras steget om med samma namn och val.
+ */
+type Draft = { name: string; kind?: UserCollection['kind']; isPrivate: boolean };
+const newDraft = (kind?: UserCollection['kind']): Draft => ({ name: '', kind, isPrivate: true });
 
 /** Steget "Skapa samling" (brief 33), kan öppnas ensamt eller pushas i ett flöde. */
 export const createCollectionStep: SheetStep = {
@@ -30,14 +39,16 @@ export const createCollectionStep: SheetStep = {
  * snackbaren; lagret stängs som vanligt.
  */
 export function makeCreateCollectionStep(onSaved: (id: string, name: string) => void): SheetStep {
-  return { title: 'Skapa samling', render: () => <CreateCollectionStep onSaved={onSaved} /> };
+  const draft = newDraft();
+  return { title: 'Skapa samling', render: () => <CreateCollectionStep onSaved={onSaved} draft={draft} /> };
 }
 
 /** Skapa med en typ förvald (brief 83: "+" och tomläget i Sparat följer segmentet). */
 export function makeCreateStepOfKind(kind: UserCollection['kind']): SheetStep {
+  const draft = newDraft(kind);
   return {
     title: kind === 'wishlist' ? 'Skapa önskelista' : 'Skapa samling',
-    render: () => <CreateCollectionStep initialKind={kind} />,
+    render: () => <CreateCollectionStep initialKind={kind} draft={draft} />,
   };
 }
 
@@ -50,18 +61,36 @@ export function makeCreateStepOfKind(kind: UserCollection['kind']): SheetStep {
 function CreateCollectionStep({
   onSaved,
   initialKind = 'collection',
+  draft = newDraft(),
 }: {
   onSaved?: (id: string, name: string) => void;
   initialKind?: UserCollection['kind'];
+  draft?: Draft;
 }) {
   const styles = useStyles();
+  const fieldStyles = useFieldStyles();
   const router = useRouter();
   const sheet = useSheet();
   const snackbar = useSnackbar();
   const { createCollection } = useUserCollections();
-  const [name, setName] = useState('');
-  const [kind, setKind] = useState<UserCollection['kind']>(initialKind);
-  const [isPrivate, setIsPrivate] = useState(true);
+  const { requestPublic, beforeSavePublic } = usePublicGate();
+  const [name, setNameState] = useState(draft.name);
+  const [kind, setKindState] = useState<UserCollection['kind']>(draft.kind ?? initialKind);
+  const [isPrivate, setIsPrivateState] = useState(draft.isPrivate);
+  const setName = (v: string) => {
+    draft.name = v;
+    setNameState(v);
+  };
+  const setKind = (v: UserCollection['kind']) => {
+    draft.kind = v;
+    setKindState(v);
+  };
+  const setIsPrivate = (v: boolean) => {
+    draft.isPrivate = v;
+    setIsPrivateState(v);
+  };
+  // Publik kräver ett riktigt konto: en gäst får inloggningsarket först (brief 89).
+  const changePrivate = (v: boolean) => (v ? setIsPrivate(true) : requestPublic(() => setIsPrivate(false)));
   const [focused, setFocused] = useState(false);
   const trimmed = name.trim();
   const wishlist = kind === 'wishlist';
@@ -70,8 +99,14 @@ function CreateCollectionStep({
     sheet.setTitle(k === 'wishlist' ? 'Skapa önskelista' : 'Skapa samling');
   };
 
+  // Första gången något görs publikt bekräftas handle först (brief 89).
   const save = () => {
     if (!trimmed) return;
+    if (!wishlist && !isPrivate) beforeSavePublic(create);
+    else create();
+  };
+
+  const create = () => {
     const id = createCollection(trimmed, wishlist || isPrivate ? 'private' : 'public', kind);
     if (onSaved) {
       onSaved(id, trimmed);
@@ -98,7 +133,7 @@ function CreateCollectionStep({
       <View style={styles.kind}>
         <SegmentedIcons items={KINDS} selected={kind} onSelect={selectKind} />
       </View>
-      <Text style={styles.label} nativeID="collection-name-label">
+      <Text style={fieldStyles.label} nativeID="collection-name-label">
         {wishlist ? 'Namn på önskelistan' : 'Namn på samlingen'}
       </Text>
       <TextInput
@@ -106,21 +141,21 @@ function CreateCollectionStep({
         onChangeText={setName}
         maxLength={MAX_NAME}
         placeholder={wishlist ? 'Min önskelista' : 'Min samling'}
-        placeholderTextColor={styles.placeholder.color}
+        placeholderTextColor={fieldStyles.placeholder.color}
         autoFocus
         returnKeyType="done"
         onSubmitEditing={save}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
-        selectionColor={styles.input.color}
+        selectionColor={fieldStyles.input.color}
         accessibilityLabelledBy="collection-name-label"
         accessibilityLabel={wishlist ? 'Namn på önskelistan' : 'Namn på samlingen'}
-        style={[styles.input, focused && styles.inputFocused]}
+        style={[fieldStyles.input, focused && fieldStyles.inputFocused]}
       />
       {wishlist ? (
         <PrivateToggleRow value onChange={() => {}} locked hint={WISHLIST_HINT} />
       ) : (
-        <PrivateToggleRow value={isPrivate} onChange={setIsPrivate} />
+        <PrivateToggleRow value={isPrivate} onChange={changePrivate} />
       )}
     </SheetContent>
   );
@@ -167,29 +202,6 @@ const useStyles = makeStyles((t) => ({
     alignSelf: 'flex-start',
     marginBottom: spacing.xl,
   },
-  label: {
-    ...typography.label,
-    color: t.colors.textSecondary,
-    marginBottom: spacing.sm,
-  },
-  input: {
-    ...typography.headline,
-    fontFamily: fonts.ui400,
-    height: control.fieldHeight,
-    paddingHorizontal: spacing.lg,
-    borderRadius: radius.card,
-    borderCurve: 'continuous',
-    borderWidth: 1.5, // lokal linjetjocklek, som referensens fält
-    borderColor: t.colors.border,
-    backgroundColor: t.colors.surface,
-    color: t.colors.textPrimary,
-  },
-  placeholder: {
-    color: t.colors.textTertiary,
-  },
-  inputFocused: {
-    borderColor: t.colors.textSecondary,
-  },
   toggleRow: {
     marginTop: spacing.xl,
     flexDirection: 'row',
@@ -226,4 +238,4 @@ const useStyles = makeStyles((t) => ({
 }));
 
 /** Namnfältets stil, delad med Redigera (EditCollectionStep). */
-export const useCollectionNameStyles = useStyles;
+export const useCollectionNameStyles = useFieldStyles;

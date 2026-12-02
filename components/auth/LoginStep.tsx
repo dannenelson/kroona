@@ -9,7 +9,7 @@ import { makeStyles, typography, fonts, spacing, radius, control, useTheme } fro
 import { SheetContent, useSheet, type SheetStep } from '../Sheet';
 import { useSnackbar } from '../Snackbar';
 import Button from '../Button';
-import { useCollectionNameStyles } from '../saved/CreateCollectionStep';
+import { useFieldStyles } from '../fieldStyles';
 import {
   CODE_LENGTH,
   LOGIN_ERROR_TEXT,
@@ -55,7 +55,7 @@ export function makeLoginStep(options: Options = {}): SheetStep {
 
 function LoginStep({ reason = LOGIN_TEXT.why, onDone }: Options) {
   const styles = useStyles();
-  const fieldStyles = useCollectionNameStyles();
+  const fieldStyles = useFieldStyles();
   const { scheme } = useTheme();
   const sheet = useSheet();
   const snackbar = useSnackbar();

@@ -1,13 +1,17 @@
-// Profil (brief 64): den inloggade användarens sida, öppnas från avataren på
-// Hem och glider in från vänster (slideFromLeftScreenOptions). DUMMYDATA i
-// Fas 0 (data/user.ts): avatar, namn, @handle, räknare och en lista. Raderna
-// öppnar det som finns (Sparade produkter, Sparat, Inställningar); Hjälp har
-// ingen sida än och visar en platshållare. Ingen inloggning eller redigering.
+// Profil (brief 64): den egna sidan, öppnas från avataren på Hem och glider in
+// från vänster (slideFromLeftScreenOptions). Avatar, namn, @handle, räknare
+// och en lista. Raderna öppnar det som finns (Sparade produkter, Sparat,
+// Inställningar); Hjälp har ingen sida än och visar en platshållare.
+// Brief 89: en gäst ser en neutral personikon, "Gäst" och raden "Logga in"
+// överst; ett riktigt konto ser sitt namn, @handle och sin e-post.
 import { Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, typography, spacing, profileAvatar } from '../theme';
-import { DUMMY_USER } from '../data/user';
+import { useSession } from '../lib/session';
+import { useOwnProfile } from '../lib/db/profile';
+import { useSheet } from '../components/Sheet';
+import { makeLoginStep } from '../components/auth/LoginStep';
 import { useSavedProducts } from '../context/SavedProductsContext';
 import { useFollowedCollections } from '../context/FollowedCollectionsContext';
 import { useFollowedPeople } from '../context/FollowedPeopleContext';
@@ -29,6 +33,12 @@ export default function MeScreen() {
   const { followedCollectionIds } = useFollowedCollections();
   const { followedPeopleIds } = useFollowedPeople();
   const following = followedCollectionIds.length + followedPeopleIds.length;
+  const { isAnonymous, email } = useSession();
+  const profile = useOwnProfile();
+  const sheet = useSheet();
+  const guest = isAnonymous || !profile;
+  const name = guest ? PROFILE_TEXT.guest : profile.name || PROFILE_TEXT.noName;
+  const initial = name.trim().charAt(0).toUpperCase();
 
   return (
     <View style={styles.container}>
@@ -41,12 +51,13 @@ export default function MeScreen() {
       >
         <View style={styles.content}>
           <View style={styles.head}>
-            <Avatar initial={DUMMY_USER.initials} size={profileAvatar} />
+            <Avatar initial={initial} anonymous={guest} size={profileAvatar} />
             <View style={styles.names}>
               <Text style={styles.name} accessibilityRole="header">
-                {DUMMY_USER.fullName}
+                {name}
               </Text>
-              <Text style={styles.handle}>{DUMMY_USER.handle}</Text>
+              {!guest && profile.handle ? <Text style={styles.handle}>@{profile.handle}</Text> : null}
+              {!guest && email ? <Text style={styles.handle}>{email}</Text> : null}
             </View>
             <View style={styles.stats}>
               <Stat value={following} label="Följer" />
@@ -54,6 +65,11 @@ export default function MeScreen() {
             </View>
           </View>
 
+          {isAnonymous ? (
+            <GroupedSection>
+              <GroupedRow icon="user" label={PROFILE_TEXT.signIn} onPress={() => sheet.open(makeLoginStep())} />
+            </GroupedSection>
+          ) : null}
           <GroupedSection>
             <GroupedRow
               icon="bookmark"
@@ -70,10 +86,18 @@ export default function MeScreen() {
           </GroupedSection>
         </View>
       </Reanimated.ScrollView>
-      <ScreenTop title={DUMMY_USER.fullName} scrollY={scrollY} threshold={NAME_THRESHOLD} />
+      <ScreenTop title={name} scrollY={scrollY} threshold={NAME_THRESHOLD} />
     </View>
   );
 }
+
+/** Texterna överst på Profil (brief 89); går att byta här. */
+const PROFILE_TEXT = {
+  guest: 'Gäst',
+  /** Riktigt konto utan namn (Apple med dold e-post och utan namn). */
+  noName: 'Kroona-användare',
+  signIn: 'Logga in',
+};
 
 function Stat({ value, label }: { value: number; label: string }) {
   const styles = useStyles();

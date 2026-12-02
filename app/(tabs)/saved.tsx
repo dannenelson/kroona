@@ -39,6 +39,7 @@ import {
 } from '../../components/product/productTransition';
 import Avatar from '../../components/Avatar';
 import TabHeader from '../../components/TabHeader';
+import LoginPrompt from '../../components/auth/LoginPrompt';
 import EdgeFade from '../../components/EdgeFade';
 import BrandLogo from '../../components/BrandLogo';
 import TextTabs from '../../components/TextTabs';
@@ -162,6 +163,8 @@ export default function SavedScreen() {
           <>
             {/* Sparade produkter överst, alltid som rad oavsett vyväljaren (brief 85),
                 24 under flikarnas understrykning; sedan avdelare, verktygsraden och listan. */}
+            {/* Mjuk fråga om inloggning för gäster (brief 89). */}
+            <LoginPrompt hasContent={savedProducts.length > 0 || userCollections.length > 0} style={styles.savedRow} />
             <View style={styles.savedRow}>
               <SavedProductsRow subtitle={savedSubtitle} />
             </View>
