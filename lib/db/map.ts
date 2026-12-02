@@ -24,20 +24,48 @@ import { COLLECTION_FOLLOWERS, PERSON_FOLLOWERS, RETAILER_FOLLOWERS } from './du
 const NEW_DAYS = 30;
 const DAY = 24 * 60 * 60 * 1000;
 
-/** Rotkategoriernas slug → dagens ProductCategory. */
+/**
+ * Kategoriträdets rötter (brief 94) → appens ProductCategory. Appen räknar
+ * fortfarande med kläder · möbler · elektronik (filter, pillar, dialogen);
+ * Hem & inredning motsvarar möbler.
+ */
 const ROOT_CATEGORY: Record<string, ProductCategory> = {
-  klader: 'kläder',
-  mobler: 'möbler',
+  mode: 'kläder',
+  'hem-inredning': 'möbler',
   elektronik: 'elektronik',
 };
 
-/** Produktens kategorislug i databasen: typen (löv) om den finns, annars roten. */
-export function categorySlugOf(product: { category: ProductCategory; type?: string }): string {
-  if (product.type) return product.type;
-  return Object.keys(ROOT_CATEGORY).find((k) => ROOT_CATEGORY[k] === product.category) ?? product.category;
+/**
+ * Kategori i trädet → appens FurnitureType (pillarna "typ" i Kategorivyn och
+ * områdenas urval). Kategorier utan typ (Sängar, Möbler i allmänhet, Kök &
+ * servering, Mode) får ingen.
+ */
+const CATEGORY_TYPE: Record<string, FurnitureType> = {
+  stolar: 'stol',
+  fatoljer: 'stol',
+  soffor: 'soffa',
+  bord: 'bord',
+  forvaring: 'förvaring',
+  belysning: 'belysning',
+  mattor: 'matta',
+  textil: 'textil',
+  gardiner: 'textil',
+  'kuddar-plader': 'textil',
+  sangklader: 'textil',
+  dekor: 'dekor',
+  vaser: 'dekor',
+  'ljus-ljusstakar': 'dekor',
+  'tavlor-speglar': 'dekor',
+  krukor: 'dekor',
+  teknik: 'teknik',
+};
+
+/** Produktens kategori i databasen (bladet), t.ex. för Liknande. */
+export function categorySlugOf(product: { categorySlug?: string; category: ProductCategory }): string {
+  return product.categorySlug ?? rootCategorySlug(product.category);
 }
 
-/** Rotkategorins slug för en ProductCategory (kläder → klader). */
+/** Rotkategorins slug för en ProductCategory (kläder → mode). */
 export function rootCategorySlug(category: ProductCategory): string {
   return Object.keys(ROOT_CATEGORY).find((k) => ROOT_CATEGORY[k] === category) ?? category;
 }
@@ -46,10 +74,18 @@ export function rootCategorySlug(category: ProductCategory): string {
 // Rader (det som frågorna i lib/db väljer ut)
 // ---------------------------------------------------------------------------
 
-type CategoryRef = { slug: string; parent: { slug: string } | null };
+/** En kategori med upp till två led föräldrar (trädet har tre nivåer, brief 94). */
+type CategoryRef = { slug: string; parent: { slug: string; parent?: { slug: string } | null } | null };
+
+/** Rotens slug: sista ledet uppåt. */
+function rootSlugOf(ref: CategoryRef): string {
+  return ref.parent?.parent?.slug ?? ref.parent?.slug ?? ref.slug;
+}
 
 export type OfferRow = {
   seller_item_id: string;
+  /** Källan (inlästa erbjudanden, brief 94); null för seedens. */
+  source_id: string | null;
   condition_type: 'new' | 'used';
   condition_grade: OfferConditionGrade | null;
   condition_text: string | null;
@@ -84,14 +120,14 @@ export type ProductRow = {
   offers: OfferRow[];
 };
 
-export const OFFER_SELECT = `seller_item_id, condition_type, condition_grade, condition_text, price_mode,
+export const OFFER_SELECT = `seller_item_id, source_id, condition_type, condition_grade, condition_text, price_mode,
   price_minor, original_price_minor, stock, shipping, url, status, seller:organizations(slug)`;
 
 /** Allt en produkt behöver (kort, detalj, filter): bilder, varianter, certifikat och erbjudanden. */
 export const PRODUCT_SELECT = `slug, name, first_seen_at, is_featured, sustainability_score, rating, review_count,
   gender, age_group, material, country_of_origin,
   brand:brands!inner(slug, name),
-  category:categories!inner(slug, parent:parent_id(slug)),
+  category:categories!inner(slug, parent:parent_id(slug, parent:parent_id(slug))),
   style:styles(name),
   images:product_images(url, position, aspect_ratio),
   variants(size, color),
@@ -167,19 +203,27 @@ export type AreaRow = {
 };
 
 export const AREA_SELECT = `slug, name, description, position,
-  categories:area_categories(category:categories(slug, parent:parent_id(slug))),
+  categories:area_categories(category:categories(slug, parent:parent_id(slug, parent:parent_id(slug)))),
   styles:area_styles(style:styles(name))`;
 
 // ---------------------------------------------------------------------------
 // Hjälpare
 // ---------------------------------------------------------------------------
 
-/** Produkternas ordning i dag (id 1, 2, …): numeriska slugs i talordning, annars text. */
-export function bySlug(a: { slug: string }, b: { slug: string }): number {
-  const na = Number(a.slug);
-  const nb = Number(b.slug);
-  if (Number.isFinite(na) && Number.isFinite(nb)) return na - nb;
-  return a.slug.localeCompare(b.slug, 'sv');
+/**
+ * Katalogens ordning (brief 94, ersätter numeriska slugs): utvalda först,
+ * sedan nyast (first_seen_at), sedan namn. Den riktiga sorteringen per lista
+ * görs i databasen i brief 95.
+ */
+export function byCatalogOrder(
+  a: { featured?: boolean; firstSeenAt?: string; name: string },
+  b: { featured?: boolean; firstSeenAt?: string; name: string },
+): number {
+  if (!!a.featured !== !!b.featured) return a.featured ? -1 : 1;
+  const ta = a.firstSeenAt ? Date.parse(a.firstSeenAt) : 0;
+  const tb = b.firstSeenAt ? Date.parse(b.firstSeenAt) : 0;
+  if (ta !== tb) return tb - ta;
+  return a.name.localeCompare(b.name, 'sv');
 }
 
 const LETTER_SIZES = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL'];
@@ -194,10 +238,10 @@ const distinct = <T,>(values: (T | null)[]) => [...new Set(values.filter((v): v 
 const STOCK: Record<OfferRow['stock'], OfferStock> = { in_stock: 'in_stock', low: 'few_left', out: 'out_of_stock' };
 const STOCK_RANK: Record<OfferStock, number> = { in_stock: 0, few_left: 1, out_of_stock: 2 };
 
-/** Kategorilöv → dagens category + type. Rotkategori (Kläder): ingen typ. */
+/** Kategori i trädet → appens category + type (typ bara där den finns). */
 function categoryOf(ref: CategoryRef): { category: ProductCategory; type?: FurnitureType } {
-  if (ref.parent) return { category: ROOT_CATEGORY[ref.parent.slug], type: ref.slug as FurnitureType };
-  return { category: ROOT_CATEGORY[ref.slug] };
+  const type = CATEGORY_TYPE[ref.slug];
+  return type ? { category: ROOT_CATEGORY[rootSlugOf(ref)], type } : { category: ROOT_CATEGORY[rootSlugOf(ref)] };
 }
 
 // ---------------------------------------------------------------------------
@@ -224,6 +268,8 @@ export function toCatalogProduct(row: ProductRow, now = Date.now()): CatalogProd
     name: row.name,
     imageUrl: images[0]?.url ?? '',
     category,
+    categorySlug: row.category.slug,
+    firstSeenAt: row.first_seen_at,
     style: (row.style?.name ?? '') as ProductStyle,
   };
   if (images[0]?.aspect_ratio != null) product.aspectRatio = Number(images[0].aspect_ratio);
@@ -251,7 +297,9 @@ export function toOffers(productSlug: string, rows: OfferRow[]): Offer[] {
   const active = rows.filter((r) => r.status === 'active' && r.seller);
   const groups = new Map<string, OfferRow[]>();
   for (const r of active) {
-    const id = r.seller_item_id.split(':')[0];
+    // Inlästa erbjudanden (brief 94, med källa): ett per säljare och skick, med
+    // lägsta priset över varianterna. Seedens: id före ':' som förut.
+    const id = r.source_id ? `${r.seller?.slug}:${r.condition_type}` : r.seller_item_id.split(':')[0];
     groups.set(id, [...(groups.get(id) ?? []), r]);
   }
   return [...groups.entries()]
@@ -371,17 +419,13 @@ export function toPerson(row: ProfileRow): Person {
  * också kategorin (som i dag, t.ex. Mjukt hem). Rotkategorier blir kategori.
  */
 export function toArea(row: AreaRow): Area {
+  // Kategorier med typ blir typer; övriga ger bara rotens kategori (brief 94).
   const refs = row.categories.flatMap((c) => (c.category ? [c.category] : []));
-  const leaves = refs.filter((r) => r.parent);
-  const roots = refs.filter((r) => !r.parent);
+  const types = [...new Set(refs.flatMap((r) => (CATEGORY_TYPE[r.slug] ? [CATEGORY_TYPE[r.slug]] : [])))];
+  const roots = new Set(refs.map(rootSlugOf));
   const filter: Area['filter'] = {};
-  if (leaves.length) {
-    filter.types = leaves.map((l) => l.slug as FurnitureType);
-    const parents = new Set(leaves.map((l) => l.parent!.slug));
-    if (parents.size === 1) filter.category = ROOT_CATEGORY[[...parents][0]];
-  } else if (roots.length) {
-    filter.category = ROOT_CATEGORY[roots[0].slug];
-  }
+  if (types.length) filter.types = types;
+  if (roots.size === 1) filter.category = ROOT_CATEGORY[[...roots][0]];
   const styles = row.styles.flatMap((s) => (s.style ? [s.style.name as ProductStyle] : []));
   if (styles.length) filter.styles = styles;
   const area: Area = { id: row.slug, kind: 'area', name: row.name, description: row.description ?? '', filter };

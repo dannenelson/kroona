@@ -10,6 +10,7 @@ import { productImageUrl } from './logos';
 import type { Product } from '../../types/product';
 import {
   fetchAreas,
+  fetchCategory,
   fetchCategoryCards,
   fetchCollections,
   fetchPeople,
@@ -39,6 +40,7 @@ export const queryKeys = {
   areas: ['areas'] as const,
   people: ['people'] as const,
   categoryCards: ['categoryCards'] as const,
+  category: (slug: string) => ['category', slug] as const,
   svg: (url: string) => ['svg', url] as const,
 };
 
@@ -130,6 +132,11 @@ export function useCategoryCardList() {
     return [...query.data, { id: USED_CATEGORY.id, name: USED_CATEGORY.name, image }];
   }, [query.data, products]);
   return { ...query, data };
+}
+
+/** En kategori på valfri nivå (brief 94). */
+export function useCategory(slug: string | undefined, enabled = true) {
+  return useQuery({ queryKey: queryKeys.category(slug ?? ''), queryFn: () => fetchCategory(slug!), enabled: !!slug && enabled });
 }
 
 /** SVG-text för en logotyp; cachas som övriga frågor. */

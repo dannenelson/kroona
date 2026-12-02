@@ -13,7 +13,7 @@ import {
   ORGANIZATION_SELECT,
   PRODUCT_SELECT,
   PROFILE_SELECT,
-  bySlug,
+  byCatalogOrder,
   toArea,
   toCatalogProduct,
   toCollection,
@@ -47,7 +47,7 @@ export type ProductQuery = {
   brand?: string;
   /** Säljarens slug (organisation): produkter den har erbjudanden på. */
   seller?: string;
-  /** Kategorins slug: rot (t.ex. mobler) eller löv (t.ex. stol). */
+  /** Kategorins slug på valfri nivå (t.ex. hem-inredning, mobler eller stolar); alla nivåer under följer med. */
   category?: string;
   /** Stilens namn. */
   style?: string;
@@ -57,8 +57,9 @@ export type ProductQuery = {
 
 function toProductSet(rows: ProductRow[]): ProductSet {
   const now = Date.now();
-  const sorted = [...rows].sort(bySlug);
-  const catalog = sorted.map((r) => toCatalogProduct(r, now));
+  const catalog = rows.map((r) => toCatalogProduct(r, now)).sort(byCatalogOrder);
+  const order = new Map(catalog.map((p, i) => [p.id, i]));
+  const sorted = [...rows].sort((a, b) => (order.get(a.slug) ?? 0) - (order.get(b.slug) ?? 0));
   const offers = sorted.flatMap((r) => toOffers(r.slug, r.offers));
   return { catalog, offers, products: catalog.map((p) => toCardProduct(p, offers)) };
 }
@@ -69,9 +70,20 @@ async function allCategories(): Promise<CategoryNode[]> {
   return must(await supabase.from('categories').select('id, slug, parent_id')) as CategoryNode[];
 }
 
-/** Kategorierna och deras barn (ett löv ger bara sig själv). */
+/** Kategorierna och alla nivåer under dem (trädet har tre nivåer, brief 94). */
 function withChildren(rows: CategoryNode[], ids: string[]): string[] {
-  return rows.filter((r) => ids.includes(r.id) || (r.parent_id && ids.includes(r.parent_id))).map((r) => r.id);
+  const out = new Set(ids);
+  let added = true;
+  while (added) {
+    added = false;
+    for (const r of rows) {
+      if (r.parent_id && out.has(r.parent_id) && !out.has(r.id)) {
+        out.add(r.id);
+        added = true;
+      }
+    }
+  }
+  return [...out];
 }
 
 /** Kategorin och dess barn, via slug. */
@@ -180,6 +192,15 @@ export async function fetchCategoryCards(): Promise<CategoryCard[]> {
     await supabase.from('categories').select('slug, name, image_url').is('parent_id', null).order('position'),
   ) as { slug: string; name: string; image_url: string | null }[];
   return rows.map((r) => ({ id: r.slug, name: r.name, image: r.image_url ?? '' }));
+}
+
+/** En kategori på valfri nivå (Kategorivyn, brief 94). null = finns inte. */
+export async function fetchCategory(slug: string): Promise<{ id: string; name: string } | null> {
+  const row = must(await supabase.from('categories').select('slug, name').eq('slug', slug).maybeSingle()) as {
+    slug: string;
+    name: string;
+  } | null;
+  return row ? { id: row.slug, name: row.name } : null;
 }
 
 /** SVG-text för en logotyp (ritas med SvgXml; filens egna färger). */

@@ -16,8 +16,15 @@ function formatProductLine(p: Product): string {
 }
 
 // Katalogen kommer från lib/db (brief 87).
+/**
+ * Högst så många produkter i systemprompten (brief 94): AI-proxyn tar högst
+ * 20 000 tecken, och katalogen har nu hundratals produkter. Tills sökningen
+ * görs i databasen (brief 95) får dialogen de första i katalogens ordning.
+ */
+const MAX_PROMPT_PRODUCTS = 120;
+
 function buildCatalogBlock(products: readonly Product[]): string {
-  const lines = products.map(formatProductLine).join('\n');
+  const lines = products.slice(0, MAX_PROMPT_PRODUCTS).map(formatProductLine).join('\n');
   return `Format per rad: id|varumärke|namn|pris|kategori|stil|attribut|status|hållbarhet\n\n${lines}`;
 }
 

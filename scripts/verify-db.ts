@@ -21,7 +21,8 @@ const FACIT: Record<string, number> = {
   certifications: 5,
   organization_certifications: 2,
   memberships: 2,
-  categories: 12,
+  // Kategoriträdet (brief 94): Mode och Hem & inredning med nivå 2–3, plus Elektronik › Teknik.
+  categories: 55,
   styles: 6,
   products: 20,
   product_images: 20,
@@ -42,7 +43,16 @@ const FACIT: Record<string, number> = {
  * portalmedlemmar) och samlingar som inte ägs av appens användare.
  */
 const SEED_USER = `(select id from auth.users where email like '%@${TEST_DOMAIN}' and email not like 'verify-%')`;
+/** Seedens produkter: de som inte kommer från en inläst källa (brief 94). */
+const SEED_PRODUCT = `(select id from public.products p where not exists (select 1 from public.product_sources s where s.product_id = p.id))`;
 const SEEDED_ONLY: Record<string, string> = {
+  // Inlästa organisationer (Homeroom, Testbutiken), varumärken och produkter räknas inte (brief 94).
+  organizations: ` where id not in (select organization_id from public.sources)`,
+  brands: ` where owner_organization_id is not null or id in (select brand_id from public.products where id in ${SEED_PRODUCT})`,
+  products: ` where id in ${SEED_PRODUCT}`,
+  product_images: ` where source_url is null`,
+  variants: ` where product_id in ${SEED_PRODUCT}`,
+  offers: ` where source_id is null`,
   profiles: ` where id in ${SEED_USER}`,
   collections: ` where owner_user_id is null or owner_user_id in ${SEED_USER}`,
   collection_items: ` where collection_id in (select id from public.collections where owner_user_id is null or owner_user_id in ${SEED_USER})`,
@@ -317,7 +327,10 @@ async function main() {
     const n = await count(`select count(*)::int as n from public.${table}${SEEDED_ONLY[table] ?? ''}`);
     report(n === expected, table, `${n} av ${expected}`);
   }
-  const objects = await count(`select count(*)::int as n from storage.objects where bucket_id = 'catalog'`);
+  // Inlästa produkters bilder (brief 94) har slugs som börjar med en bokstav; seedens är tal.
+  const objects = await count(
+    `select count(*)::int as n from storage.objects where bucket_id = 'catalog' and name !~ '^products/[a-z]'`,
+  );
   report(objects === STORAGE_OBJECTS, 'storage: catalog', `${objects} av ${STORAGE_OBJECTS}`);
 
   // --- Integritet ---------------------------------------------------------
@@ -334,9 +347,19 @@ async function main() {
     (await count(`select count(*)::int as n from public.offers where condition_type = 'new' and variant_id is null`)) === 0,
     'varje nytt erbjudande har en variant',
   );
-  const activeProducts = await count(`select count(*)::int as n from public.products where status = 'active'`);
-  const cards = await count(`select count(*)::int as n from public.product_cards`);
-  report(cards === activeProducts, 'product_cards: en rad per aktiv produkt', `${cards} av ${activeProducts}`);
+  report(
+    (await count(`select count(*)::int as n from pg_views where schemaname = 'public' and viewname = 'product_cards'`)) === 0,
+    'vyn product_cards är borttagen (brief 94)',
+  );
+  report(
+    (await count(`select count(*)::int as n from public.categories where parent_id is null`)) === 3 &&
+      (await count(`select count(*)::int as n from public.categories where slug in ('stol', 'soffa', 'förvaring', 'matta')`)) === 0,
+    'kategoriträdet: rötterna Mode, Hem & inredning och Elektronik, inga gamla kategorier',
+  );
+  report(
+    (await count(`select count(*)::int as n from public.category_google_ids`)) > 0,
+    'Google-id finns för trädets kategorier',
+  );
   const withoutRls = (
     await pg.query<{ tablename: string }>(`select tablename from pg_tables where schemaname = 'public' and not rowsecurity`)
   ).rows.map((r) => r.tablename);
@@ -367,8 +390,8 @@ async function main() {
     console.log('\nSom anon');
     const anonProducts = await anon.from('products').select('id', { count: 'exact', head: true });
     report(!anonProducts.error && (anonProducts.count ?? 0) > 0, 'kan läsa produkter', `${anonProducts.count ?? 0}`);
-    const anonCards = await anon.from('product_cards').select('id', { count: 'exact', head: true });
-    report(!anonCards.error && anonCards.count === activeProducts, 'kan läsa product_cards', `${anonCards.count ?? 0}`);
+    const anonSources = await anon.from('sources').select('id');
+    report(!!anonSources.error || anonSources.data.length === 0, 'kan inte läsa källor (sources)', anonSources.error?.code ?? '');
     const anonPublic = await anon.from('collections').select('id', { count: 'exact', head: true }).eq('visibility', 'public');
     report(!anonPublic.error && (anonPublic.count ?? 0) > 0, 'kan läsa publika samlingar', `${anonPublic.count ?? 0}`);
     const anonInsert = await anon.from('products').insert({ slug: 'kontroll', name: 'x' });

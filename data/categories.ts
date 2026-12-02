@@ -1,12 +1,13 @@
 import { PRODUCT_IMAGES as I } from './productImages';
 import { USED_CATEGORY } from './usedCategory';
 
-// Kategorier (brief 53, 54): Kläder, Möbler och Elektronik, med kortbild.
-// Källa för scripts/seed.ts (rotkategorierna och deras bilder). Appen läser
-// kategorierna från Supabase sedan brief 87; Begagnat-kortet ligger i
-// data/usedCategory.ts (ingen kategori i databasen).
+// Rotkorten på Hitta (brief 53, 54, 94): Mode, Hem & inredning och Elektronik
+// med kortbild (en produktbild i Storage), plus Begagnat. Källa för
+// scripts/seed.ts (rotkategoriernas bilder); trädet ligger i
+// data/categoryTree.ts. Begagnat-kortet ligger i data/usedCategory.ts (ingen
+// kategori i databasen).
 
-export type CategoryId = 'klader' | 'mobler' | 'elektronik' | 'begagnat';
+export type CategoryId = 'mode' | 'hem-inredning' | 'elektronik' | 'begagnat';
 
 export interface Category {
   id: CategoryId;
@@ -16,8 +17,8 @@ export interface Category {
 }
 
 export const CATEGORIES: Category[] = [
-  { id: 'klader', name: 'Kläder', image: I.blazerRed },
-  { id: 'mobler', name: 'Möbler', image: I.chairArmchairWhite },
+  { id: 'mode', name: 'Mode', image: I.blazerRed },
+  { id: 'hem-inredning', name: 'Hem & inredning', image: I.chairArmchairWhite },
   { id: 'elektronik', name: 'Elektronik', image: I.speakerSmart },
   { id: USED_CATEGORY.id, name: USED_CATEGORY.name, image: I.chairRattan },
 ];

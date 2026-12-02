@@ -17,13 +17,19 @@ import Pill from '../../components/Pill';
 import { useProductFilters } from '../../hooks/useProductFilters';
 import type { CategoryLevel } from '../../lib/productFilters';
 import { hasUsedOffer } from '../../lib/catalog';
-import { useCategoryCardList, useProducts } from '../../lib/db/hooks';
+import { useCategory, useCategoryCardList, useProducts } from '../../lib/db/hooks';
 import { USED_CATEGORY } from '../../data/usedCategory';
 import { LoadError, ProductGridPlaceholder } from '../../components/LoadState';
 
+// Nivå 3-snabbval per kategori (brief 94: rötterna och nivå 2 i trädet;
+// djupare nivåer får inga). Flikar och pillar enligt spec-forslag F2 tas i designtråden.
 const LEVEL: Record<string, CategoryLevel> = {
+  mode: 'gender',
   klader: 'gender',
+  'hem-inredning': 'type',
   mobler: 'type',
+  textil: 'type',
+  dekor: 'type',
   elektronik: 'type',
   begagnat: 'category',
 };
@@ -34,9 +40,12 @@ export default function CategoryScreen() {
   const insets = useSafeAreaInsets();
   const { scrollY, onScroll } = useScrollTitle();
   const styles = useStyles();
+  // Rotkorten (och Begagnat) från listan; övriga nivåer slås upp (brief 94).
   const cardsQuery = useCategoryCardList();
-  const category = cardsQuery.data?.find((c) => c.id === id);
+  const card = cardsQuery.data?.find((c) => c.id === id);
   const isUsed = id === USED_CATEGORY.id;
+  const deepQuery = useCategory(id, !!cardsQuery.data && !card && !isUsed);
+  const category = card ?? deepQuery.data ?? undefined;
   const categoryQuery = useProducts({ category: id }, !!category && !isUsed);
   const allQuery = useProducts({}, isUsed);
   const productsQuery = isUsed ? allQuery : categoryQuery;
@@ -56,7 +65,7 @@ export default function CategoryScreen() {
     offers: productSet?.offers,
   });
 
-  if (cardsQuery.isLoading || (cardsQuery.isError && !cardsQuery.data)) {
+  if (cardsQuery.isLoading || deepQuery.isLoading || (cardsQuery.isError && !cardsQuery.data)) {
     return (
       <View style={[styles.container, { paddingTop: insets.top + TOP_BAR_HEIGHT }]}>
         {cardsQuery.isError ? <LoadError onRetry={() => cardsQuery.refetch()} /> : <ProductGridPlaceholder />}

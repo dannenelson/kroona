@@ -20,8 +20,9 @@ export type FilterOption = { label: string; filter: ProductFilter };
 /** De fasta pillarna, i ordning. */
 export const BASE_FILTER_OPTIONS: readonly FilterOption[] = [
   { label: 'Alla', filter: { kind: 'all' } },
-  { label: 'Kläder', filter: { kind: 'category', category: 'kläder' } },
-  { label: 'Möbler', filter: { kind: 'category', category: 'möbler' } },
+  // Rötterna i kategoriträdet (brief 94).
+  { label: 'Mode', filter: { kind: 'category', category: 'kläder' } },
+  { label: 'Hem & inredning', filter: { kind: 'category', category: 'möbler' } },
   { label: 'Begagnat', filter: { kind: 'used' } },
 ];
 
@@ -163,7 +164,8 @@ export const MATERIAL_GROUPS: readonly { label: string; match: RegExp }[] = [
 ];
 
 export const GENDER_LABEL: Record<ClothingGender, string> = { dam: 'Dam', herr: 'Herr', unisex: 'Unisex' };
-export const CATEGORY_LABEL: Record<ProductCategory, string> = { kläder: 'Kläder', möbler: 'Möbler', elektronik: 'Elektronik' };
+// Rötterna i kategoriträdet (brief 94): Mode, Hem & inredning, Elektronik.
+export const CATEGORY_LABEL: Record<ProductCategory, string> = { kläder: 'Mode', möbler: 'Hem & inredning', elektronik: 'Elektronik' };
 export const TYPE_LABEL: Record<FurnitureType, string> = {
   stol: 'Stolar',
   soffa: 'Soffor',
@@ -201,7 +203,8 @@ function facetValues(product: Product, facet: ListFacet, offers: readonly Offer[
     case 'retailers':
       return [...new Set(offers.filter((o) => o.productId === product.id).map((o) => o.retailerId))];
     case 'styles':
-      return [product.style];
+      // Inlästa produkter saknar stil (brief 94): ingen tom pill.
+      return product.style ? [product.style] : [];
   }
 }
 

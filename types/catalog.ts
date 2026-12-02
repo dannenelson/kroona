@@ -36,6 +36,10 @@ export interface CatalogProduct {
   /** Fler bilder utöver `imageUrl` (lightboxen, brief 19). */
   images?: string[];
   category: ProductCategory;
+  /** Kategorin i trädet (bladets slug, brief 94): Liknande och kategorivyn. */
+  categorySlug?: string;
+  /** När produkten först lästes in (ISO), för ordningen (brief 94). */
+  firstSeenAt?: string;
   style: ProductStyle;
   // Bara kläder
   gender?: ClothingGender;

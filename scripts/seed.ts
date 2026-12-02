@@ -21,9 +21,9 @@ import { CERTIFICATIONS } from '../data/certifications';
 import { AREAS } from '../data/areas';
 import { PEOPLE } from '../data/people';
 import { CATEGORIES } from '../data/categories';
+import { CATEGORY_TREE, RENAMED_CATEGORIES, categorySlug as treeSlug, type CategoryNode } from '../data/categoryTree';
 import { ALL_COLLECTIONS } from '../data/collections';
 import { COLLECTION_LOGOS, RETAILER_LOGOS } from '../data/logos';
-import { TYPE_LABEL } from '../lib/productFilters';
 import type { CatalogProduct, Offer } from '../types/catalog';
 import type { FurnitureType } from '../types/product';
 
@@ -115,12 +115,29 @@ function variantsOf(p: CatalogProduct): { size: string | null; color: string | n
   return sizes.flatMap((size) => colors.map((color) => ({ size, color })));
 }
 
-/** category + type → ett löv i kategoriträdet (slug). Kläder saknar typ i dag. */
-function categorySlug(p: CatalogProduct): string {
-  if (p.type) return p.type;
-  const root = CATEGORIES.find((c) => c.name.toLowerCase() === p.category);
-  if (!root) throw new Error(`Okänd kategori ${p.category} på produkt ${p.id}`);
-  return root.id;
+/** Dummyprodukternas typ → kategori i det nya trädet (brief 94). */
+const TYPE_TO_CATEGORY: Record<FurnitureType, string> = {
+  stol: 'stolar',
+  soffa: 'soffor',
+  bord: 'bord',
+  förvaring: 'forvaring',
+  belysning: 'belysning',
+  matta: 'mattor',
+  textil: 'textil',
+  dekor: 'dekor',
+  teknik: 'teknik',
+};
+/** Dummyprodukternas kategori utan typ → kategori i det nya trädet. */
+const CATEGORY_TO_SLUG: Record<CatalogProduct['category'], string> = {
+  kläder: 'klader',
+  möbler: 'mobler',
+  elektronik: 'elektronik',
+};
+
+/** category + type → en kategori i trädet (slug). Kläder saknar typ i dag. */
+function categorySlug(p: Pick<CatalogProduct, 'category' | 'type' | 'id'>): string {
+  if (p.type) return TYPE_TO_CATEGORY[p.type];
+  return CATEGORY_TO_SLUG[p.category];
 }
 
 async function main() {
@@ -205,29 +222,45 @@ async function main() {
   const brandIdByName = new Map(brandRows.map((b) => [b.name as string, brandId.get(b.slug as string)!]));
 
   // --- Kategorier och stilar ---------------------------------------------
-  // Rötter ur data/categories.ts utom Begagnat (ingen kategori i databasen).
-  const roots = CATEGORIES.filter((c) => c.id !== 'begagnat');
-  // Kortbilden är en produktbild (redan uppladdad); annars laddas filen upp.
+  // Hela trädet ur data/categoryTree.ts (brief 94), nivå för nivå så att
+  // föräldern finns. Upsert på slug: befintliga rader med samma slug
+  // (klader, mobler, bord …) behåller sitt id och flyttas in i trädet.
+  // Rötternas kortbild är en produktbild (redan uppladdad); annars laddas filen upp.
   const categoryImage = async (file: string, slug: string) =>
     imageUrlByFile.get(file) ?? (await upload(file, `categories/${slug}`));
-  const rootRows: Row[] = [];
-  for (const [i, c] of roots.entries()) {
-    rootRows.push({ slug: c.id, name: c.name, parent_id: null, position: i, image_url: await categoryImage(c.image, c.id) });
+  const rootImage = new Map(CATEGORIES.filter((c) => c.id !== 'begagnat').map((c) => [c.id as string, c.image]));
+  const categoryId: IdBySlug = new Map();
+  const googleRows: { slug: string; google_id: number }[] = [];
+  let level: { node: CategoryNode; parent: string | null; position: number }[] = CATEGORY_TREE.map((node, position) => ({
+    node,
+    parent: null,
+    position,
+  }));
+  while (level.length) {
+    const rows: Row[] = [];
+    for (const { node, parent, position } of level) {
+      const slug = node.slug ?? treeSlug(node.name);
+      const image = parent === null ? rootImage.get(slug) : undefined;
+      rows.push({
+        slug,
+        name: node.name,
+        parent_id: parent ? categoryId.get(parent) : null,
+        position,
+        image_url: image ? await categoryImage(image, slug) : null,
+      });
+      for (const g of node.google ?? []) googleRows.push({ slug, google_id: g });
+    }
+    for (const [slug, id] of await upsert('categories', rows)) categoryId.set(slug, id);
+    level = level.flatMap(({ node }) =>
+      (node.children ?? []).map((child, position) => ({ node: child, parent: node.slug ?? treeSlug(node.name), position })),
+    );
   }
-  const rootId = await upsert('categories', rootRows);
-  // Löv: möbeltyperna under Möbler, teknik under Elektronik.
-  const types = Object.keys(TYPE_LABEL) as FurnitureType[];
-  const leafId = await upsert(
-    'categories',
-    types.map((t, i) => ({
-      slug: t,
-      name: TYPE_LABEL[t],
-      parent_id: rootId.get(t === 'teknik' ? 'elektronik' : 'mobler'),
-      position: i,
-      image_url: null,
-    })),
+  await replace(
+    'category_google_ids',
+    'category_id',
+    [...categoryId.values()],
+    googleRows.map((g) => ({ category_id: categoryId.get(g.slug), google_id: g.google_id })),
   );
-  const categoryId = new Map([...rootId, ...leafId]);
 
   const styleNames = [...new Set(CATALOG.map((p) => p.style))];
   const styleId = await upsert(
@@ -367,9 +400,9 @@ async function main() {
     [...areaId.values()],
     AREAS.flatMap((a) => {
       const slugs = a.filter.types?.length
-        ? a.filter.types
+        ? a.filter.types.map((t) => TYPE_TO_CATEGORY[t])
         : a.filter.category
-          ? [CATEGORIES.find((c) => c.name.toLowerCase() === a.filter.category)!.id]
+          ? [CATEGORY_TO_SLUG[a.filter.category]]
           : [];
       return slugs.map((s) => ({ area_id: areaId.get(a.id), category_id: categoryId.get(s) }));
     }),
@@ -450,6 +483,14 @@ async function main() {
             .map((id, position) => ({ collection_id: collectionId.get(c.id), product_id: productId.get(id), position }))
         : [],
     ),
+  );
+
+  // --- Gamla kategorier (före brief 94) ------------------------------------
+  // Produkter och områden pekar nu på de nya (stol → stolar, soffa → soffor,
+  // förvaring → forvaring, matta → mattor); de gamla tas bort.
+  check(
+    'ta bort gamla kategorier',
+    await db.from('categories').delete().in('slug', Object.keys(RENAMED_CATEGORIES)),
   );
 
   console.log(

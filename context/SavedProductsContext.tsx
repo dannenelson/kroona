@@ -3,7 +3,7 @@
 // Ändringar visas direkt och rullas tillbaka med snackbar om de inte sparas.
 import React, { createContext, useContext, useMemo } from 'react';
 import { Product } from '../types/product';
-import { bySlug } from '../lib/db/map';
+import { byCatalogOrder } from '../lib/db/map';
 import { useProductsBySlugs } from '../lib/db/hooks';
 import { fetchSaved, setSaved } from '../lib/db/userData';
 import { userKeys, useUserMutation, useUserQuery } from '../lib/db/userHooks';
@@ -39,7 +39,7 @@ export function SavedProductsProvider({ children }: { children: React.ReactNode 
   const { products: savedProductsInOrder } = useProductsBySlugs(savedSlugs);
   // Katalogens ordning, som förut.
   const savedProducts = useMemo(
-    () => [...savedProductsInOrder].sort((a, b) => bySlug({ slug: a.id }, { slug: b.id })),
+    () => [...savedProductsInOrder].sort(byCatalogOrder),
     [savedProductsInOrder]
   );
 
