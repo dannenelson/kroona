@@ -112,7 +112,9 @@ async function finish(switchedAccount: boolean): Promise<void> {
 // Apple
 // ---------------------------------------------------------------------------
 
-export type AppleResult = 'signed_in' | 'cancelled';
+/** `created` = gästen blev ett nytt konto, `signed_in` = inloggad på ett konto som fanns. */
+export type LoginResult = 'created' | 'signed_in';
+export type AppleResult = LoginResult | 'cancelled';
 
 export async function signInWithApple(): Promise<AppleResult> {
   const rawNonce = Crypto.randomUUID();
@@ -155,7 +157,8 @@ export async function signInWithApple(): Promise<AppleResult> {
   if (fullName) await supabase.auth.updateUser({ data: { full_name: fullName } });
 
   await finish(switched);
-  return 'signed_in';
+  // Kopplad gäst = nytt konto; annars inloggning på ett konto som fanns.
+  return guest && !switched ? 'created' : 'signed_in';
 }
 
 // ---------------------------------------------------------------------------
@@ -191,20 +194,21 @@ export async function resendEmail(email: string, mode: EmailMode): Promise<void>
 }
 
 /** Kontrollerar koden och loggar in. */
-export async function verifyEmail(email: string, code: string, mode: EmailMode): Promise<void> {
+export async function verifyEmail(email: string, code: string, mode: EmailMode): Promise<LoginResult> {
   const address = email.trim().toLowerCase();
   const token = code.replace(/\D/g, '');
   if (mode === 'link') {
     const { error } = await supabase.auth.verifyOtp({ email: address, token, type: 'email_change' });
     if (error) throw new LoginError(kindOf(error, 'code'), error);
     await finish(false);
-    return;
+    return 'created';
   }
   const guest = await guestToken();
   const { error } = await supabase.auth.verifyOtp({ email: address, token, type: 'email' });
   if (error) throw new LoginError(kindOf(error, 'code'), error);
   if (guest) await mergeGuest(guest);
   await finish(!!guest);
+  return 'signed_in';
 }
 
 /** Koden är 6–8 siffror (längden styrs av projektets inställning). */

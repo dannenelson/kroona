@@ -19,24 +19,28 @@ import {
   startEmail,
   verifyEmail,
   type EmailMode,
+  type LoginResult,
 } from '../../lib/auth';
 
 /** Texterna i arket; går att byta här. */
 export const LOGIN_TEXT = {
-  title: 'Logga in',
-  why: 'Logga in så finns det du sparat kvar på alla dina enheter.',
+  title: 'Logga in eller skapa konto',
+  why: 'Med ett konto finns det du sparat kvar på alla dina enheter.',
   whyPublic: 'Du behöver ett konto för att göra en samling publik.',
   or: 'eller',
   emailLabel: 'E-post',
   emailPlaceholder: 'namn@exempel.se',
-  sendCode: 'Skicka kod',
+  sendCode: 'Fortsätt med e-post',
+  emailHint: 'Vi skickar en kod till din e-post.',
   codeSent: (email: string) => `Vi har skickat en kod till ${email}.`,
   codeLabel: 'Kod',
-  signIn: 'Logga in',
+  signIn: 'Fortsätt',
   resend: 'Skicka ny kod',
   resendIn: (s: number) => `Skicka ny kod om ${s} s`,
   changeEmail: 'Byt e-postadress',
-  done: 'Du är inloggad',
+  /** Snackbar: nytt konto (gästen fick Apple eller e-post) eller inloggning på ett befintligt. */
+  created: 'Ditt konto är klart',
+  signedIn: 'Du är inloggad',
 };
 
 /** Sekunder innan "Skicka ny kod" går att trycka på. */
@@ -73,10 +77,10 @@ function LoginStep({ reason = LOGIN_TEXT.why, onDone }: Options) {
     return () => clearTimeout(t);
   }, [resendLeft]);
 
-  const done = () => {
+  const done = (result: LoginResult) => {
     if (onDone) onDone();
     else sheet.close();
-    snackbar.show({ text: LOGIN_TEXT.done });
+    snackbar.show({ text: result === 'created' ? LOGIN_TEXT.created : LOGIN_TEXT.signedIn });
   };
 
   const fail = (e: unknown) => setError(LOGIN_ERROR_TEXT[e instanceof LoginError ? e.kind : 'unknown']);
@@ -85,7 +89,8 @@ function LoginStep({ reason = LOGIN_TEXT.why, onDone }: Options) {
     setError(null);
     setBusy('apple');
     try {
-      if ((await signInWithApple()) === 'signed_in') done();
+      const result = await signInWithApple();
+      if (result !== 'cancelled') done(result);
     } catch (e) {
       fail(e);
     } finally {
@@ -130,8 +135,8 @@ function LoginStep({ reason = LOGIN_TEXT.why, onDone }: Options) {
     setError(null);
     setBusy('email');
     try {
-      await verifyEmail(email, code, mode);
-      done();
+      const result = await verifyEmail(email, code, mode);
+      done(result);
     } catch (e) {
       fail(e);
     } finally {
@@ -233,6 +238,7 @@ function LoginStep({ reason = LOGIN_TEXT.why, onDone }: Options) {
             accessibilityLabel={LOGIN_TEXT.emailLabel}
             style={[fieldStyles.input, focused && fieldStyles.inputFocused]}
           />
+          <Text style={styles.hint}>{LOGIN_TEXT.emailHint}</Text>
           {error ? <Text style={styles.error} accessibilityLiveRegion="polite">{error}</Text> : null}
           <Button size="medium" disabled={!validEmail || busy !== null} onPress={send} style={styles.action}>
             {LOGIN_TEXT.sendCode}
@@ -253,6 +259,12 @@ const useStyles = makeStyles((t) => ({
   },
   action: {
     marginTop: spacing.md,
+  },
+  // Hjälptext under e-postfältet: label i textSecondary, 8 under fältet.
+  hint: {
+    ...typography.label,
+    color: t.colors.textSecondary,
+    marginTop: spacing.sm,
   },
   why: {
     ...typography.body,

@@ -124,7 +124,7 @@ export default function MeScreen() {
 
 /** Texterna överst på Profil (brief 89); går att byta här. */
 const PROFILE_TEXT = {
-  signIn: 'Logga in',
+  signIn: 'Logga in eller skapa konto',
   signOut: 'Logga ut',
   signOutTitle: 'Logga ut?',
   signOutMessage: 'Det du sparat finns kvar i ditt konto. Dialoger och sökningar på den här enheten tas bort.',
