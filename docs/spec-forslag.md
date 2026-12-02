@@ -173,7 +173,7 @@ Fälttabellerna, matchningsreglerna, testdatan och skärmlistorna. De ligger i `
 
 ## F. Kategoriträd — princip och förslag på sikt (2026-11-30, ej infört)
 
-*Underlag: genomgång av PriceRunners och Prisjakts kategoriträd (2026-11-30) och Googles produkttaxonomi (`google_product_category`), som finns i samma produktfil som butikerna skickar till prisjämförelsesajterna. **Fas:** principen och trädet hör till **Fas 0.5** (kategoritabellen fylls i seed-skriptet, steg B). Kategorimappningen i portalen är **Fas 1**. Inget byggs i Fas 0. Principen (F1) är godkänd av Daniel 2026-11-30. Trädet (F2) är ett förslag.*
+*Underlag: genomgång av PriceRunners och Prisjakts kategoriträd (2026-11-30) och Googles produkttaxonomi (`google_product_category`), som finns i samma produktfil som butikerna skickar till prisjämförelsesajterna. **Fas:** principen och trädet hör till **Fas 0.5** (kategoritabellen fylls i seed-skriptet, steg B). Kategorimappningen i portalen är **Fas 1**. Inget byggs i Fas 0. Principen (F1) är godkänd av Daniel 2026-11-30. Trädet (F2) är beslutat 2026-12-02 och ligger i `fas05-datamodell.md` (Kategoriträdet).*
 
 ### F1. Princip (Daniel, 2026-11-30)
 
@@ -188,24 +188,17 @@ Fälttabellerna, matchningsreglerna, testdatan och skärmlistorna. De ligger i `
 
 **Varför inte Prisjakts djup (4+ nivåer):** Prisjakt jämför identiska produkter på specifikationer, och varje löv har egna filter (liter och watt för en airfryer). Mode och hem filtreras på samma få saker i hela trädet (storlek, färg, material, pris, stil), och fyra tryck innan första produkten passar inte upptäckt i mobilen.
 
-### F2. Förslag på träd på sikt (nivå 1 › nivå 2)
+### F2. Trädet (beslutat av Daniel 2026-12-02)
 
-**Mode**
-- **Kläder** › Toppar & t-shirts, Skjortor & blusar, Tröjor & stickat, Hoodies & sweatshirts, Ytterkläder, Byxor & jeans, Shorts, Klänningar & kjolar, Kostym & kavaj, Underkläder & sov, Badkläder, Träningskläder
-- **Skor** › Sneakers, Kängor & boots, Finskor, Sandaler, Tofflor
-- **Väskor** › Handväskor, Ryggsäckar, Plånböcker, Resväskor
-- **Accessoarer** › Smycken, Klockor, Solglasögon, Mössor & kepsar, Halsdukar & sjalar, Handskar, Bälten
+Tre nivåer i datan, två skärmar i appen:
 
-**Hem**
-- **Möbler** › Soffor, Fåtöljer, Stolar, Bord, Förvaring, Sängar
-- **Belysning**
-- **Textil** › Mattor, Gardiner, Kuddar & plädar, Sängkläder
-- **Dekor** › Vaser, Ljus & ljusstakar, Tavlor & speglar, Krukor
-- **Kök & servering**
+- **Nivå 1** är kort på Hitta: **Mode** och **Hem & inredning** (plus Begagnat, som räknas fram ur erbjudandena, och Elektronik så länge den ligger kvar i demot).
+- **Nivå 2** visas som text-flikar överst i Kategorivyn: Kläder, Skor, Väskor, Accessoarer · Möbler, Belysning, Textil, Dekor, Kök & servering.
+- **Nivå 3** visas som pillar under flikarna (Ytterkläder, Soffor, Mattor …).
 
-Mode och Hem är grupper i datan, inte kort i appen.
+Hela trädet, med Googles kategori-id per kategori, ligger i `fas05-datamodell.md` (Kategoriträdet). Hur Kategorivyn ser ut med flikar och pillar tas i designtråden.
 
-**Avvikelse från datamodellen i dag:** `fas05-datamodell.md` har Belysning, Mattor, Textil och Dekor *under* Möbler. Förslaget lyfter dem till egen nivå 1, som hos PriceRunner, så att Möbler inte blir en slaskkategori när katalogen växer. **Beslut:** ändra i `fas05-datamodell.md` innan seed-skriptet skrivs?
+*Tidigare förslag (2026-11-30):* Mode och Hem som grupper bara i datan, med Belysning, Textil och Dekor som egna kort högst upp. Avskrivet: Textil och Dekor som toppkategorier blev konstigt, och Hem & inredning som egen nivå är samma uppbyggnad som PriceRunner (Inredning & Möbler › Möbler › Soffor).
 
 **Elektronik (Daniel, 2026-11-30): avvaktar.** Ligger kvar som testkategori i demot (B3) och ingår inte i trädet på sikt förrän det är beslutat. Daniel har en ingång till ett företag som säljer Apple-produkter, en möjlig framtida aktör om kategorin öppnas.
 

@@ -190,7 +190,7 @@ click_id, säljare, säljarens order-id, ordervärde, valuta, provision, status 
 ### Taxonomi och urval (Kroona äger)
 
 **Kategori** — *0.5*
-Ett träd där varje kategori har en förälder. Kategorierna i dag blir till exempel: Kläder · Möbler › Stolar, Soffor, Bord, Förvaring, Belysning, Mattor, Textil, Dekor · Elektronik › Teknik. Kläder får underkategorier senare (i dag saknar kläder typ). **Begagnat blir ingen kategori** i databasen, eftersom en produkt kan finnas både ny och begagnad. Begagnat är en egenskap hos erbjudandet, med skick A–F. Appen visar fortfarande Begagnat som ett kategorikort, men listan räknas fram ur erbjudandena, precis som i dag.
+Ett träd där varje kategori har en förälder. Trädet är beslutat 2026-12-02, se **Kategoriträdet** nedan: Mode och Hem & inredning överst, sedan nivå 2 och 3. **Begagnat blir ingen kategori** i databasen, eftersom en produkt kan finnas både ny och begagnad. Begagnat är en egenskap hos erbjudandet, med skick A–F. Appen visar fortfarande Begagnat som ett kategorikort, men listan räknas fram ur erbjudandena, precis som i dag.
 
 **Stil** — *0.5*
 En lista som Kroona förvaltar (Minimalistisk, Skandinavisk, Urban, Vintage, Sportig, Lyxig).
@@ -467,6 +467,70 @@ Då går hela kedjan att visa i telefonen.
 
 1. **Testbutiken blir en enkel webbsida på Loopia**, på en underdomän till kroona.com (t.ex. `testbutik.kroona.com`). Statisk HTML och JavaScript räcker: sidan läser `cid` ur adressen och anropar Kroonas konverterings-API i Supabase. API:t måste tillåta anrop från den domänen (CORS).
 2. **Man kan klicka vidare utan att vara inloggad**, och köpet räknas ändå. Kontot behövs bara för att knyta ihop köp mellan enheter. Preciserar spec §4 (tas med i Del 3).
+
+---
+
+## Kategoriträdet (D0, beslutat av Daniel 2026-12-02)
+
+Princip i `spec-forslag.md` F1–F2. Nivå 1 är kort på Hitta, nivå 2 text-flikar i Kategorivyn, nivå 3 pillar. Google-id är `google_product_category` ur Googles produkttaxonomi (version 2021-09-21, den senaste).
+
+**Så mappas en rad:** filens `google_product_category` jämförs med id:na nedan. Ett id gäller även alla dess underkategorier hos Google. Finns flera träffar vinner det mest specifika id:t (Throw Pillows 4454 ligger under Decor hos Google men går till Textil › Kuddar & plädar). Delar flera Kroona-kategorier samma id, eller har Google ingen underkategori (Skor), avgör butikens `product_type` via mappningstabellen per källa. Det som inte går att avgöra hamnar i kön (kategorimappningen).
+
+| Nivå 1 | Nivå 2 | Nivå 3 | Google-id |
+|---|---|---|---|
+| **Mode** | | | 166, 5181 |
+| | **Kläder** | | 1604 |
+| | | Toppar & t-shirts | 212 (delas, `product_type` avgör) |
+| | | Skjortor & blusar | 212 (delas) |
+| | | Tröjor & stickat | 212 (delas) |
+| | | Hoodies & sweatshirts | 212 (delas) |
+| | | Ytterkläder | 203 |
+| | | Byxor & jeans | 204 |
+| | | Shorts | 207 |
+| | | Klänningar & kjolar | 2271, 1581, 5344 |
+| | | Kostym & kavaj | 1594 |
+| | | Underkläder & sov | 213, 208 |
+| | | Badkläder | 211 |
+| | | Träningskläder | 5322 |
+| | **Skor** | | 187 |
+| | | Sneakers, Kängor & boots, Finskor, Sandaler, Tofflor | Inga Google-id (Google delar inte upp skor), `product_type` avgör |
+| | **Väskor** | | 6551, 5181 |
+| | | Handväskor | 3032 |
+| | | Ryggsäckar | 100 |
+| | | Plånböcker | 2668 |
+| | | Resväskor | 107 |
+| | **Accessoarer** | | 167, 188 |
+| | | Smycken | 188 |
+| | | Klockor | 201 |
+| | | Solglasögon | 178 |
+| | | Mössor & kepsar | 173, 2020 |
+| | | Halsdukar & sjalar | 177 |
+| | | Handskar | 170 |
+| | | Bälten | 169 |
+| **Hem & inredning** | | | 436, 594, 696, 4171, 638 |
+| | **Möbler** | | 436 |
+| | | Soffor | 460 |
+| | | Fåtöljer | 6499 |
+| | | Stolar | 443 |
+| | | Bord | 6392 |
+| | | Förvaring | 6356, 464 |
+| | | Sängar | 6433 |
+| | **Belysning** | | 594 |
+| | **Textil** | | 4171 |
+| | | Mattor | 598 |
+| | | Gardiner | 2882 |
+| | | Kuddar & plädar | 4454, 1985 |
+| | | Sängkläder | 569 |
+| | **Dekor** | | 696 |
+| | | Vaser | 602 |
+| | | Ljus & ljusstakar | 588, 2784, 4770 |
+| | | Tavlor & speglar | 9, 595, 597 |
+| | | Krukor | 721 |
+| | **Kök & servering** | | 638 |
+
+**Elektronik** (Elektronik › Teknik) ligger kvar som testkategori i demot utanför trädet (spec-forslag F2).
+
+**Inte avgjort här:** var Google-id:na lagras (kolumn eller tabell), hur dagens 20 produkter flyttas till de nya löven och vilka kort Hitta visar. Det tas i brief 94 och i designtråden.
 
 ---
 
