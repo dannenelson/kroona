@@ -73,7 +73,6 @@ Kodens rollnamn behölls i brief 04. Kolumnen "§0" visar vilket §0-namn rollen
 | `sheetScrim` | `sheetScrim` (bakom helskärms-sheet, ovanpå blur) | `rgba(8,9,11,.88)` (brief 80, var .72) | `rgba(245,246,248,.90)` (brief 80, var .80) |
 | `success` / `warning` / `successSubtle` | — | `#4A9E5C` / `#C08A4A` / `#0C1A0E` | `#2F7D43` / `#8A5A1C` / `#E4F1E7` |
 | `danger` | — | `#FF6159` (6,1:1 mot `bg`, 5,4:1 mot `surface`) | `#C8231A` (5,2:1 mot `bg`, 5,7:1 mot `surface`) — brief 91: notispricken vid olästa, fel och destruktiva val. AA för text och grafik i båda teman. |
-| `appleButton` / `onAppleButton` | — | `#FFFFFF` / `#000000` | `#000000` / `#FFFFFF` — brief 91: Sign in with Apple, ren svart eller vit enligt Apples riktlinjer. |
 
 **Ingen accent.** `accent`, `accentText`, `onAccent` och `cta`/`onCta` är borttagna. Vald = `textPrimary` som yta och `bg` som text.
 

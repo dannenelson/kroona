@@ -1,15 +1,16 @@
 // Dev-route: visar basskomponenterna (brief 04, Apple-ren) i aktuellt tema, så
 // att de kan besiktigas i Expo Go. Nås via dev-länken på Hem (bara i __DEV__).
 // Inte en produktskärm, ska bort eller döljas före demo.
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { View, Text, ScrollView, ImageBackground, Image } from 'react-native';
-import { Stack, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, useTheme, overlay, typography, letterSpacing, spacing, radius, touchTarget, iconSize, logo } from '../theme';
 import { useCatalog, type Catalog } from '../lib/db/hooks';
 import { ScreenPlaceholder } from '../components/LoadState';
 import { logoFromUrl } from '../components/RemoteLogo';
-import AppleButton from '../components/auth/AppleButton';
+import { makeLoginStep } from '../components/auth/LoginStep';
+import { useSheet } from '../components/Sheet';
 import Button from '../components/Button';
 import IconButton from '../components/IconButton';
 import Pill from '../components/Pill';
@@ -86,6 +87,12 @@ function ComponentsGallery({ catalog }: { catalog: Catalog }) {
   const ALL_RETAILER_LOGO_FILES = namedLogos(catalog.retailers);
   const ALL_COLLECTION_LOGO_FILES = namedLogos(catalog.collections);
   const router = useRouter();
+  // Inloggningsarket för granskning (brief 92): ?login=1 öppnar det direkt.
+  const sheet = useSheet();
+  const { login } = useLocalSearchParams<{ login?: string }>();
+  useEffect(() => {
+    if (login === '1') sheet.open(makeLoginStep());
+  }, [login]);
   const insets = useSafeAreaInsets();
   const styles = useStyles();
   const { scheme, setScheme, colors } = useTheme();
@@ -155,14 +162,11 @@ function ComponentsGallery({ catalog }: { catalog: Catalog }) {
           <SectionTitle title="Idéer för dig" cta={{ onPress: () => {} }} />
         </Section>
 
-        <Section title="Inloggning (brief 91)">
-          <Caption>Apple-knappen och knappen i storlek medium (44, titel 19): lika stora i arket.</Caption>
-          <View style={{ gap: spacing.md }}>
-            <AppleButton onPress={() => {}} />
-            <Button size="medium" onPress={() => {}}>
-              Skicka kod
-            </Button>
-          </View>
+        <Section title="Inloggning (brief 92)">
+          <Caption>Inloggningsarket med Apples systemknapp och knappar i storlek medium (44, 17 pt) under fältet. Öppnas också med ?login=1.</Caption>
+          <Button size="medium" onPress={() => sheet.open(makeLoginStep())}>
+            Öppna inloggningsarket
+          </Button>
         </Section>
 
         <Section title="SVG · Logotyp och notisikon">

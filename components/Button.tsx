@@ -9,9 +9,11 @@ type Props = {
   onPress?: () => void;
   /** primary = ljus yta (inverterad text-färg), secondary = tonad yta. */
   variant?: 'primary' | 'secondary';
-  /** cta = minst 56 hög (17/600), medium = 44 hög (19/600, brief 91: inloggningsarket,
-   *  samma mått som Apple-knappen), compact = 36 hög (t.ex. snackbarens åtgärd). */
+  /** cta = minst 56 hög (17/600), medium = 44 hög (17/600, brief 91–92: inloggningsarket,
+   *  samma höjd som Apple-knappen), compact = 36 hög (t.ex. snackbarens åtgärd). */
   size?: 'cta' | 'medium' | 'compact';
+  /** Fyller förälderns bredd (brief 92: inloggningsarket, lika bred som Apple-knappen och fältet). */
+  stretch?: boolean;
   disabled?: boolean;
   icon?: IconName;
   accessibilityLabel?: string;
@@ -31,6 +33,7 @@ export default function Button({
   disabled = false,
   icon,
   accessibilityLabel,
+  stretch = false,
   style,
 }: Props) {
   const styles = useStyles();
@@ -39,7 +42,7 @@ export default function Button({
   const compact = size === 'compact';
   const medium = size === 'medium';
   const tone = primary ? styles.onPrimary : styles.onSecondary;
-  const textStyle = [compact ? styles.labelCompact : medium ? styles.labelMedium : styles.label, tone];
+  const textStyle = [compact ? styles.labelCompact : styles.label, tone];
   return (
     <Pressable
       disabled={disabled}
@@ -59,6 +62,7 @@ export default function Button({
         style={[
           styles.shape,
           compact ? styles.compact : medium ? styles.medium : styles.cta,
+          stretch && styles.stretch,
           primary ? styles.primary : styles.secondary,
           disabled && styles.disabled,
           press.scaleStyle,
@@ -90,6 +94,9 @@ const useStyles = makeStyles((t) => ({
     height: control.mediumHeight,
     paddingHorizontal: control.mediumPaddingX,
   },
+  stretch: {
+    alignSelf: 'stretch',
+  },
   compact: {
     height: control.compactHeight,
     paddingHorizontal: control.compactPaddingX,
@@ -105,9 +112,6 @@ const useStyles = makeStyles((t) => ({
   },
   label: {
     ...typography.headline,
-  },
-  labelMedium: {
-    ...typography.buttonMedium,
   },
   labelCompact: {
     ...typography.body,

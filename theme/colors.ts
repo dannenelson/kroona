@@ -15,8 +15,6 @@ const raw = {
   paper150: '#E2E5E9',
   paper200: '#DCDFE3',
   white: '#FFFFFF',
-  /** Apple-knappen (brief 91): Apples riktlinjer kräver ren svart eller vit. */
-  black: '#000000',
   /** Fel och destruktiva val (brief 91): 5,2:1 mot bg i ljust tema. */
   redLight: '#C8231A',
   /** Fel och destruktiva val (brief 91): 6,1:1 mot bg i mörkt tema. */
@@ -74,9 +72,6 @@ export type ColorRoles = {
   warning: string;
   /** Fel, destruktiva val och notispricken (brief 91). Klarar AA mot bg och surface i båda teman. */
   danger: string;
-  /** Sign in with Apple-knappens yta och innehåll (brief 91): svart i ljust tema, vit i mörkt. */
-  appleButton: string;
-  onAppleButton: string;
 };
 
 export const darkColors: ColorRoles = {
@@ -103,8 +98,6 @@ export const darkColors: ColorRoles = {
   successSubtle: raw.greenNight,
   warning: raw.amber,
   danger: raw.redDark,
-  appleButton: raw.white,
-  onAppleButton: raw.black,
 };
 
 export const lightColors: ColorRoles = {
@@ -132,8 +125,6 @@ export const lightColors: ColorRoles = {
   successSubtle: raw.greenMist,
   warning: raw.amberDeep,
   danger: raw.redLight,
-  appleButton: raw.black,
-  onAppleButton: raw.white,
 };
 
 // Foto-overlayer: fasta och identiska i båda teman (design.md §2).

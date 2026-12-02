@@ -4,8 +4,8 @@
 // Fel visas lugnt som en rad under fältet; avbrutet av användaren visas inte.
 import { useEffect, useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
-import { makeStyles, typography, fonts, spacing } from '../../theme';
-import AppleButton from './AppleButton';
+import * as AppleAuthentication from 'expo-apple-authentication';
+import { makeStyles, typography, fonts, spacing, control, useTheme } from '../../theme';
 import { SheetContent, useSheet, type SheetStep } from '../Sheet';
 import { useSnackbar } from '../Snackbar';
 import Button from '../Button';
@@ -56,6 +56,7 @@ export function makeLoginStep(options: Options = {}): SheetStep {
 function LoginStep({ reason = LOGIN_TEXT.why, onDone }: Options) {
   const styles = useStyles();
   const fieldStyles = useFieldStyles();
+  const { scheme } = useTheme();
   const sheet = useSheet();
   const snackbar = useSnackbar();
   const [email, setEmail] = useState('');
@@ -145,19 +146,8 @@ function LoginStep({ reason = LOGIN_TEXT.why, onDone }: Options) {
   };
 
   return (
-    <SheetContent
-      footer={
-        mode ? (
-          <Button size="medium" disabled={!validCode || busy !== null} onPress={verify}>
-            {LOGIN_TEXT.signIn}
-          </Button>
-        ) : (
-          <Button size="medium" disabled={!validEmail || busy !== null} onPress={send}>
-            {LOGIN_TEXT.sendCode}
-          </Button>
-        )
-      }
-    >
+    // Knapparna sitter direkt under fältet (brief 92), inte längst ned i arket.
+    <SheetContent>
       <Text style={styles.why}>{reason}</Text>
 
       {mode ? (
@@ -184,6 +174,9 @@ function LoginStep({ reason = LOGIN_TEXT.why, onDone }: Options) {
             style={[fieldStyles.input, styles.code, focused && fieldStyles.inputFocused]}
           />
           {error ? <Text style={styles.error} accessibilityLiveRegion="polite">{error}</Text> : null}
+          <Button size="medium" stretch disabled={!validCode || busy !== null} onPress={verify} style={styles.action}>
+            {LOGIN_TEXT.signIn}
+          </Button>
           <View style={styles.links}>
             <Pressable onPress={resend} disabled={resendLeft > 0} accessibilityRole="button" hitSlop={spacing.sm}>
               <Text style={[styles.link, resendLeft > 0 && styles.linkDisabled]}>
@@ -197,8 +190,19 @@ function LoginStep({ reason = LOGIN_TEXT.why, onDone }: Options) {
         </View>
       ) : (
         <View style={styles.block}>
-          {/* Apple-knappen (brief 91): designsystemets knapp inom Apples riktlinjer. */}
-          <AppleButton onPress={apple} disabled={busy !== null} />
+          {/* Apples egen knapp (brief 92): systemet skriver "Fortsätt med Apple" på
+              enhetens språk. Svart i ljust tema, vit i mörkt, pill i medium-höjd. */}
+          <AppleAuthentication.AppleAuthenticationButton
+            buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
+            buttonStyle={
+              scheme === 'dark'
+                ? AppleAuthentication.AppleAuthenticationButtonStyle.WHITE
+                : AppleAuthentication.AppleAuthenticationButtonStyle.BLACK
+            }
+            cornerRadius={control.mediumHeight / 2}
+            style={styles.apple}
+            onPress={busy !== null ? () => undefined : apple}
+          />
           <View style={styles.orRow}>
             <View style={styles.rule} />
             <Text style={styles.or}>{LOGIN_TEXT.or}</Text>
@@ -230,6 +234,9 @@ function LoginStep({ reason = LOGIN_TEXT.why, onDone }: Options) {
             style={[fieldStyles.input, focused && fieldStyles.inputFocused]}
           />
           {error ? <Text style={styles.error} accessibilityLiveRegion="polite">{error}</Text> : null}
+          <Button size="medium" stretch disabled={!validEmail || busy !== null} onPress={send} style={styles.action}>
+            {LOGIN_TEXT.sendCode}
+          </Button>
         </View>
       )}
     </SheetContent>
@@ -237,6 +244,14 @@ function LoginStep({ reason = LOGIN_TEXT.why, onDone }: Options) {
 }
 
 const useStyles = makeStyles((t) => ({
+  // Samma höjd och bredd som e-postens knapp (fältets bredd).
+  apple: {
+    height: control.mediumHeight,
+    width: '100%',
+  },
+  action: {
+    marginTop: spacing.md,
+  },
   why: {
     ...typography.body,
     color: t.colors.textSecondary,
