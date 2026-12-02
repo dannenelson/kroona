@@ -86,7 +86,8 @@ async function checkPermanentAccounts(admin: SupabaseClient, productId: string) 
     ids.push(guest.id);
     const publicInsert = await guest.client.from('collections').insert({ name: 'Publik (kontroll)', owner_user_id: guest.id, visibility: 'public' });
     report(denied(publicInsert.error), 'en gäst kan inte skapa en publik samling', publicInsert.error?.code ?? 'accepterades');
-    const own = await guest.client.from('collections').insert({ name: 'Privat (kontroll)', owner_user_id: guest.id }).select('id').single();
+    // En lista som gästen skapade före brief 91 (skapas med service role).
+    const own = await admin.from('collections').insert({ name: 'Privat (kontroll)', owner_user_id: guest.id }).select('id').single();
     const publicUpdate = await guest.client.from('collections').update({ visibility: 'public' }).eq('id', own.data?.id ?? '');
     report(denied(publicUpdate.error), 'en gäst kan inte göra sin samling publik', publicUpdate.error?.code ?? 'accepterades');
     const publicProfile = await guest.client.from('profiles').update({ is_public: true }).eq('id', guest.id);
@@ -129,7 +130,8 @@ async function checkPermanentAccounts(admin: SupabaseClient, productId: string) 
     const { data: products } = await admin.from('products').select('id').limit(2);
     const [p1, p2] = (products as { id: string }[]).map((p) => p.id);
     await second.client.from('saved_products').insert([{ user_id: second.id, product_id: productId }, { user_id: second.id, product_id: p2 === productId ? p1 : p2 }]);
-    const bastu = await second.client.from('collections').insert({ name: 'Bastu', owner_user_id: second.id }).select('id').single();
+    // Gästens lista från före brief 91 (skapas med service role).
+    const bastu = await admin.from('collections').insert({ name: 'Bastu', owner_user_id: second.id }).select('id').single();
     await second.client.from('collection_items').insert({ collection_id: bastu.data!.id, product_id: productId });
     const area = (await admin.from('areas').select('id').limit(1).single()).data as { id: string };
     await second.client.from('follows').insert({ user_id: second.id, target_type: 'area', target_id: area.id });
@@ -163,6 +165,66 @@ async function checkPermanentAccounts(admin: SupabaseClient, productId: string) 
     report(followsArea === 1, 'följningar läggs ihop');
     const guestLeft = await count(`select count(*)::int as n from auth.users where id = '${second.id}'`);
     report(guestLeft === 0, 'gästkontot tas bort');
+  } finally {
+    for (const id of ids) await admin.auth.admin.deleteUser(id).catch(() => undefined);
+  }
+}
+
+/** Ett riktigt testkonto (e-post på testdomänen) inloggat med kod. */
+async function newPermanent(admin: SupabaseClient, tag: string) {
+  const guest = await newGuest();
+  const email = `verify-${tag}-${randomBytes(3).toString('hex')}@${TEST_DOMAIN}`;
+  await admin.auth.admin.updateUserById(guest.id, { email, email_confirm: true });
+  const client = createClient(env.url, env.anonKey, noSession);
+  const link = await admin.auth.admin.generateLink({ type: 'magiclink', email });
+  await client.auth.verifyOtp({ email, token: (link.data.properties as { email_otp?: string }).email_otp ?? '', type: 'email' });
+  return { client, id: guest.id };
+}
+
+async function checkGuestLimitsAndProfiles(admin: SupabaseClient, productId: string) {
+  const ids: string[] = [];
+  try {
+    const guest = await newGuest();
+    ids.push(guest.id);
+    const list = await guest.client.from('collections').insert({ name: 'Gäst (kontroll)', owner_user_id: guest.id });
+    report(denied(list.error), 'en gäst kan inte skapa en lista', list.error?.code ?? 'accepterades');
+    const person = (await admin.from('profiles').select('id').eq('is_public', true).not('slug', 'is', null).limit(1).single()).data as { id: string };
+    const followPerson = await guest.client.from('follows').insert({ user_id: guest.id, target_type: 'person', target_id: person.id });
+    report(denied(followPerson.error), 'en gäst kan inte följa en person', followPerson.error?.code ?? 'accepterades');
+    const brand = (await admin.from('brands').select('id').limit(1).single()).data as { id: string };
+    const followBrand = await guest.client.from('follows').insert({ user_id: guest.id, target_type: 'brand', target_id: brand.id });
+    const save = await guest.client.from('saved_products').insert({ user_id: guest.id, product_id: productId });
+    report(!followBrand.error && !save.error, 'en gäst kan följa ett varumärke och spara', followBrand.error?.message ?? save.error?.message ?? '');
+
+    // Privat profil: den publika samlingen syns inte för andra förrän profilen är publik.
+    const owner = await newPermanent(admin, 'owner');
+    ids.push(owner.id);
+    const other = await newPermanent(admin, 'other');
+    ids.push(other.id);
+    const pub = await owner.client.from('collections').insert({ name: 'Publik (kontroll)', owner_user_id: owner.id, visibility: 'public' }).select('id').single();
+    report(!pub.error, 'ett riktigt konto kan skapa en publik samling', pub.error?.message ?? '');
+    const seenPrivate = await other.client.from('collections').select('id').eq('id', pub.data?.id ?? '');
+    const ownSees = await owner.client.from('collections').select('id').eq('id', pub.data?.id ?? '');
+    report(
+      !seenPrivate.error && seenPrivate.data.length === 0 && ownSees.data?.length === 1,
+      'en privat profils publika samling syns inte för andra (men för ägaren)',
+    );
+    await owner.client.from('profiles').update({ is_public: true }).eq('id', owner.id);
+    const seenPublic = await other.client.from('collections').select('id').eq('id', pub.data?.id ?? '');
+    report(!seenPublic.error && seenPublic.data.length === 1, 'den syns när profilen blir publik');
+
+    // Handle: kontroll medan man skriver, och inget automatiskt omfyllande efter eget val.
+    const taken = (await admin.from('profiles').select('handle').eq('id', person.id).single()).data as { handle: string };
+    const check = async (h: string) => (await owner.client.rpc('handle_available', { p_handle: h })).data as string;
+    const answers = [await check(taken.handle), await check(`ledig${randomBytes(3).toString('hex')}`), await check('Ab-c'), await check('a')];
+    report(answers.join() === 'taken,ok,invalid,length', 'handle_available svarar upptaget, ledigt, fel tecken och längd', answers.join());
+    const anonCheck = await createClient(env.url, env.anonKey, noSession).rpc('handle_available', { p_handle: 'x' });
+    report(denied(anonCheck.error), 'handle_available kräver inloggning', anonCheck.error?.code ?? 'accepterades');
+    const mine = `eget${randomBytes(3).toString('hex')}`;
+    await owner.client.from('profiles').update({ handle: mine, is_public: false }).eq('id', owner.id);
+    await admin.auth.admin.updateUserById(owner.id, { user_metadata: { full_name: 'Nytt Namn' } });
+    const after = (await admin.from('profiles').select('handle, handle_set_by_user').eq('id', owner.id).single()).data as { handle: string; handle_set_by_user: boolean };
+    report(after.handle === mine && after.handle_set_by_user, 'eget handle fylls inte om automatiskt', JSON.stringify(after));
   } finally {
     for (const id of ids) await admin.auth.admin.deleteUser(id).catch(() => undefined);
   }
@@ -391,7 +453,8 @@ async function main() {
           .insert({ name: 'Gäst (kontroll)', owner_user_id: guestId, kind: 'wishlist' })
           .select('id')
           .single();
-        report(!guestList.error, 'kan skapa en önskelista', guestList.error?.message ?? '');
+        // Sedan brief 91 kräver egna listor ett riktigt konto.
+        report(denied(guestList.error), 'kan inte skapa en önskelista (brief 91)', guestList.error?.code ?? 'accepterades');
         const guestForeign = await guest.from('saved_products').select('product_id').eq('user_id', userB.id);
         report(!guestForeign.error && guestForeign.data.length === 0, 'kan inte läsa en annan användares sparade produkter');
         const usage = await guest.schema('private').from('ai_usage').select('count');
@@ -421,6 +484,10 @@ async function main() {
     // --- Riktigt konto och ihopslagning (brief 89) ---------------------------
     console.log('\nRiktigt konto (brief 89)');
     await checkPermanentAccounts(admin, productId);
+
+    // --- Gäster, privat profil och handle (brief 91) --------------------------
+    console.log('\nGäster, privat profil och handle (brief 91)');
+    await checkGuestLimitsAndProfiles(admin, productId);
 
     // --- Radera konto (brief 90) ----------------------------------------------
     console.log('\nRadera konto (brief 90)');
