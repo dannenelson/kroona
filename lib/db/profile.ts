@@ -49,3 +49,29 @@ export function useConfirmHandle() {
     return 'ok';
   };
 }
+
+/** Texterna för namnet överst på Profil och på Hem (brief 89–90); går att byta här. */
+export const PROFILE_NAME_TEXT = {
+  guest: 'Gäst',
+  /** Riktigt konto utan namn (Apple med dold e-post och utan namn). */
+  noName: 'Kroona-användare',
+};
+
+/**
+ * Det som visas om den inloggade på Profil och Hem (brief 90): gäst eller
+ * riktigt konto, namnet, initialen och förnamnet (för hälsningen, null utan namn).
+ */
+export function useProfileDisplay() {
+  const { isAnonymous } = useSession();
+  const profile = useOwnProfile();
+  const guest = isAnonymous || !profile;
+  const realName = guest ? '' : profile.name.trim();
+  const name = guest ? PROFILE_NAME_TEXT.guest : realName || PROFILE_NAME_TEXT.noName;
+  return {
+    guest,
+    profile,
+    name,
+    initial: name.charAt(0).toUpperCase(),
+    firstName: realName ? realName.split(/\s+/)[0] : null,
+  };
+}

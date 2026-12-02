@@ -10,7 +10,7 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, typography, spacing, profileAvatar } from '../theme';
 import { useSession } from '../lib/session';
-import { useOwnProfile } from '../lib/db/profile';
+import { useProfileDisplay } from '../lib/db/profile';
 import { useSheet } from '../components/Sheet';
 import { makeLoginStep } from '../components/auth/LoginStep';
 import { useSnackbar } from '../components/Snackbar';
@@ -37,11 +37,8 @@ export default function MeScreen() {
   const { followedPeopleIds } = useFollowedPeople();
   const following = followedCollectionIds.length + followedPeopleIds.length;
   const { isAnonymous, email } = useSession();
-  const profile = useOwnProfile();
+  const { guest, profile, name, initial } = useProfileDisplay();
   const sheet = useSheet();
-  const guest = isAnonymous || !profile;
-  const name = guest ? PROFILE_TEXT.guest : profile.name || PROFILE_TEXT.noName;
-  const initial = name.trim().charAt(0).toUpperCase();
   const snackbar = useSnackbar();
   const [signingOut, setSigningOut] = useState(false);
 
@@ -80,7 +77,7 @@ export default function MeScreen() {
               <Text style={styles.name} accessibilityRole="header">
                 {name}
               </Text>
-              {!guest && profile.handle ? <Text style={styles.handle}>@{profile.handle}</Text> : null}
+              {!guest && profile?.handle ? <Text style={styles.handle}>@{profile.handle}</Text> : null}
               {!guest && email ? <Text style={styles.handle}>{email}</Text> : null}
             </View>
             <View style={styles.stats}>
@@ -122,9 +119,6 @@ export default function MeScreen() {
 
 /** Texterna överst på Profil (brief 89); går att byta här. */
 const PROFILE_TEXT = {
-  guest: 'Gäst',
-  /** Riktigt konto utan namn (Apple med dold e-post och utan namn). */
-  noName: 'Kroona-användare',
   signIn: 'Logga in',
   signOut: 'Logga ut',
   signOutTitle: 'Logga ut?',

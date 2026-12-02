@@ -2,7 +2,7 @@ import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useNotifications } from '../context/NotificationsContext';
 import { makeStyles, typography, spacing, touchTarget, homeHeader, tabBar, tabHeader } from '../theme';
-import { DUMMY_USER } from '../data/user';
+import { useProfileDisplay } from '../lib/db/profile';
 import { sessionGreetingFor } from '../lib/greetings';
 import Avatar from './Avatar';
 import KroonaLogo from './KroonaLogo';
@@ -10,7 +10,8 @@ import NotificationIcon from './NotificationIcon';
 
 
 /**
- * Hem-toppen (brief 46): toppraden 44 med avatar (initialer), Kroona-logotypen
+ * Hem-toppen (brief 46): toppraden 44 med avatar (brief 90: personikon för en
+ * gäst, initialen för ett riktigt konto, samma källa som Profil), Kroona-logotypen
  * absolut centrerad (oberoende av sidoelementens bredd) och notisikonen i en
  * 44 × 44 träffyta, sedan hälsningen efter tid på dygnet.
  */
@@ -18,6 +19,7 @@ export default function Header() {
   const styles = useStyles();
   const router = useRouter();
   const { hasUnread } = useNotifications();
+  const { guest, name, initial, firstName } = useProfileDisplay();
   return (
     <View style={styles.wrapper}>
       <View style={styles.row}>
@@ -29,11 +31,11 @@ export default function Header() {
             in från vänster (brief 64). */}
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Profil, ${DUMMY_USER.name}`}
+          accessibilityLabel={`Profil, ${name}`}
           hitSlop={(touchTarget - homeHeader.avatar) / 2}
           onPress={() => router.push('/me')}
         >
-          <Avatar initial={DUMMY_USER.initials} size={homeHeader.avatar} initialStyle={styles.initials} />
+          <Avatar initial={initial} anonymous={guest} size={homeHeader.avatar} initialStyle={styles.initials} />
         </Pressable>
         {/* Notiser (brief 64), glider in från höger. Prick när det finns olästa. */}
         <Pressable
@@ -45,10 +47,11 @@ export default function Header() {
           <NotificationIcon size={tabBar.iconSize} unread={hasUnread} />
         </Pressable>
       </View>
-      {/* Varierande hälsning (lib/greetings.ts), samma hela sessionen. Alla rader
-          ryms på en rad i full storlek; ett oväntat långt namn bryts, högst två rader. */}
+      {/* Varierande hälsning (lib/greetings.ts), samma hela sessionen, med förnamnet
+          för ett riktigt konto och utan namn för en gäst (brief 90). Alla rader ryms
+          på en rad i full storlek; ett oväntat långt namn bryts, högst två rader. */}
       <Text style={styles.greeting} numberOfLines={2}>
-        {sessionGreetingFor(DUMMY_USER.name)}
+        {sessionGreetingFor(firstName)}
       </Text>
     </View>
   );

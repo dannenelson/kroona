@@ -1,5 +1,7 @@
 // Hälsningen på Hem: korta, lågmälda rader som varierar efter tid på dygnet.
-// {namn} byts mot förnamnet. Lätt att byta: redigera listorna här.
+// {namn} byts mot förnamnet. Utan namn (gäst eller konto utan namn, brief 90)
+// tas namnet bort med kommat framför: "Hej igen, {namn}" → "Hej igen".
+// Lätt att byta: redigera listorna här.
 // En rad väljs slumpvis vid appstart och behålls hela sessionen.
 
 type Slot = { from: number; to: number; lines: readonly string[] };
@@ -27,10 +29,10 @@ function slotFor(hour: number): Slot {
 let sessionGreeting: string | null = null;
 
 /** Hälsningen för den här sessionen: slumpad rad för tiden vid första anropet. */
-export function sessionGreetingFor(name: string, date = new Date()): string {
+export function sessionGreetingFor(name: string | null, date = new Date()): string {
   if (sessionGreeting === null) {
     const { lines } = slotFor(date.getHours());
     sessionGreeting = lines[Math.floor(Math.random() * lines.length)];
   }
-  return sessionGreeting.replace('{namn}', name);
+  return name ? sessionGreeting.replace('{namn}', name) : sessionGreeting.replace(/,? ?\{namn\}/, '');
 }
