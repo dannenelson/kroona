@@ -2,8 +2,11 @@
 // (ny ersätter gammal), syns ca 4 s, kan svepas bort nedåt. Valfri miniatyr
 // till vänster och åtgärd (t.ex. "Visa") som kompakt pill till höger.
 // Läge: centrerad, ovanför flikfältet när det syns, annars 40 px från botten.
-// Bredd (brief 61): alltid max-bredden (skärmbredd minus marginaler, högst
-// `snackbar.maxWidth`), aldrig smalare efter innehållet. Namn (`subject`,
+// Bredd (brief 61, 93): alltid ut till innehållsmarginalen (skärmbredd minus
+// `spacing.screenMargin` på båda sidor), aldrig smalare efter innehållet.
+// Bild (brief 93): miniatyren om den finns, annars en ikon för meddelandets
+// sort (`icon`) på samma plats och i samma storlek. Minsta höjd = höjden med
+// miniatyr, så att alla meddelanden är lika höga. Namn (`subject`,
 // `object`) i fetstil; ett långt namn kortas med ellipsis så att resten av
 // meningen alltid syns: `subject` står på en egen rad överst, `object` sist.
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -12,14 +15,61 @@ import { BlurView } from 'expo-blur';
 import { usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
-import { makeStyles, useTheme, typography, fonts, spacing, radius, motion, edgeBlur, snackbar } from '../theme';
+import { makeStyles, useTheme, typography, fonts, spacing, radius, motion, edgeBlur, snackbar, iconSize } from '../theme';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { haptic } from '../utils/haptic';
 import { tabBarSpace } from './CustomTabBar';
 import Button from './Button';
-import Icon from './Icon';
+import Icon, { type IconName } from './Icon';
+
+/**
+ * Meddelandets sort (brief 93). Samma sort får alltid samma ikon; ikonen visas
+ * när det inte finns någon miniatyr.
+ */
+export type SnackbarIcon =
+  | 'saved'
+  | 'removed'
+  | 'created'
+  | 'edited'
+  | 'private'
+  | 'public'
+  | 'follow'
+  | 'unfollow'
+  | 'followCompany'
+  | 'unfollowCompany'
+  | 'share'
+  | 'external'
+  | 'account'
+  | 'signedIn'
+  | 'signedOut'
+  | 'deleted'
+  | 'error';
+
+const SNACKBAR_ICONS: Record<SnackbarIcon, IconName> = {
+  saved: 'bookmark',
+  removed: 'trash',
+  created: 'folder-add',
+  edited: 'edit',
+  private: 'lock',
+  // Tills ikonsystemet har ett öppet lås eller en glob (brief 93): profilen syns för andra.
+  public: 'user',
+  // Som Följ-knapparna (brief 67): person, samling och område user-*, företag company-*.
+  follow: 'user-check',
+  unfollow: 'user-add',
+  followCompany: 'company-check',
+  unfollowCompany: 'company-add',
+  share: 'share',
+  external: 'link-external',
+  account: 'check',
+  signedIn: 'log-in',
+  signedOut: 'log-out',
+  deleted: 'trash',
+  error: 'error',
+};
 
 export type SnackbarOptions = {
+  /** Meddelandets sort: ikonen när det inte finns någon miniatyr (brief 93). */
+  icon: SnackbarIcon;
   /** Meningen (utan namnen), t.ex. "lades till i sparade produkter". */
   text: string;
   /** Namnet som inleder meningen (t.ex. produktnamnet): fetstil, en rad, kortas med ellipsis. */
@@ -165,7 +215,17 @@ export function SnackbarProvider({ children }: { children: ReactNode }) {
                     </Animated.View>
                   ) : null}
                 </View>
-              ) : null}
+              ) : (
+                // Ikonen för meddelandets sort, i miniatyrens ruta (brief 93). Fel i `danger`.
+                <View style={styles.iconBox}>
+                  <Icon
+                    name={SNACKBAR_ICONS[current.icon]}
+                    filled={current.icon === 'saved'}
+                    color={current.icon === 'error' ? colors.danger : colors.textPrimary}
+                    size={iconSize.md}
+                  />
+                </View>
+              )}
               <View
                 style={styles.textBlock}
                 accessible
@@ -210,8 +270,9 @@ const useStyles = makeStyles((t) => ({
     paddingHorizontal: spacing.screenMargin,
   },
   bar: {
+    // Ut till innehållsmarginalen (hostens padding), lika hög som med miniatyr.
     width: '100%',
-    maxWidth: snackbar.maxWidth,
+    minHeight: snackbar.thumb + snackbar.padding * 2 + t.glass.borderWidth * 2,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
@@ -229,6 +290,15 @@ const useStyles = makeStyles((t) => ({
   },
   fill: {
     backgroundColor: t.colors.menu,
+  },
+  iconBox: {
+    width: snackbar.thumb,
+    height: snackbar.thumb,
+    borderRadius: radius.tile,
+    borderCurve: 'continuous',
+    backgroundColor: t.colors.surfaceRaised,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   thumb: {
     width: snackbar.thumb,

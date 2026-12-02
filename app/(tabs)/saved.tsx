@@ -383,6 +383,7 @@ function FollowingTab() {
               onUnfollow={() =>
                 followToggle({
                   followed: true,
+                  company: true,
                   name: r.name,
                   toggle: () => toggleFollowed(getRetailerFollowKey(r.id, catalog.retailers, catalog.collections)),
                 })

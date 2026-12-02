@@ -194,7 +194,7 @@ export default function ProductScreen() {
     const name = getRetailer(offer.retailerId, retailers ?? [])?.name ?? 'återförsäljaren';
     haptic.light();
     // Fas 0: ingen utlänk eller tracking, bara en bekräftelse.
-    snackbar.show({ text: `Du skulle nu gå till ${name}` });
+    snackbar.show({ icon: 'external', text: `Du skulle nu gå till ${name}` });
   };
 
   // Laddar (ingen produkt i cachen än): lugn platshållare. Fel: text och Försök igen.
@@ -249,7 +249,7 @@ export default function ProductScreen() {
       // Följ <märke> bara när märket har en profil (brief 71–72).
       ...(followItem ? [followItem] : []),
       // Dela är en platshållare i Fas 0 (samma som övriga menyer).
-      { label: 'Dela', icon: 'share', onPress: () => snackbar.show({ text: 'Delning kommer senare' }) },
+      { label: 'Dela', icon: 'share', onPress: () => snackbar.show({ icon: 'share', text: 'Delning kommer senare' }) },
       ...(data.similar.length > 0
         ? [
             {

@@ -90,7 +90,11 @@ export default function SettingsScreen() {
     setPublicDraft(on);
     const ok = await setPublic(on);
     setPublicDraft(null);
-    snackbar.show({ text: ok ? (on ? ACCOUNT_TEXT.nowPublic : ACCOUNT_TEXT.nowPrivate) : ACCOUNT_TEXT.toggleFailed });
+    snackbar.show(
+      ok
+        ? { icon: on ? 'public' : 'private', text: on ? ACCOUNT_TEXT.nowPublic : ACCOUNT_TEXT.nowPrivate }
+        : { icon: 'error', text: ACCOUNT_TEXT.toggleFailed },
+    );
   };
 
   // Radera konto (brief 90): på riktigt, efter en tydlig bekräftelse.
@@ -105,9 +109,9 @@ export default function SettingsScreen() {
           setDeleting(true);
           try {
             await deleteAccount();
-            snackbar.show({ text: texts.done });
+            snackbar.show({ icon: 'deleted', text: texts.done });
           } catch {
-            snackbar.show({ text: ACCOUNT_TEXT.failed });
+            snackbar.show({ icon: 'error', text: ACCOUNT_TEXT.failed });
           } finally {
             setDeleting(false);
           }

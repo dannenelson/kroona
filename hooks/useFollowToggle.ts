@@ -14,14 +14,17 @@ type FollowToggle = {
   name: string;
   toggle: () => void;
   thumbUri?: string;
+  /** Varumärke eller butik: företagsikonen i snackbaren (brief 93, som Följ-knapparna i brief 67). */
+  company?: boolean;
 };
 
 export function useFollowToggle(): (args: FollowToggle) => void {
   const snackbar = useSnackbar();
   return useCallback(
-    ({ followed, name, toggle, thumbUri }: FollowToggle) => {
+    ({ followed, name, toggle, thumbUri, company = false }: FollowToggle) => {
       toggle();
-      snackbar.show({ text: followed ? 'Du följer inte längre' : 'Du följer', object: name, thumbUri });
+      const icon = company ? (followed ? 'unfollowCompany' : 'followCompany') : followed ? 'unfollow' : 'follow';
+      snackbar.show({ icon, text: followed ? 'Du följer inte längre' : 'Du följer', object: name, thumbUri });
     },
     [snackbar],
   );

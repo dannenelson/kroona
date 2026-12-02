@@ -115,6 +115,7 @@ function CreateCollectionStep({
     }
     sheet.close();
     snackbar.show({
+      icon: 'created',
       // Samlingsnamnet i fetstil, kortas med ellipsis (brief 61).
       subject: trimmed,
       text: 'skapades',

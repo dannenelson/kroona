@@ -168,7 +168,6 @@ export const segmented = {
 /** Snackbar (brief 33, 61): alltid full bredd (skärmbredd minus marginaler) upp till maxWidth, miniatyr 40,
  *  40 px från botten när flikfältet inte syns. */
 export const snackbar = {
-  maxWidth: 350,
   thumb: 40,
   padding: 10,
   bottomOffset: 40,

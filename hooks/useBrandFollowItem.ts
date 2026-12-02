@@ -25,6 +25,6 @@ export function useBrandFollowItem(brand: string): ContextMenuItem | null {
   return {
     label: followed ? `Sluta följa ${profile.name}` : `Följ ${profile.name}`,
     icon: followed ? 'company-check' : 'company-add',
-    onPress: () => followToggle({ followed, name: profile.name, toggle: () => toggleFollowed(key) }),
+    onPress: () => followToggle({ followed, company: true, name: profile.name, toggle: () => toggleFollowed(key) }),
   };
 }

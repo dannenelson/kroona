@@ -80,7 +80,11 @@ function LoginStep({ reason = LOGIN_TEXT.why, onDone }: Options) {
   const done = (result: LoginResult) => {
     if (onDone) onDone();
     else sheet.close();
-    snackbar.show({ text: result === 'created' ? LOGIN_TEXT.created : LOGIN_TEXT.signedIn });
+    snackbar.show(
+      result === 'created'
+        ? { icon: 'account', text: LOGIN_TEXT.created }
+        : { icon: 'signedIn', text: LOGIN_TEXT.signedIn },
+    );
   };
 
   const fail = (e: unknown) => setError(LOGIN_ERROR_TEXT[e instanceof LoginError ? e.kind : 'unknown']);

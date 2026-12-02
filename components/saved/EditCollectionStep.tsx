@@ -63,9 +63,9 @@ function EditCollectionStep({ collection, draft }: { collection: UserCollection;
     updateCollection(collection.id, { name: trimmed, visibility });
     sheet.close();
     if (nameChanged) {
-      snackbar.show({ subject: collection.name, text: 'heter nu', object: trimmed });
+      snackbar.show({ icon: 'edited', subject: collection.name, text: 'heter nu', object: trimmed });
     } else {
-      snackbar.show({ subject: trimmed, text: isPrivate ? 'är nu privat' : 'är nu publik' });
+      snackbar.show({ icon: isPrivate ? 'private' : 'public', subject: trimmed, text: isPrivate ? 'är nu privat' : 'är nu publik' });
     }
   };
 

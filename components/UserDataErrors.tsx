@@ -8,6 +8,6 @@ import { onUserDataError } from '../lib/db/userData';
 
 export default function UserDataErrors() {
   const snackbar = useSnackbar();
-  useEffect(() => onUserDataError((text) => snackbar.show({ text })), [snackbar]);
+  useEffect(() => onUserDataError((text) => snackbar.show({ icon: 'error', text })), [snackbar]);
   return null;
 }

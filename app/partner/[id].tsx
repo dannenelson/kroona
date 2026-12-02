@@ -168,9 +168,9 @@ export default function PartnerScreen() {
         {
           label: followed ? `Sluta följa ${retailer.name}` : `Följ ${retailer.name}`,
           icon: followed ? 'company-check' : 'company-add',
-          onPress: () => followToggle({ followed, name: retailer.name, toggle: () => toggleFollowed(followKey) }),
+          onPress: () => followToggle({ followed, company: true, name: retailer.name, toggle: () => toggleFollowed(followKey) }),
         },
-        { label: 'Dela', icon: 'share', onPress: () => snackbar.show({ text: 'Delning kommer senare', thumbUri: coverUrl }) },
+        { label: 'Dela', icon: 'share', onPress: () => snackbar.show({ icon: 'share', text: 'Delning kommer senare', thumbUri: coverUrl }) },
       ],
     });
   const presence = [

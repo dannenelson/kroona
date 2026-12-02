@@ -128,7 +128,7 @@ export default function ProductCard({
     { label: save.inSavedProducts ? 'Sparad' : 'Spara', icon: 'bookmark', filled: save.saved, onPress: save.quickSave },
     { label: 'Spara i …', icon: 'folder-add', onPress: save.openSheet },
     ...(followItem ? [followItem] : []),
-    { label: 'Dela', icon: 'share', onPress: () => snackbar.show({ text: 'Delning kommer senare', thumbUri: imageUrl }) },
+    { label: 'Dela', icon: 'share', onPress: () => snackbar.show({ icon: 'share', text: 'Delning kommer senare', thumbUri: imageUrl }) },
     ...(hasSimilar
       ? [
           {

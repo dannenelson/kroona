@@ -11,6 +11,7 @@ import { ScreenPlaceholder } from '../components/LoadState';
 import { logoFromUrl } from '../components/RemoteLogo';
 import { makeLoginStep } from '../components/auth/LoginStep';
 import { useSheet } from '../components/Sheet';
+import { useSnackbar, type SnackbarIcon } from '../components/Snackbar';
 import Button from '../components/Button';
 import IconButton from '../components/IconButton';
 import Pill from '../components/Pill';
@@ -89,10 +90,21 @@ function ComponentsGallery({ catalog }: { catalog: Catalog }) {
   const router = useRouter();
   // Inloggningsarket för granskning (brief 92): ?login=1 öppnar det direkt.
   const sheet = useSheet();
-  const { login } = useLocalSearchParams<{ login?: string }>();
+  const { login, snackbar: snackbarKind, thumb } = useLocalSearchParams<{ login?: string; snackbar?: string; thumb?: string }>();
   useEffect(() => {
     if (login === '1') sheet.open(makeLoginStep());
   }, [login]);
+  // Snackbarens sorter för granskning (brief 93): ?snackbar=<sort>&thumb=1.
+  const devSnackbar = useSnackbar();
+  useEffect(() => {
+    if (!snackbarKind) return;
+    devSnackbar.show({
+      icon: snackbarKind as SnackbarIcon,
+      text: snackbarKind === 'error' ? 'Det gick inte att spara. Kontrollera uppkopplingen.' : 'Du följer',
+      object: snackbarKind === 'error' ? undefined : 'Filippa K',
+      thumbUri: thumb === '1' ? P1.imageUrl : undefined,
+    });
+  }, [snackbarKind, thumb]);
   const insets = useSafeAreaInsets();
   const styles = useStyles();
   const { scheme, setScheme, colors } = useTheme();

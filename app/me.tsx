@@ -53,7 +53,7 @@ export default function MeScreen() {
           setSigningOut(true);
           try {
             await signOut();
-            snackbar.show({ text: PROFILE_TEXT.signedOut });
+            snackbar.show({ icon: 'signedOut', text: PROFILE_TEXT.signedOut });
           } finally {
             setSigningOut(false);
           }

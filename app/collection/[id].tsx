@@ -275,7 +275,7 @@ export default function CollectionScreen() {
             onPress: () =>
               followToggle({ followed, name: collection.name, toggle: () => toggleFollowed(collection.id), thumbUri }),
           },
-          { label: 'Dela', icon: 'share', onPress: () => snackbar.show({ text: 'Delning kommer senare', thumbUri }) },
+          { label: 'Dela', icon: 'share', onPress: () => snackbar.show({ icon: 'share', text: 'Delning kommer senare', thumbUri }) },
         ]
       : [];
   const openMenu = () => anchoredMenu.open({ anchor: topBarRightAnchor(width, insets.top), items: menuItems });
@@ -360,6 +360,7 @@ export default function CollectionScreen() {
                       onPress={() => {
                         removeProductFromCollection(collection.id, p.id);
                         snackbar.show({
+                          icon: 'removed',
                           subject: p.name,
                           text: 'togs bort från',
                           object: collection.name,

@@ -36,7 +36,7 @@ export function useUserCollectionMenu(): (c: UserCollection, options?: Options) 
         onPress: () => {
           deleteCollection(c.id);
           onDeleted?.();
-          snackbar.show({ subject: c.name, text: 'togs bort' });
+          snackbar.show({ icon: 'removed', subject: c.name, text: 'togs bort' });
         },
       },
     ]);
@@ -49,7 +49,7 @@ export function useUserCollectionMenu(): (c: UserCollection, options?: Options) 
       onPress:
         onEditContent ?? (() => router.push({ pathname: '/collection/[id]', params: { id: c.id, edit: '1' } })),
     },
-    { label: 'Dela', icon: 'share', onPress: () => snackbar.show({ text: 'Delning kommer senare', thumbUri }) },
+    { label: 'Dela', icon: 'share', onPress: () => snackbar.show({ icon: 'share', text: 'Delning kommer senare', thumbUri }) },
     {
       label: c.kind === 'wishlist' ? 'Ta bort önskelista' : 'Ta bort samling',
       icon: 'trash',

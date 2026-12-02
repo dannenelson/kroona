@@ -73,13 +73,14 @@ export default function PartnerCard({ id, name, tag, itemCount, imageUrl, varian
       onPress: () =>
         followToggle({
           followed,
+          company: !!partnerId,
           name,
           toggle: () => toggleFollowed(id),
           thumbUri: partnerId ? undefined : imageUrl,
         }),
     },
     { label: 'Öppna', icon: 'chevron-right', navigation: true, onPress: open },
-    { label: 'Dela', icon: 'share', onPress: () => snackbar.show({ text: 'Delning kommer senare', thumbUri: imageUrl }) },
+    { label: 'Dela', icon: 'share', onPress: () => snackbar.show({ icon: 'share', text: 'Delning kommer senare', thumbUri: imageUrl }) },
   ];
 
   // Namn och antal följer med den lyfta kopian (samma innehåll som på kortet).

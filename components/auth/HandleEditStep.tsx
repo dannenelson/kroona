@@ -78,7 +78,7 @@ function HandleEditStep({ current }: { current: string }) {
     setBusy(false);
     if (result === 'ok') {
       sheet.close();
-      snackbar.show({ text: HANDLE_TEXT.saved(handle) });
+      snackbar.show({ icon: 'edited', text: HANDLE_TEXT.saved(handle) });
     } else if (result === 'taken') setStatus('taken');
     else if (result === 'invalid') setStatus('invalid');
     else setError(LOGIN_ERROR_TEXT.network);
