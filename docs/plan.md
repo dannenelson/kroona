@@ -43,7 +43,7 @@ Daniel vill inte vänta på ett avtal med en återförsäljare för att få tekn
 |---|---|---|
 | A | ✅ **AI-proxy:** nyckeln ut ur appen (Supabase Edge Function `claude-proxy`, brief 76, deployad 2026-11-30, projekt i EU) | Skapade Supabase-projekt, nyckel som secret, deploy |
 | B | **Databas:** produkter, företag, samlingar, följningar flyttar från telefonen till Supabase. **Del 1 klar (brief 86, 2026-12-01):** schema som migrationer i `supabase/migrations/`, RLS på alla tabeller, vyn `product_cards`, bilder i Storage (`catalog`), `npm run db:seed` (läser `data/`) och `npm run db:verify`. **Del 2 klar (brief 87, 2026-12-01):** appen läser katalogen från Supabase via `lib/db/` (TanStack Query, `staleTime` 5 min, platshållare och felläge med "Försök igen"). `data/` är källa för seed; appen importerar bara undantagen (idéer, notiser, dummyanvändaren, färger, söksynonymer, Begagnat-kortet). Nya kolumner: `categories.image_url`, `collections.position`, `organizations.position`. Följarsiffror och förvalda följningar är dummy i `lib/db/dummy.ts`. | Lade in `SUPABASE_SECRET_KEY` och `SUPABASE_DB_PASSWORD` i `.env.local` |
-| C | **Inloggning:** så att samlingar och önskelistor följer med mellan enheter | Väljer inloggningssätt |
+| C | **Inloggning:** så att samlingar och önskelistor följer med mellan enheter. **Beslutat 2026-12-02** (`fas05-datamodell.md` Del 2): anonymt konto från start, Apple och e-post med kod. Kodbrief näst. | Apple Developer-konto + .p8-nyckel, SMTP på kroona.com |
 | D | **Produktfil in:** samma flöde som en riktig återförsäljare ska använda, testat med en påhittad butik | — |
 | E | **Tracking och provision** mot en testbutik (klick ut, köp tillbaka, Pending > Confirmed > Paid) | — |
 | F | **Telefonbygge för visning** | Apple-konto/TestFlight |
@@ -78,6 +78,7 @@ Fas 0-demot (nuvarande app) räcker för att visa en pilotpartner. Fas 0.5 är i
 - `data/ideas.ts` hämtar sina bilder ur `productImages.ts`, så alla 20 lokala dummybilder följer fortfarande med i appen. Idékorten kan ta bilderna från Storage (`catalog`), och då kan `assets/dummy/products/` tas bort ur appen. (Fynd brief 87, 2026-12-01.)
 - Vyn `product_cards` används inte av appen sedan brief 87, eftersom korten byggs ur produkter och erbjudanden. Ta bort eller gör om den i steg D.
 - Produkter sorteras på slug som tal (1–20). Det fungerar bara med dummykatalogen och behöver en riktig sortering i Fas 1.
+- Arkivet (dialoger, sökningar) ska synkas mellan enheter före publik release (beslut 2026-12-02).
 
 ## Senare — Fas 1 och framåt (byggs inte i Fas 0)
 Supabase-projekt och schema (collections, collection_items, follows) · konton · följa andra användare och Profildetalj · riktig personalisering · tracking och provision · första riktiga återförsäljaren · admin för handlare · DPP
@@ -100,7 +101,7 @@ Supabase-projekt och schema (collections, collection_items, follows) · konton �
 - [x] ia-karta och wireframes justerade till flikrollerna (2026-11-26).
 - [x] Hållbarhetsindex när data saknas: "Ej redovisat" (Daniel 2026-11-27, brief 70). Övriga Spec-punkter i `docs/spec-forslag.md`.
 - [ ] Fyllda former i `company-add`/`company-check` (avsiktligt eller rita om som linjer?), rapport 67.
-- [ ] Ska förvalt följda områden (`defaultFollowed`) användas? I dag följs alla Kroona-samlingar förvalt men inga områden.
+- [x] Förvalt följda områden: nej i 0.5. Vid release väljs områden i onboardingen (`spec-forslag.md` H, 2026-12-02).
 
 ## Spelregler
 1. **Ett spår åt gången.** Nytt spår startar när det gamla är klart eller uttryckligen pausat.

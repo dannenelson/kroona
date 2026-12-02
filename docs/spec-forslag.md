@@ -225,3 +225,8 @@ Mode och Hem är grupper i datan, inte kort i appen.
 6. **Dialogens tolkning fyller i de vanliga filtren** (ändrat 2026-12-01 efter test, ersätter separata chips). Träfflistan från dialogen har en egen rubrik i stället för sökfältet och dialogbannern. Användaren kan ändra filtren fritt; ändringar följer inte med tillbaka till dialogen.
 
 **Spec-konsekvens:** §3 får en kort beskrivning av filter och snabbval. §9 får en öppen punkt om hur certifikat påverkar indexet. **Datamodell:** Nedsatt kräver ordinarie pris på erbjudandet; kontrollera i `fas05-datamodell.md`.
+
+## H. Konton och onboarding (Daniel, 2026-12-02, ej infört)
+
+1. **§4 Konto:** Varje installation får ett anonymt konto från start. Ett riktigt konto (Apple eller e-post) behövs för att data ska finnas kvar mellan enheter och för att göra något publikt, inte för att använda appen. Detaljer i `fas05-datamodell.md` Del 2.
+2. **§4 Onboarding steg 4:** Man väljer **områden** att följa, inte företag eller samlingar, och inget följs förvalt utan att användaren valt det, eftersom vi ännu inte vet vad användaren är intresserad av. Avviker från dagens steg 4 ("Visa 6–8 samlingar … följ minst en").

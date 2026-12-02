@@ -1,6 +1,6 @@
 # Kroona — Datamodell (Fas 0.5, håller för Fas 1)
 
-*Status 2026-11-30: **1a klar** (beslut i slutet av 1a). **1b klar** (beslut i slutet av 1b). **1c klar** (beslut i slutet av 1c). Datamodellen är klar för en kodbrief. Företagsportalen ligger i `foretagsportal-ia.md`.* *2026-12-01: **Databasen är byggd** (brief 86): schema, RLS och seed i Supabase. Tillägg mot modellen ovan står i "Tillägg vid bygget" sist i dokumentet.* *2026-12-01: **Steg B är byggt (86–87):** appen läser katalogen från Supabase (`lib/db/`).*
+*Status 2026-11-30: **1a klar** (beslut i slutet av 1a). **1b klar** (beslut i slutet av 1b). **1c klar** (beslut i slutet av 1c). Datamodellen är klar för en kodbrief. Företagsportalen ligger i `foretagsportal-ia.md`.* *2026-12-01: **Databasen är byggd** (brief 86): schema, RLS och seed i Supabase. Tillägg mot modellen ovan står i "Tillägg vid bygget" sist i dokumentet.* *2026-12-01: **Steg B är byggt (86–87):** appen läser katalogen från Supabase (`lib/db/`).* *2026-12-02: **Del 2 (inloggning) beslutad**, väntar på kodbrief.*
 
 *Underlag: spec-forslag avsnitt D, plan.md (Fas 0.5, steg B–E), idebank v7 ("Produktdatabas och handlaranslutning"), research-findings-log v26 (affiliatenätverk), Spec v1.19 avsnitt 3/6/8/9 + spec-forslag A/B (= innehållet i v1.20), samt koden: `types/catalog.ts`, `types/product.ts`, `data/*.ts` (läst 2026-11-30).*
 
@@ -490,3 +490,25 @@ Det här tillkom när modellen blev tabeller. Grundregeln var att allt appen vis
 | Samling, Organisation | `position` (brief 87) | Redaktionell ordning som appen visar (hyllor, Upptäck varumärken) |
 
 Hjälp- och triggerfunktioner ligger i schemat `private`, som inte nås via API:t.
+
+---
+
+## Del 2 — Inloggning (steg C)
+
+### Beslut (Daniel, 2026-12-02)
+
+1. **Anonymt konto från första start.** Varje installation loggas in anonymt i Supabase. "Logga in" betyder att man kopplar Apple eller e-post till samma konto (manuell länkning, beta i Supabase). Användar-id är detsamma före och efter. All användardata (sparat, samlingar, önskelistor, följningar) ligger i Supabase för alla. RLS skiljer anonym och permanent via `is_anonymous` i JWT:n där det behövs.
+2. **Inloggningssätt:** Sign in with Apple (native: `expo-apple-authentication` + `signInWithIdToken`) och e-post med engångskod (`signInWithOtp` / `verifyOtp`, inte länk). Ingen Google och inga lösenord i 0.5. Egen SMTP krävs (den inbyggda skickar 2 mejl i timmen). **Risk att verifiera först i kodbriefen:** att `linkIdentity` med Apples id-token fungerar i supabase-js.
+3. **Inget kräver konto i 0.5** utom att göra en samling publik. En mjuk fråga visas i Sparat efter första sparade produkten eller listan (kan stängas). Raden för inloggning ligger överst i Profil.
+4. **Gäst som loggar in på ett befintligt konto: ihopslagning utan fråga.** Sparat och följningar läggs ihop utan dubbletter, gästens listor läggs till (vid namnkrock får listan suffixet " 2"), och gästkontot tas bort. Det som ligger i AsyncStorage i dag importeras en gång till det anonyma kontot, sedan tas nycklarna bort.
+5. **Profilen skapas automatiskt.** Namnet tas från Apple (sparas första gången, eftersom Apple bara skickar det då) eller från delen före @. Handle genereras och visas först när något görs publikt, och bekräftas då en gång. Handle byggs aldrig på Apples relay-adress. Avatar = initial. Publik profil är av som standard.
+6. **Förvalt följda sätts i databasen när ett konto skapas** (flaggan `default_followed` + en trigger) och ersätter `lib/db/dummy.ts`. I 0.5: Kroonas samlingar som i dag, inga områden. Följarsiffrorna är fortsatt dummy. Vid release ersätts detta troligen av onboardingen (se `spec-forslag.md` H).
+7. **Radera konto:** Profil → Inställningar → Konto → Radera konto, med bekräftelse. Edge Function `delete-account` läser användaren ur JWT:n (tar aldrig emot ett id), återkallar Apple-token och tar bort användaren i Auth. Profil, listor, sparat och följningar tas bort via `ON DELETE CASCADE`. Klick och konverteringar behålls med `user_id = null` (`ON DELETE SET NULL`). Apples `authorizationCode` växlas mot en refresh-token vid inloggningen och sparas i en privat tabell, så att den kan återkallas.
+8. **Logga ut** visas bara för permanenta konton (gäster ser "Radera mina data"). Utloggning ger ett nytt anonymt konto, tom cache och förvalt följda igen, och rensar arkivet på enheten (det står i bekräftelsen).
+9. **AI-proxyn får ett tak per användare och dygn** (alla har en JWT).
+
+### Fas 1 eller före publik release
+CAPTCHA/Turnstile för anonyma konton · städning av gamla anonyma konton · Google · Apple på Android · onboardingen · synk av arkivet (**före publik release**) · egen avatarbild · riktiga publika profiler och följarsiffror · inloggning till portalen.
+
+### Daniel gör
+Apple Developer-konto och .p8-nyckel för Sign in with Apple · SMTP-tjänst och SPF/DKIM på kroona.com.
