@@ -30,7 +30,6 @@ export const RETAILERS: Retailer[] = [
     ...demoBrand('J.Lindeberg'),
     presence: { online: true, stores: [] },
     initial: 'JL',
-    defaultFollowed: true,
   },
   {
     id: 'brand-filippa-k',
@@ -42,7 +41,6 @@ export const RETAILERS: Retailer[] = [
     ...demoBrand('Filippa K'),
     presence: { online: true, stores: [] },
     initial: 'FK',
-    defaultFollowed: true,
   },
   {
     id: 'brand-weekday',

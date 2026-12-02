@@ -1,7 +1,7 @@
 import type { Area } from '../types/catalog';
 
 // Områden (brief 12): kategori eller stil med kurerat innehåll. Följbara
-// (kind + id); `defaultFollowed` pekar ut förvalda följda i demot (används senare).
+// (kind + id). Förvalt följda sätts i databasen (collections.default_followed, brief 88).
 export const AREAS: Area[] = [
   {
     id: 'area-hemmakontor',
@@ -10,7 +10,6 @@ export const AREAS: Area[] = [
     description: 'Stolar, bord, ljus och förvaring för att arbeta hemma.',
     // Utan kategori: typerna räcker, och teknik ligger sedan uppföljningen av brief 66 under Elektronik.
     filter: { types: ['stol', 'bord', 'belysning', 'förvaring', 'teknik'] },
-    defaultFollowed: true,
   },
   {
     id: 'area-skandinavisk-stil',
@@ -26,7 +25,6 @@ export const AREAS: Area[] = [
     description: 'Fåtöljer, textilier och dekor som gör rummet varmare.',
     // Brief 48: katalogen saknar textil, matta och dekor, så fåtöljerna (stol) bär området.
     filter: { category: 'möbler', types: ['stol', 'textil', 'matta', 'dekor'] },
-    defaultFollowed: true,
   },
   {
     id: 'area-vardagsuniform',
