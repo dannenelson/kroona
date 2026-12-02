@@ -35,6 +35,21 @@ const FACIT: Record<string, number> = {
   collections: 21,
   collection_items: 61,
 };
+/**
+ * Sedan brief 88 skapar appen ett anonymt konto (profil) per installation, med
+ * egna samlingar. Facit gäller bara seedens rader: profilerna för konton som
+ * inte är anonyma (påhittade personer och portalmedlemmar) och samlingarna
+ * som inte ägs av ett anonymt konto. Från brief 89 finns även riktiga
+ * permanenta konton; då behöver facit avgränsas på seedens e-postdomän.
+ */
+const SEED_USER = `(select id from auth.users where not is_anonymous)`;
+const SEEDED_ONLY: Record<string, string> = {
+  profiles: ` where id in ${SEED_USER}`,
+  collections: ` where owner_user_id is null or owner_user_id in ${SEED_USER}`,
+  collection_items: ` where collection_id in (select id from public.collections where owner_user_id is null or owner_user_id in ${SEED_USER})`,
+};
+/** Förvalt följda samlingar (brief 88): Kroonas samlingar och varumärkenas regelsamlingar. */
+const DEFAULT_FOLLOWED = 9;
 const STORAGE_OBJECTS = 31; // 20 produktbilder + 5 organisationslogotyper + 6 samlingslogotyper
 
 /** Avvisat av behörighet (saknad grant eller RLS), inte av något annat fel. */
@@ -66,7 +81,7 @@ async function main() {
   // --- Antal rader mot facit ----------------------------------------------
   console.log('Antal rader');
   for (const [table, expected] of Object.entries(FACIT)) {
-    const n = await count(`select count(*)::int as n from public.${table}`);
+    const n = await count(`select count(*)::int as n from public.${table}${SEEDED_ONLY[table] ?? ''}`);
     report(n === expected, table, `${n} av ${expected}`);
   }
   const objects = await count(`select count(*)::int as n from storage.objects where bucket_id = 'catalog'`);
@@ -158,8 +173,9 @@ async function main() {
     const otherPrivate = await user.from('collections').select('id').eq('id', privateId);
     report(!otherPrivate.error && otherPrivate.data.length === 0, 'kan inte läsa en annan användares privata samling');
 
-    const profile = await user.from('profiles').insert({ id: userA.id, name: 'Kontroll' });
-    report(!profile.error, 'kan skapa sin profil', profile.error?.message ?? '');
+    // Profilen skapas av triggern (brief 88); användaren kan ändra den.
+    const profile = await user.from('profiles').update({ name: 'Kontroll' }).eq('id', userA.id).select('id');
+    report(!profile.error && profile.data?.length === 1, 'kan ändra sin profil', profile.error?.message ?? '');
     const escalate = await user.from('profiles').update({ is_kroona_admin: true }).eq('id', userA.id);
     report(
       !!escalate.error?.message.includes('is_kroona_admin'),
@@ -175,6 +191,62 @@ async function main() {
     const catalogWrite = await user.from('offers').update({ price_minor: 1 }).eq('product_id', productId).select('id');
     report(denied(catalogWrite.error), 'kan inte ändra erbjudanden', catalogWrite.error?.code ?? 'accepterades');
     await user.auth.signOut();
+
+    // --- Anonymt konto (brief 88) --------------------------------------------
+    console.log('\nAnonymt konto');
+    const guest = createClient(env.url, env.anonKey, noSession);
+    const anonSignIn = await guest.auth.signInAnonymously();
+    const guestId = anonSignIn.data.user?.id;
+    report(!anonSignIn.error && !!anonSignIn.data.user?.is_anonymous, 'kan logga in anonymt', anonSignIn.error?.message ?? '');
+    if (guestId) {
+      try {
+        const own = await guest.from('profiles').select('id, name, is_public').eq('id', guestId).maybeSingle();
+        report(
+          !own.error && own.data?.name === '' && own.data.is_public === false,
+          'får en profil automatiskt (tomt namn, inte publik)',
+          own.error?.message ?? '',
+        );
+        const follows = await guest.from('follows').select('target_id').eq('target_type', 'collection');
+        const expected = await count(`select count(*)::int as n from public.collections where default_followed`);
+        report(expected === DEFAULT_FOLLOWED, 'förvalt följda samlingar i databasen', `${expected} av ${DEFAULT_FOLLOWED}`);
+        report(
+          !follows.error && follows.data.length === expected,
+          'följer de förvalt följda från start',
+          `${follows.data?.length ?? 0} av ${expected}`,
+        );
+        const guestSave = await guest.from('saved_products').insert({ user_id: guestId, product_id: productId });
+        report(!guestSave.error, 'kan spara en produkt', guestSave.error?.message ?? '');
+        const guestList = await guest
+          .from('collections')
+          .insert({ name: 'Gäst (kontroll)', owner_user_id: guestId, kind: 'wishlist' })
+          .select('id')
+          .single();
+        report(!guestList.error, 'kan skapa en önskelista', guestList.error?.message ?? '');
+        const guestForeign = await guest.from('saved_products').select('product_id').eq('user_id', userB.id);
+        report(!guestForeign.error && guestForeign.data.length === 0, 'kan inte läsa en annan användares sparade produkter');
+        const usage = await guest.schema('private').from('ai_usage').select('count');
+        report(!!usage.error, 'kan inte läsa AI-taket (private.ai_usage)', usage.error?.code ?? 'accepterades');
+        const consume = await guest.rpc('consume_ai_call', { p_user: guestId });
+        report(denied(consume.error), 'kan inte räkna upp AI-taket själv', consume.error?.code ?? 'accepterades');
+        const first = await admin.rpc('consume_ai_call', { p_user: guestId });
+        const second = await admin.rpc('consume_ai_call', { p_user: guestId });
+        report(
+          !first.error && first.data === 1 && second.data === 2,
+          'service role räknar anropen per användare och dygn',
+          first.error?.message ?? `${first.data}, ${second.data}`,
+        );
+      } finally {
+        await admin.auth.admin.deleteUser(guestId);
+      }
+      const leftovers = await count(
+        `select (select count(*) from public.profiles where id = '${guestId}') + (select count(*) from public.follows where user_id = '${guestId}') + (select count(*) from private.ai_usage where user_id = '${guestId}')::int as n`,
+      );
+      report(Number(leftovers) === 0, 'raderat konto lämnar inga rader kvar');
+    }
+    const trigger = await count(
+      `select count(*)::int as n from pg_trigger where tgname = 'on_auth_user_created' and tgrelid = 'auth.users'::regclass`,
+    );
+    report(trigger === 1, 'triggern på auth.users finns');
 
     // --- Constraints (i en transaktion som rullas tillbaka) ------------------
     console.log('\nConstraints');

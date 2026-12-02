@@ -14,9 +14,10 @@ const img = (id: string) => PRODUCTS_BY_ID[id];
 export const COLLECTIONS: Collection[] = [
   {
     id: '1',
+    // Förvalt följd för nya konton (collections.default_followed, brief 88).
+    defaultFollowed: true,
     followers: 1720, // DUMMYDATA
     kind: 'collection',
-    defaultFollowed: true,
     name: 'J.Lindeberg',
     tag: 'Varumärke',
     imageUrl: img('6'),
@@ -25,6 +26,8 @@ export const COLLECTIONS: Collection[] = [
   },
   {
     id: '4',
+    // Förvalt följd för nya konton (collections.default_followed, brief 88).
+    defaultFollowed: true,
     followers: 2050, // DUMMYDATA
     kind: 'collection',
     name: 'Filippa K',
@@ -35,9 +38,10 @@ export const COLLECTIONS: Collection[] = [
   },
   {
     id: '2',
+    // Förvalt följd för nya konton (collections.default_followed, brief 88).
+    defaultFollowed: true,
     followers: 8420, // DUMMYDATA
     kind: 'collection',
-    defaultFollowed: true,
     name: 'Skandinavisk stil',
     tag: 'Tema',
     imageUrl: img('17'),
@@ -46,6 +50,8 @@ export const COLLECTIONS: Collection[] = [
   },
   {
     id: '3',
+    // Förvalt följd för nya konton (collections.default_followed, brief 88).
+    defaultFollowed: true,
     followers: 6310, // DUMMYDATA
     kind: 'collection',
     name: 'Urban stil',
@@ -57,6 +63,8 @@ export const COLLECTIONS: Collection[] = [
   // Kroonas redaktionella samlingar med logotyp (brief 48, logotyper i data/logos.ts).
   {
     id: 'k-smarta-hem',
+    // Förvalt följd för nya konton (collections.default_followed, brief 88).
+    defaultFollowed: true,
     followers: 4980, // DUMMYDATA
     kind: 'collection',
     name: 'Smarta hem',
@@ -67,6 +75,8 @@ export const COLLECTIONS: Collection[] = [
   },
   {
     id: 'k-gaming-deluxe',
+    // Förvalt följd för nya konton (collections.default_followed, brief 88).
+    defaultFollowed: true,
     followers: 3760, // DUMMYDATA
     kind: 'collection',
     name: 'Gaming Deluxe',
@@ -77,6 +87,8 @@ export const COLLECTIONS: Collection[] = [
   },
   {
     id: 'k-handla-hallbart',
+    // Förvalt följd för nya konton (collections.default_followed, brief 88).
+    defaultFollowed: true,
     followers: 7150, // DUMMYDATA
     kind: 'collection',
     name: 'Handla hållbart',
@@ -88,6 +100,8 @@ export const COLLECTIONS: Collection[] = [
   },
   {
     id: 'k-second-hand',
+    // Förvalt följd för nya konton (collections.default_followed, brief 88).
+    defaultFollowed: true,
     followers: 5640, // DUMMYDATA
     kind: 'collection',
     name: 'Second Hand',
@@ -99,6 +113,8 @@ export const COLLECTIONS: Collection[] = [
   },
   {
     id: 'k-second-life',
+    // Förvalt följd för nya konton (collections.default_followed, brief 88).
+    defaultFollowed: true,
     followers: 4230, // DUMMYDATA
     kind: 'collection',
     name: 'Second Life',

@@ -433,6 +433,7 @@ async function main() {
       owner_organization_id: c.curator.kind === 'retailer' ? orgId.get(c.curator.id!) : null,
       owner_is_kroona: c.curator.kind === 'kroona',
       visibility: 'public',
+      default_followed: c.defaultFollowed ?? false,
       selection_mode: c.filter.type === 'products' ? 'handpicked' : 'rule',
       rule_brand_id: c.filter.type === 'brand' ? brandIdByName.get(c.filter.value) : null,
       rule_style_id: c.filter.type === 'style' ? styleId.get(c.filter.value) : null,
