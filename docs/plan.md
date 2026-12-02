@@ -43,7 +43,7 @@ Daniel vill inte vänta på ett avtal med en återförsäljare för att få tekn
 |---|---|---|
 | A | ✅ **AI-proxy:** nyckeln ut ur appen (Supabase Edge Function `claude-proxy`, brief 76, deployad 2026-11-30, projekt i EU) | Skapade Supabase-projekt, nyckel som secret, deploy |
 | B | **Databas:** produkter, företag, samlingar, följningar flyttar från telefonen till Supabase. **Del 1 klar (brief 86, 2026-12-01):** schema som migrationer i `supabase/migrations/`, RLS på alla tabeller, vyn `product_cards`, bilder i Storage (`catalog`), `npm run db:seed` (läser `data/`) och `npm run db:verify`. **Del 2 klar (brief 87, 2026-12-01):** appen läser katalogen från Supabase via `lib/db/` (TanStack Query, `staleTime` 5 min, platshållare och felläge med "Försök igen"). `data/` är källa för seed; appen importerar bara undantagen (idéer, notiser, dummyanvändaren, färger, söksynonymer, Begagnat-kortet). Nya kolumner: `categories.image_url`, `collections.position`, `organizations.position`. Följarsiffror och förvalda följningar är dummy i `lib/db/dummy.ts`. | Lade in `SUPABASE_SECRET_KEY` och `SUPABASE_DB_PASSWORD` i `.env.local` |
-| C | **Inloggning:** så att samlingar och önskelistor följer med mellan enheter. **Beslutat 2026-12-02** (`fas05-datamodell.md` Del 2): anonymt konto från start, Apple och e-post med kod. Kodbrief näst. | Apple Developer-konto + .p8-nyckel, SMTP på kroona.com |
+| C | **Inloggning:** så att samlingar och önskelistor följer med mellan enheter. **Beslutat 2026-12-02** (`fas05-datamodell.md` Del 2): anonymt konto från start, Apple och e-post med kod. **Del 1 klar (brief 88, 2026-12-02):** anonymt konto vid start, sparat, egna listor och följningar i Supabase (engångsimport från telefonen), förvalt följda i databasen, AI-proxyn kräver användar-JWT med tak 100 anrop per dygn. Näst: 89 (Apple och e-post), 90 (radera konto, logga ut). | Apple Developer-konto + .p8-nyckel, SMTP på kroona.com |
 | D | **Produktfil in:** samma flöde som en riktig återförsäljare ska använda, testat med en påhittad butik | — |
 | E | **Tracking och provision** mot en testbutik (klick ut, köp tillbaka, Pending > Confirmed > Paid) | — |
 | F | **Telefonbygge för visning** | Apple-konto/TestFlight |
@@ -65,7 +65,7 @@ Fas 0-demot (nuvarande app) räcker för att visa en pilotpartner. Fas 0.5 är i
 - `@react-navigation/native` och `bottom-tabs` ligger kvar i `package.json` men används inte direkt. Kan tas bort.
 - `react-native-svg-transformer` hittar Metro-konfigen bara på ett visst ställe i `node_modules`. Kraschar Metro efter en framtida installation behövs en egen transformer.
 - `test.json` i roten.
-- Proxyn saknar hastighetsbegränsning och per-användare-skydd (kräver inloggning, steg C). Görs före telefonbygge (steg F).
+- Proxyn har tak per användare och dygn sedan brief 88, men vem som helst kan skapa nya anonyma konton. CAPTCHA för anonyma konton och städning av gamla anonyma konton före publik release (fas05-datamodell, Del 2).
 - Oanvända komponenter: `CardShowcase`, `ClusterCard`, `ContinueDialogRow`, `DiscoveryPreviewCard`, `DiscoveryMosaicCard`, `HeroRow`, `DiscoverBrandsRow` (bara dess hook används), `CollectionRow`.
 - Vågkantkoden i `EdgeFade`/`theme/glass.ts` och dev-växlarna (avskriven 2026-11-19).
 - `TEMP-DEBUG-GEST` (gestdiagnos bakom `__DEV__`) i `app/product/[id].tsx` och dev-sidan: ta bort när gesterna är godkända på enhet.

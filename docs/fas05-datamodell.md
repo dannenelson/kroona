@@ -488,6 +488,9 @@ Det här tillkom när modellen blev tabeller. Grundregeln var att allt appen vis
 | Alla offentliga tabeller | uuid som id, plus `slug` = dagens id i `data/` | Lokal användardata och rutterna pekar rätt |
 | Kategori | `image_url` på rotkategorierna (brief 87) | Kategorikorten på Hitta |
 | Samling, Organisation | `position` (brief 87) | Redaktionell ordning som appen visar (hyllor, Upptäck varumärken) |
+| Samling | `default_followed` (brief 88) | Förvalt följda för nya konton. Triggern `private.handle_new_user` på `auth.users` skapar profil och följningar |
+| Profil | `name` har standardvärdet `''` (brief 88) | Anonyma konton har inget namn förrän de loggar in (89) |
+| AI-proxyn | `private.ai_usage` (användare, dygn, antal) och `public.consume_ai_call`, som bara service role får anropa (brief 88) | Tak per användare och dygn i `claude-proxy` |
 
 Hjälp- och triggerfunktioner ligger i schemat `private`, som inte nås via API:t.
 
