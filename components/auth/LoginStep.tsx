@@ -3,9 +3,9 @@
 // i ett flöde (Publik i Skapa/Redigera samling, med `reason` och `onDone`).
 // Fel visas lugnt som en rad under fältet; avbrutet av användaren visas inte.
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-native';
-import * as AppleAuthentication from 'expo-apple-authentication';
-import { makeStyles, typography, fonts, spacing, radius, control, useTheme } from '../../theme';
+import { Pressable, Text, TextInput, View } from 'react-native';
+import { makeStyles, typography, fonts, spacing } from '../../theme';
+import AppleButton from './AppleButton';
 import { SheetContent, useSheet, type SheetStep } from '../Sheet';
 import { useSnackbar } from '../Snackbar';
 import Button from '../Button';
@@ -56,7 +56,6 @@ export function makeLoginStep(options: Options = {}): SheetStep {
 function LoginStep({ reason = LOGIN_TEXT.why, onDone }: Options) {
   const styles = useStyles();
   const fieldStyles = useFieldStyles();
-  const { scheme } = useTheme();
   const sheet = useSheet();
   const snackbar = useSnackbar();
   const [email, setEmail] = useState('');
@@ -149,11 +148,11 @@ function LoginStep({ reason = LOGIN_TEXT.why, onDone }: Options) {
     <SheetContent
       footer={
         mode ? (
-          <Button disabled={!validCode || busy !== null} onPress={verify}>
+          <Button size="medium" disabled={!validCode || busy !== null} onPress={verify}>
             {LOGIN_TEXT.signIn}
           </Button>
         ) : (
-          <Button disabled={!validEmail || busy !== null} onPress={send}>
+          <Button size="medium" disabled={!validEmail || busy !== null} onPress={send}>
             {LOGIN_TEXT.sendCode}
           </Button>
         )
@@ -198,20 +197,8 @@ function LoginStep({ reason = LOGIN_TEXT.why, onDone }: Options) {
         </View>
       ) : (
         <View style={styles.block}>
-          <View style={styles.apple}>
-            <AppleAuthentication.AppleAuthenticationButton
-              buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
-              buttonStyle={
-                scheme === 'dark'
-                  ? AppleAuthentication.AppleAuthenticationButtonStyle.WHITE
-                  : AppleAuthentication.AppleAuthenticationButtonStyle.BLACK
-              }
-              cornerRadius={radius.card}
-              style={styles.appleButton}
-              onPress={apple}
-            />
-            {busy === 'apple' ? <ActivityIndicator style={styles.appleBusy} /> : null}
-          </View>
+          {/* Apple-knappen (brief 91): designsystemets knapp inom Apples riktlinjer. */}
+          <AppleButton onPress={apple} disabled={busy !== null} />
           <View style={styles.orRow}>
             <View style={styles.rule} />
             <Text style={styles.or}>{LOGIN_TEXT.or}</Text>
@@ -257,17 +244,6 @@ const useStyles = makeStyles((t) => ({
   },
   block: {
     gap: spacing.sm,
-  },
-  apple: {
-    justifyContent: 'center',
-  },
-  appleButton: {
-    height: control.fieldHeight,
-    width: '100%',
-  },
-  appleBusy: {
-    position: 'absolute',
-    right: spacing.lg,
   },
   orRow: {
     flexDirection: 'row',

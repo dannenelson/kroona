@@ -3,7 +3,8 @@
   "replaceAttrValues": {
     "#000": "currentColor",
     "#000000": "currentColor",
-    "black": "currentColor"
+    "black": "currentColor",
+    "#111111": "{props.accentColor}"
   },
   "svgoConfig": {
     "plugins": [
@@ -11,7 +12,9 @@
         "name": "preset-default",
         "params": {
           "overrides": {
-            "inlineStyles": { "onlyMatchedOnce": false },
+            "inlineStyles": {
+              "onlyMatchedOnce": false
+            },
             "removeViewBox": false,
             "removeUnknownsAndDefaults": false,
             "convertColors": false
@@ -20,7 +23,9 @@
       },
       {
         "name": "removeAttrs",
-        "params": { "attrs": "stroke-width" }
+        "params": {
+          "attrs": "stroke-width"
+        }
       }
     ]
   }

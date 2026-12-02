@@ -40,6 +40,9 @@ export const control = {
   ctaPaddingX: 28,
   compactHeight: 36,
   compactPaddingX: 16,
+  /** Medium (brief 91): 44, Apples rekommenderade höjd för Sign in with Apple. */
+  mediumHeight: 44,
+  mediumPaddingX: 24,
   fieldHeight: 56,
   /** Val-cirkel i listor (tom ring / fylld med bock), brief 36. */
   checkSize: 28,

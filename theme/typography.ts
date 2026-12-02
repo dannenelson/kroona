@@ -17,6 +17,8 @@ export const typography = {
   title1: { fontFamily: fonts.display600, fontSize: 26, lineHeight: 30 },
   title2: { fontFamily: fonts.display600, fontSize: 20, lineHeight: 24 },
   headline: { fontFamily: fonts.ui600, fontSize: 17, lineHeight: 22 },
+  /** Knappen i storlek medium (brief 91): 19, 43 % av höjden 44 enligt Apples regel för Sign in with Apple. */
+  buttonMedium: { fontFamily: fonts.ui600, fontSize: 19, lineHeight: 24 },
   body: { fontFamily: fonts.ui400, fontSize: 15, lineHeight: 22 },
   label: { fontFamily: fonts.ui500, fontSize: 13, lineHeight: 18 },
   caption: { fontFamily: fonts.ui400, fontSize: 12, lineHeight: 16 },

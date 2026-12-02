@@ -15,6 +15,8 @@ type Props = {
   filled?: boolean;
   /** SYNLIG linje i px. Standard `icon.stroke` (1,5), oavsett storlek. */
   strokeWidth?: number;
+  /** Accentdetalj i ikonen (fyllning #111111 i filen, `.svgrrc`), t.ex. notispricken (brief 91). Standard `color`. */
+  accentColor?: string;
   style?: StyleProp<ViewStyle>;
 };
 
@@ -25,7 +27,7 @@ type Props = {
  * = synlig linje × 24 / storlek, så att den ser lika tjock ut i 16, 24 och 28.
  * Dekorativ: döljs för skärmläsare; etiketten ligger på knappen eller raden.
  */
-export default function Icon({ name, size = iconSize.lg, color, filled = false, strokeWidth, style }: Props) {
+export default function Icon({ name, size = iconSize.lg, color, filled = false, strokeWidth, accentColor, style }: Props) {
   const { colors } = useTheme();
   const c = color ?? colors.textPrimary;
   const filledName = `${name}-filled`;
@@ -39,6 +41,7 @@ export default function Icon({ name, size = iconSize.lg, color, filled = false, 
       height={size}
       color={c}
       strokeWidth={drawn}
+      accentColor={accentColor ?? c}
       // Kodfyllning: roten får fyllning, formerna utan egen fill ärver den.
       {...(filled && !ownFilled ? { fill: c } : null)}
       style={style}

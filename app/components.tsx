@@ -9,6 +9,8 @@ import { makeStyles, useTheme, overlay, typography, letterSpacing, spacing, radi
 import { useCatalog, type Catalog } from '../lib/db/hooks';
 import { ScreenPlaceholder } from '../components/LoadState';
 import { logoFromUrl } from '../components/RemoteLogo';
+import AppleButton from '../components/auth/AppleButton';
+import Button from '../components/Button';
 import IconButton from '../components/IconButton';
 import Pill from '../components/Pill';
 import TextTabs from '../components/TextTabs';
@@ -151,6 +153,16 @@ function ComponentsGallery({ catalog }: { catalog: Catalog }) {
         <Section title="Hyllrubrik med Visa fler (brief 53)">
           {/* Exempel; i appen har Idéer, Kategorier och Områden länken (brief 54). */}
           <SectionTitle title="Idéer för dig" cta={{ onPress: () => {} }} />
+        </Section>
+
+        <Section title="Inloggning (brief 91)">
+          <Caption>Apple-knappen och knappen i storlek medium (44, titel 19): lika stora i arket.</Caption>
+          <View style={{ gap: spacing.md }}>
+            <AppleButton onPress={() => {}} />
+            <Button size="medium" onPress={() => {}}>
+              Skicka kod
+            </Button>
+          </View>
         </Section>
 
         <Section title="SVG · Logotyp och notisikon">
