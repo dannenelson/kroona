@@ -1,0 +1,1 @@
+-- Brief 97: tom av misstag (pushades innan innehållet skrevs). Innehållet ligger i 20261203115519_thumbnails_content.sql.

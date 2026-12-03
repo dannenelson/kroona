@@ -92,6 +92,14 @@ async function main() {
       (await one(`select count(*) from public.offers where source_id = $1 and (url is null or url not like 'https://www.awin1.com/%')`, [hr])) === 0,
       'köp-länken är Awins spårningslänk',
     );
+    report(
+      (await one(
+        `select count(*) from public.product_images where product_id in ${products} and position = 0
+         and (thumb_url is null or thumb_url not like $1 || '%-thumb.jpg')`,
+        [storage],
+      )) === 0,
+      'varje produkt har en tumnagel i Storage (brief 97)',
+    );
 
     // --- Testbutiken v1 → v2 ------------------------------------------------------
     console.log('\nTestbutiken (v1 → v2)');

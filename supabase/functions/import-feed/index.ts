@@ -23,6 +23,8 @@
 // Deploy: npx supabase functions deploy import-feed --remote=<ref> --yes
 
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.120.0";
+// Omskalning av tumnaglar för källor utan storleksparameter (brief 97), ren WASM.
+import { Image } from "https://deno.land/x/imagescript@1.3.0/mod.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -34,6 +36,11 @@ const LOAD_BATCH = 6000;
 const APPLY_CHUNK = 100;
 /** Bilder per anrop i bildfasen. */
 const IMAGE_BATCH = 12;
+/** Färre bilder per anrop när tumnaglarna skalas om här (WASM, ~2 s CPU per anrop). */
+const IMAGE_BATCH_RESIZE = 3;
+/** Tumnagelns bredd och JPEG-kvalitet (samma som scripts/lib/thumbs.ts). */
+const THUMB_WIDTH = 540;
+const THUMB_QUALITY = 78;
 
 const corsHeaders: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
@@ -187,7 +194,12 @@ type Source = {
   slug: string;
   url_secret: string | null;
   storage_path: string | null;
-  selection: { per_category?: number; images_per_product?: number } | null;
+  selection: {
+    per_category?: number;
+    images_per_product?: number;
+    /** Källans storleksparameter för tumnaglar (brief 97), t.ex. { name: 'mw', width: 540 }. */
+    thumb_param?: { name: string; width: number };
+  } | null;
 };
 
 type Mapping = { prefix: string; category_id: string | null };
@@ -423,6 +435,39 @@ async function load(db: SupabaseClient, source: Source, run: Run) {
   await setRun(db, run.id, eof ? { phase: "finish", cursor: 0 } : { cursor: run.cursor + LOAD_BATCH });
 }
 
+/**
+ * Tumnageln för en bild (brief 97): ~540 px bred JPEG. Har källan en
+ * storleksparameter (HomeRooms bildserver tar `mw=`) hämtas den storleken
+ * direkt; annars skalas originalet om här med imagescript (WASM).
+ */
+async function makeThumb(source: Source, sourceUrl: string, original: Uint8Array): Promise<Uint8Array> {
+  const param = source.selection?.thumb_param;
+  if (param) {
+    // Byt bara värdet i adressen (bildservrar som HomeRoom har `$…$` i den,
+    // som URLSearchParams skulle koda om); saknas parametern läggs den till.
+    const pattern = new RegExp(`([?&]${param.name}=)\\d+`);
+    const raw = pattern.test(sourceUrl)
+      ? sourceUrl.replace(pattern, `$1${param.width}`)
+      : `${sourceUrl}${sourceUrl.includes("?") ? "&" : "?"}${param.name}=${param.width}`;
+    const res = await fetch(raw);
+    if (!res.ok) throw new Error(`tumnagel ${res.status}`);
+    return new Uint8Array(await res.arrayBuffer());
+  }
+  const image = await Image.decode(original);
+  if (image.width > THUMB_WIDTH) image.resize(THUMB_WIDTH, Image.RESIZE_AUTO);
+  return await image.encodeJPEG(THUMB_QUALITY);
+}
+
+async function upload(key: string, bytes: Uint8Array, contentType: string) {
+  const up = await fetch(`${SUPABASE_URL}/storage/v1/object/catalog/${key}`, {
+    method: "POST",
+    headers: { ...storageHeaders, "x-upsert": "true", "content-type": contentType, "cache-control": "max-age=31536000" },
+    body: bytes,
+  });
+  if (!up.ok) throw new Error(`uppladdning ${up.status}`);
+  return `${SUPABASE_URL}/storage/v1/object/public/catalog/${key}`;
+}
+
 async function downloadImages(db: SupabaseClient, source: Source, run: Run) {
   const queue = must(
     await db
@@ -431,7 +476,7 @@ async function downloadImages(db: SupabaseClient, source: Source, run: Run) {
       .eq("source_id", source.id)
       .order("product_id")
       .order("position")
-      .limit(IMAGE_BATCH),
+      .limit(source.selection?.thumb_param ? IMAGE_BATCH : IMAGE_BATCH_RESIZE),
     "läs bildkön",
   ) as unknown as { product_id: string; position: number; source_url: string; product: { slug: string } | null }[];
   if (queue.length === 0) {
@@ -443,41 +488,44 @@ async function downloadImages(db: SupabaseClient, source: Source, run: Run) {
   let done = 0;
   for (const item of queue) {
     try {
-      // Samma bild finns redan på en annan produkt (brief 95): filen återanvänds.
+      // Samma bild finns redan på en annan produkt (brief 95): filen återanvänds,
+      // och tumnageln med den när den finns (brief 97).
       const existing = must(
-        await db.from("product_images").select("url").eq("source_url", item.source_url).limit(1),
+        await db.from("product_images").select("url, thumb_url").eq("source_url", item.source_url).order("position").limit(1),
         "sök bilden",
-      ) as { url: string }[];
+      ) as { url: string; thumb_url: string | null }[];
+      let url: string;
+      let thumbUrl: string | null = null;
+      let original: Uint8Array | null = null;
       if (existing.length > 0) {
-        must(
-          await db.from("product_images").upsert(
-            { product_id: item.product_id, url: existing[0].url, position: item.position, source_url: item.source_url },
-            { onConflict: "product_id,position" },
-          ),
-          "spara bilden",
+        url = existing[0].url;
+        thumbUrl = existing[0].thumb_url;
+      } else {
+        const res = await fetch(item.source_url);
+        if (!res.ok) throw new Error(`bild ${res.status}`);
+        original = new Uint8Array(await res.arrayBuffer());
+        url = await upload(
+          `products/${item.product?.slug}/${item.position + 1}.jpg`,
+          original,
+          res.headers.get("content-type") ?? "image/jpeg",
         );
-        done++;
-        must(
-          await db.from("import_image_queue").delete().eq("product_id", item.product_id).eq("position", item.position),
-          "töm bildkön",
-        );
-        continue;
       }
-      const res = await fetch(item.source_url);
-      if (!res.ok) throw new Error(`bild ${res.status}`);
-      const bytes = new Uint8Array(await res.arrayBuffer());
-      const key = `products/${item.product?.slug}/${item.position + 1}.jpg`;
-      const up = await fetch(`${SUPABASE_URL}/storage/v1/object/catalog/${key}`, {
-        method: "POST",
-        headers: { ...storageHeaders, "x-upsert": "true", "content-type": res.headers.get("content-type") ?? "image/jpeg" },
-        body: bytes,
-      });
-      if (!up.ok) throw new Error(`uppladdning ${up.status}`);
+      // Tumnagel bara för första bilden: korten och mosaikerna visar den.
+      if (item.position === 0 && !thumbUrl) {
+        if (!original) {
+          const res = await fetch(url);
+          if (!res.ok) throw new Error(`bild ${res.status}`);
+          original = new Uint8Array(await res.arrayBuffer());
+        }
+        const thumb = await makeThumb(source, item.source_url, original);
+        thumbUrl = await upload(`products/${item.product?.slug}/1-thumb.jpg`, thumb, "image/jpeg");
+      }
       must(
         await db.from("product_images").upsert(
           {
             product_id: item.product_id,
-            url: `${SUPABASE_URL}/storage/v1/object/public/catalog/${key}`,
+            url,
+            thumb_url: item.position === 0 ? thumbUrl : null,
             position: item.position,
             source_url: item.source_url,
           },

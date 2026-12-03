@@ -13,6 +13,7 @@ import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { env } from './lib/env';
+import { makeThumb } from './lib/thumbs';
 import { COMPANY_USERS, MEMBER_ORG, TEST_DOMAIN } from './lib/fixtures';
 import { CATALOG } from '../data/products';
 import { OFFERS } from '../data/offers';
@@ -149,11 +150,23 @@ async function main() {
 
   // --- Bilder och logotyper till Storage ---------------------------------
   const imageUrlByFile = new Map<string, string>();
+  // Tumnagel för första bilden (brief 97): korten och mosaikerna visar den.
+  const thumbUrlByProduct = new Map<string, string>();
   for (const p of CATALOG) {
     const files = [p.imageUrl, ...(p.images ?? [])];
     for (const [i, file] of files.entries()) {
       imageUrlByFile.set(file, await upload(file, `products/${p.id}/${i + 1}`));
     }
+    const key = `products/${p.id}/1-thumb.jpg`;
+    check(
+      `ladda upp ${key}`,
+      await db.storage.from(BUCKET).upload(key, await makeThumb(readFileSync(p.imageUrl as unknown as string)), {
+        contentType: 'image/jpeg',
+        upsert: true,
+        cacheControl: '31536000',
+      }),
+    );
+    thumbUrlByProduct.set(p.id, db.storage.from(BUCKET).getPublicUrl(key).data.publicUrl);
   }
   const orgLogo = new Map<string, string>();
   for (const [slug, file] of Object.entries(RETAILER_LOGOS)) {
@@ -342,6 +355,7 @@ async function main() {
         [p.imageUrl, ...(p.images ?? [])].map((file, i) => ({
           product_id: productId.get(p.id),
           url: imageUrlByFile.get(file),
+          thumb_url: i === 0 ? (thumbUrlByProduct.get(p.id) ?? null) : null,
           position: i,
           aspect_ratio: i === 0 ? (p.aspectRatio ?? null) : null,
         })),

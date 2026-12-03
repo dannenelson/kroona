@@ -11,7 +11,8 @@
     "db:seed": "tsx scripts/seed.ts",
     "db:verify": "tsx scripts/verify-db.ts",
     "feed:import": "tsx scripts/feed-import.ts",
-    "feed:verify": "tsx scripts/feed-verify.ts"
+    "feed:verify": "tsx scripts/feed-verify.ts",
+    "images:thumbs": "tsx scripts/images-thumbs.ts"
   },
   "dependencies": {
     "@expo-google-fonts/familjen-grotesk": "^0.4.2",
@@ -30,6 +31,7 @@
     "expo-crypto": "~58.0.9",
     "expo-font": "~58.0.12",
     "expo-haptics": "~58.0.8",
+    "expo-image": "~58.0.19",
     "expo-linear-gradient": "~58.0.4",
     "expo-linking": "~58.0.17",
     "expo-router": "~58.0.32",
@@ -51,6 +53,7 @@
     "patch-package": "^8.0.1",
     "pg": "8.23.1",
     "react-native-svg-transformer": "^1.5.3",
+    "sharp": "^0.35.6",
     "tsx": "4.23.15",
     "typescript": "~6.0.3"
   },

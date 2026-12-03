@@ -11,6 +11,7 @@ import { dbConfig, env } from './lib/env';
 import { TEST_DOMAIN } from './lib/fixtures';
 import { checkListEngine } from './verify-list';
 import { checkHomeAndFeed } from './verify-home';
+import { checkThumbnails } from './verify-images';
 
 /**
  * Facit från inventeringen av data/ (brief 86). Varianter: en per kombination
@@ -61,7 +62,7 @@ const SEEDED_ONLY: Record<string, string> = {
 };
 /** Förvalt följda samlingar (brief 88): Kroonas samlingar och varumärkenas regelsamlingar. */
 const DEFAULT_FOLLOWED = 9;
-const STORAGE_OBJECTS = 31; // 20 produktbilder + 5 organisationslogotyper + 6 samlingslogotyper
+const STORAGE_OBJECTS = 51; // 20 produktbilder + 20 tumnaglar (brief 97) + 5 organisationslogotyper + 6 samlingslogotyper
 
 /** Avvisat av behörighet (saknad grant eller RLS), inte av något annat fel. */
 const denied = (error: { code?: string } | null) => error?.code === '42501';
@@ -526,6 +527,10 @@ async function main() {
     // --- Hem och Följer (brief 96) ----------------------------------------------
     console.log('\nHem och Följer (brief 96)');
     await checkHomeAndFeed(pg, report);
+
+    // --- Tumnaglar (brief 97) ----------------------------------------------------
+    console.log('\nTumnaglar (brief 97)');
+    await checkThumbnails(pg, report);
 
     // --- Constraints (i en transaktion som rullas tillbaka) ------------------
     console.log('\nConstraints');

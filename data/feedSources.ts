@@ -25,7 +25,8 @@ export type FeedSource = {
   storagePath?: string;
   network?: string;
   programId?: string;
-  selection?: { per_category: number; images_per_product: number };
+  /** Urvalet; `thumb_param` = källans storleksparameter för tumnaglar (brief 97). */
+  selection?: { per_category: number; images_per_product: number; thumb_param?: { name: string; width: number } };
   mappingFile: string;
 };
 
@@ -60,7 +61,8 @@ export const FEED_SOURCES: FeedSource[] = [
     urlSecret: 'AWIN_HOMEROOM_FEED_URL',
     network: 'awin',
     programId: '12846',
-    selection: { per_category: 25, images_per_product: 2 },
+    // HomeRooms bildserver skalar själv (`mw=`): tumnageln hämtas i 540 px (brief 97).
+    selection: { per_category: 25, images_per_product: 2, thumb_param: { name: 'mw', width: 540 } },
     mappingFile: 'supabase/mappings/homeroom-categories.csv',
   },
   {

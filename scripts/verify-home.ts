@@ -50,7 +50,8 @@ export async function checkHomeAndFeed(pg: Client, report: Report) {
     queries.fetchRetailers(),
   ]);
   const products = set.products;
-  const firstImages = (list: readonly Product[], n = 4) => list.slice(0, n).map((p) => p.imageUrl);
+  // Korten och sammanfattningarna visar tumnageln (brief 97), originalet om den saknas.
+  const firstImages = (list: readonly Product[], n = 4) => list.slice(0, n).map((p) => p.thumbUrl ?? p.imageUrl);
 
   // --- Samlingarnas och områdenas antal och omslag ------------------------------
   const cs = await rpc<({ id: string } & Summary)[]>(anon, 'collection_summaries');
