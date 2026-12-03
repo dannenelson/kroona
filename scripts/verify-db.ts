@@ -10,6 +10,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { dbConfig, env } from './lib/env';
 import { TEST_DOMAIN } from './lib/fixtures';
 import { checkListEngine } from './verify-list';
+import { checkHomeAndFeed } from './verify-home';
 
 /**
  * Facit från inventeringen av data/ (brief 86). Varianter: en per kombination
@@ -521,6 +522,10 @@ async function main() {
     // --- Listmotorn (brief 95) --------------------------------------------------
     console.log('\nListmotorn (brief 95)');
     await checkListEngine(pg, report);
+
+    // --- Hem och Följer (brief 96) ----------------------------------------------
+    console.log('\nHem och Följer (brief 96)');
+    await checkHomeAndFeed(pg, report);
 
     // --- Constraints (i en transaktion som rullas tillbaka) ------------------
     console.log('\nConstraints');

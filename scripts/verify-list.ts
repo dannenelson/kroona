@@ -3,9 +3,7 @@
 // samma RPC som appen. Jämför med den gamla logiken i telefonen
 // (lib/productFilters.ts, lib/search.ts på hela katalogen från lib/db/queries):
 // samma antal och samma första sida (ordning och kortets pris).
-import './lib/node-hooks';
-import Module from 'node:module';
-import path from 'node:path';
+import { queries } from './lib/app-queries';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Client } from 'pg';
 import { env } from './lib/env';
@@ -18,20 +16,9 @@ import {
   sortProducts,
   type ProductFilterState,
 } from '../lib/productFilters';
-import { searchProducts } from '../lib/search';
+import { searchProducts } from './lib/legacy';
 
-// lib/db/queries läser lib/supabase (AsyncStorage); i Node en anon-klient.
-type Internals = { _resolveFilename: (request: string, parent: { filename?: string } | undefined, ...rest: unknown[]) => string };
-const internals = Module as unknown as Internals;
-const resolve = internals._resolveFilename;
-internals._resolveFilename = function (request, parent, ...rest) {
-  if (request === '../supabase' && parent?.filename?.includes(`${path.sep}lib${path.sep}db${path.sep}`)) {
-    return path.join(__dirname, 'stubs', 'supabase.ts');
-  }
-  return resolve.call(this, request, parent, ...rest);
-};
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const { fetchProducts } = require('../lib/db/queries') as typeof import('../lib/db/queries');
+const { fetchProducts } = queries;
 
 type Report = (ok: boolean, label: string, detail?: string) => void;
 
