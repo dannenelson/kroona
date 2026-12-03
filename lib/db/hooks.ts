@@ -92,7 +92,8 @@ export function useProductsBySlugs(slugs: readonly string[]) {
   const products = useMemo(() => {
     if (key.length === 0) return [];
     const bySlug = new Map((query.data?.products ?? []).map((p) => [p.id, p]));
-    return slugs.flatMap((s) => bySlug.get(s) ?? []);
+    const redirects = query.data?.redirects ?? {};
+    return slugs.flatMap((s) => bySlug.get(redirects[s] ?? s) ?? []);
   }, [key.length, query.data, slugs]);
   return { ...query, products, offers: query.data?.offers ?? [] };
 }
@@ -123,14 +124,12 @@ export function useCategoryCards() {
  */
 export function useCategoryCardList() {
   const query = useCategoryCards();
-  const products = useProducts({}).data?.products;
+  // Bilden ur Storage direkt (brief 95: kortet läser inte hela katalogen).
   const data = useMemo(() => {
     if (!query.data) return undefined;
-    const image =
-      products?.find((p) => p.id === USED_CATEGORY.imageProductSlug)?.imageUrl ??
-      productImageUrl(USED_CATEGORY.imageProductSlug);
+    const image = productImageUrl(USED_CATEGORY.imageProductFolder);
     return [...query.data, { id: USED_CATEGORY.id, name: USED_CATEGORY.name, image }];
-  }, [query.data, products]);
+  }, [query.data]);
   return { ...query, data };
 }
 

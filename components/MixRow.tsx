@@ -4,6 +4,7 @@ import MixCard from './MixCard';
 import SectionTitle from './SectionTitle';
 import { spacing } from '../theme';
 import { useCatalog } from '../lib/db/hooks';
+import { PRODUCT_SLUGS } from '../data/productSlugs';
 import type { Product } from '../types/product';
 import { useSavedProducts } from '../context/SavedProductsContext';
 import { useFollowedCollections } from '../context/FollowedCollectionsContext';
@@ -155,7 +156,8 @@ export default function MixRow({ weekly = true }: Props) {
   const withImages = (mixes: Mix[]) =>
     mixes.map((m) => ({
       ...m,
-      images: m.images.flatMap((slug) => PRODUCTS.find((p) => p.id === slug)?.imageUrl ?? []),
+      // Läsbara slugs sedan brief 95 (data/productSlugs.ts).
+      images: m.images.flatMap((id) => PRODUCTS.find((p) => p.id === (PRODUCT_SLUGS[id] ?? id))?.imageUrl ?? []),
     }));
 
   const knownSignals = useMemo(

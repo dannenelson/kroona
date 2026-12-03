@@ -38,7 +38,26 @@ function must<T>(result: { data: T | null; error: { message: string } | null }):
 // ---------------------------------------------------------------------------
 
 /** Produkter med kortformat, kanonisk form och erbjudanden (samma som data/ gav). */
-export type ProductSet = { catalog: CatalogProduct[]; products: Product[]; offers: Offer[] };
+export type ProductSet = {
+  catalog: CatalogProduct[];
+  products: Product[];
+  offers: Offer[];
+  /** Gamla slugs i frågan som leder vidare till en ny (brief 95), gammal → ny. */
+  redirects?: Record<string, string>;
+};
+
+/** Dummyprodukternas gamla slugs ("1"–"20"), som arkivet och länkar kan ha kvar. */
+const OLD_SLUG = /^\d+$/;
+
+/** Gamla slugs → nya (product_slug_redirects), bara för slugs som ser gamla ut. */
+async function slugRedirects(slugs: readonly string[]): Promise<Record<string, string>> {
+  const old = slugs.filter((s) => OLD_SLUG.test(s));
+  if (old.length === 0) return {};
+  const rows = must(
+    await supabase.from('product_slug_redirects').select('old_slug, product:products(slug)').in('old_slug', old),
+  ) as unknown as { old_slug: string; product: { slug: string } | null }[];
+  return Object.fromEntries(rows.flatMap((r) => (r.product ? [[r.old_slug, r.product.slug]] : [])));
+}
 
 /** Urval för produktlistor. Tomt urval = alla aktiva produkter. */
 export type ProductQuery = {
@@ -107,7 +126,8 @@ async function areaSelection(slug: string): Promise<{ categoryIds: string[]; sty
 }
 
 export async function fetchProducts(query: ProductQuery = {}): Promise<ProductSet> {
-  let slugs = query.slugs;
+  const redirects = query.slugs ? await slugRedirects(query.slugs) : {};
+  let slugs = query.slugs?.map((s) => redirects[s] ?? s);
   if (query.seller) {
     const offered = must(
       await supabase.from('offers').select('product:products(slug), seller:organizations!inner(slug)').eq('seller.slug', query.seller),
@@ -131,7 +151,8 @@ export async function fetchProducts(query: ProductQuery = {}): Promise<ProductSe
     const style = must(await supabase.from('styles').select('id').eq('name', query.style)) as { id: string }[];
     request = request.in('style_id', style.map((s) => s.id));
   }
-  return toProductSet(must(await request) as unknown as ProductRow[]);
+  const set = toProductSet(must(await request) as unknown as ProductRow[]);
+  return Object.keys(redirects).length ? { ...set, redirects } : set;
 }
 
 // ---------------------------------------------------------------------------

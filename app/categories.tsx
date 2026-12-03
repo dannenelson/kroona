@@ -1,6 +1,6 @@
 // Alla kategorier (brief 54, rutnät sedan uppföljningen av brief 66): alla
-// kategorier i ett rutnät med 3 kolumner, i bokstavsordning (svensk sortering:
-// Å, Ä, Ö sist). Korten är som kategorikorten på Hitta (samma bildformat och
+// kategorier i ett rutnät med 3 kolumner, i trädets ordning (`position`, brief
+// 95; Begagnat sist). Korten är som kategorikorten på Hitta (samma bildformat och
 // titelstil, bredden delad på tre inom skärmmarginalen). Nås via "Visa fler"
 // på Kategorier (Hitta).
 import { View, useWindowDimensions } from 'react-native';
@@ -17,9 +17,9 @@ import EditorialCard from '../components/EditorialCard';
 const COLUMNS = 3;
 
 export default function CategoriesScreen() {
-  // Kategorikorten från Supabase (brief 87), i bokstavsordning.
+  // Kategorikorten från Supabase (brief 87), i trädets ordning (position).
   const cardsQuery = useCategoryCardList();
-  const SORTED = [...(cardsQuery.data ?? [])].sort((a, b) => a.name.localeCompare(b.name, 'sv'));
+  const SORTED = cardsQuery.data ?? [];
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { scrollY, onScroll } = useScrollTitle();

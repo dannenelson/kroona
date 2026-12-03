@@ -15,6 +15,7 @@ import { COLLECTION_BOUNDARY_GROUP } from './product/productTransition';
 import SectionTitle from './SectionTitle';
 import EditorialCard from './EditorialCard';
 import CollectionMosaic from './CollectionMosaic';
+import { currentSlug } from '../data/productSlugs';
 
 /** Högst så många kort. */
 const MAX_CARDS = 4;
@@ -47,7 +48,8 @@ function GradientCover({ seed }: { seed: string }) {
 function imageFor(entry: ArchiveEntry, PRODUCTS: readonly Product[]): string | undefined {
   if (entry.kind === 'dialog') {
     const id = entry.messages.flatMap((m) => m.productIds ?? [])[0];
-    return PRODUCTS.find((p) => p.id === id)?.imageUrl;
+    // Arkivet kan ha dummyprodukternas gamla slugs ("7"), brief 95.
+    return id === undefined ? undefined : PRODUCTS.find((p) => p.id === currentSlug(id))?.imageUrl;
   }
   return searchProducts(entry.query, PRODUCTS)[0]?.imageUrl;
 }

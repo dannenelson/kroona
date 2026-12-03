@@ -203,6 +203,13 @@ Ett register med namn, utfärdare och förklaring (`data/certifications.ts`). Ce
 
 ---
 
+### Listmotorn och synlighet (brief 95)
+
+- **Listor i databasen:** `list_products(params)` ger en sida kortrader (24) och totalen, `product_facets(params)` ger antal per filtervärde, snabbval och vilka filter som visas, och `search_suggestions(terms)` ger de sökförslag som har träffar. De läser två förberäknade vyer i schemat `private` (`product_list` och `list_offers`), som `refresh_product_list()` uppdaterar efter seed, när en inläsning är klar och efter bildfasen.
+- **Synlighet:** funktionerna körs som ägaren (security definer), men vyerna innehåller bara synliga rader: aktiv produkt, aktivt varumärke och minst ett aktivt erbjudande från en aktiv organisation. RLS gäller samma sak för tabellerna. Erbjudanden syns bara från aktiva organisationer, och en produkt syns bara när den har minst ett sådant erbjudande.
+- **Dolda organisationer:** `organizations.status = 'hidden'` döljer säljaren, dess erbjudanden och produkter som bara den säljer (Testbutiken och "Testbutikens Egna"). Inläsningen fungerar som vanligt.
+- **Gamla slugs** leder vidare via `product_slug_redirects` (dummyprodukterna fick läsbara slugs).
+
 ### Samlingar, sparat och följningar
 
 **Samling** — *0.5*
@@ -258,7 +265,7 @@ Ett register med namn, utfärdare och förklaring (`data/certifications.ts`). Ce
 ### Beslut (Daniel, 2026-11-30)
 
 1. **Man följer varumärken och butiker.** Alla varumärken har en sida som går att följa, även de som saknar ägare. Varumärken som en butik säljer blir inga egna konton. Om varumärke och butik är samma företag visas de som en sida.
-2. **"Nyhet" räknas fram automatiskt**: en produkt är ny i 30 dagar från första inläsningen.
+2. **"Nyhet" räknas fram automatiskt**: en produkt är ny i 30 dagar från första inläsningen. **Ändrat 2026-12-03 (brief 95):** produkter som kommer med i en källas *första* inläsning blir aldrig Nyhet (`products.initial_load`, sätts av `import_apply` när källan saknar en tidigare lyckad körning). Först produkter som dyker upp i senare körningar räknas som nya. Seedens dummyprodukter behåller sin märkning.
 3. **Personer blir påhittade användarkonton** i 0.5.
 4. **Begagnat är ingen kategori i databasen** utan en egenskap hos erbjudandet. Varje begagnat erbjudande har skick A–F (Svensk Handel) och, när det finns, tjänstens egen skicktext.
 

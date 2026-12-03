@@ -16,15 +16,16 @@ import Reanimated, {
   useAnimatedStyle,
   useSharedValue,
 } from 'react-native-reanimated';
-import Transition, { useScreenAnimation } from 'react-native-screen-transitions';
+import { useScreenAnimation } from 'react-native-screen-transitions';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, typography, spacing, touchTarget, edgeBlur, motion, profileHero, listRow, radius, filterList } from '../../theme';
-import { useProductFilters } from '../../hooks/useProductFilters';
+import { useListFilters, useProductFilters } from '../../hooks/useProductFilters';
 import FilteredProducts from '../../components/FilteredProducts';
-import { getCollectionProducts, getCurator } from '../../lib/collections';
-import { useCollections, usePeople, useProducts, useProductsBySlugs, useRetailers } from '../../lib/db/hooks';
-import type { ProductQuery } from '../../lib/db/queries';
+import { getCurator } from '../../lib/collections';
+import { useCollections, usePeople, useProductsBySlugs, useRetailers } from '../../lib/db/hooks';
+import { useProductList } from '../../lib/db/list';
+import { EMPTY_FILTER_STATE } from '../../lib/productFilters';
 import { LoadError, ProductGridPlaceholder, ScreenPlaceholder } from '../../components/LoadState';
 import { logoFromUrl } from '../../components/RemoteLogo';
 import { useFollowedCollections } from '../../context/FollowedCollectionsContext';
@@ -83,20 +84,15 @@ export default function CollectionScreen() {
   const { getUserCollection, markCollectionOpened, removeProductFromCollection } = useUserCollections();
   const userCollection = getUserCollection(id);
   // Katalogdata från Supabase (brief 87). Egna samlingar slås upp via slug
-  // (saknade hoppas över); kuraterade hämtar sitt urval i frågan.
+  // (saknade hoppas över); kuraterade hämtas sida för sida ur listmotorn (brief 95).
   const userProducts = useProductsBySlugs(userCollection?.productIds ?? []);
   const collectionsQuery = useCollections();
   const retailers = useRetailers().data ?? [];
   const people = usePeople().data ?? [];
   const curated = id === ALL_SAVED_ID || userCollection ? undefined : collectionsQuery.data?.all.find((x) => x.id === id);
-  const curatedQuery: ProductQuery | undefined = curated
-    ? curated.filter.type === 'brand'
-      ? { brand: curated.filter.value }
-      : curated.filter.type === 'style'
-        ? { style: curated.filter.value }
-        : { slugs: curated.filter.ids }
-    : undefined;
-  const curatedProducts = useProducts(curatedQuery ?? {}, !!curatedQuery);
+  const selection = useMemo(() => ({ collection: id }), [id]);
+  // Covern (mosaik) och menyns bild: första sidan utan filter.
+  const curatedFirstPage = useProductList(selection, EMPTY_FILTER_STATE, 'recommended', !!curated);
   // "Fortsätt där du var" på Hem visar senast öppnade egna samling (brief 43).
   const isUserCollection = !!userCollection;
   // Redigera innehåll (egna samlingar, från menyn i Sparat): ta bort produkter, Klar avslutar.
@@ -156,7 +152,8 @@ export default function CollectionScreen() {
     return {
       id,
       name: c.name,
-      products: getCollectionProducts(c, curatedProducts.data?.products ?? []),
+      // Kuraterade samlingar: listan hämtas av listmotorn (filters nedan).
+      products: [],
       logoUrl: c.logoUrl,
       imageUrl: c.imageUrl,
       // Kroona = tema, företag = kollektion, person = samling (brief 74).
@@ -176,19 +173,25 @@ export default function CollectionScreen() {
       emptyTitle: 'Samlingen är tom',
       emptyHint: '',
     };
-  }, [id, savedProducts, userCollection, userProducts.products, curated, curatedProducts.data, retailers, people]);
+  }, [id, savedProducts, userCollection, userProducts.products, curated, retailers, people]);
   const products = useMemo(() => collection?.products ?? [], [collection]);
-  const allOffers = useProducts().data?.offers;
+  // Erbjudandena till Sparade produkter (samma fråga som SavedProductsContext, delad cache).
+  const savedOffers = useProductsBySlugs(id === ALL_SAVED_ID ? savedProducts.map((p) => p.id) : []).offers;
   // Företagets samlingar (kollektioner och varumärkets alla): Varumärke och Butik visas inte.
   const company = !!collection && (collection.byBrand || collection.curatorHref?.pathname === '/partner/[id]');
-  const filters = useProductFilters(products, {
+  // Egna listor filtreras i telefonen; kuraterade i listmotorn (brief 95).
+  const ownFilters = useProductFilters(products, {
     screen: 'collection',
     hideBrandAndStore: company,
     // Sparade produkter och egna listor ligger i tilläggsordning.
     ownList: id === ALL_SAVED_ID || !!userCollection,
-    // Erbjudandena från lib/db (hela katalogens, delad cache); filtren slår upp per produkt.
-    offers: allOffers,
+    offers: id === ALL_SAVED_ID ? savedOffers : userProducts.offers,
   });
+  const curatedFilters = useListFilters(selection, { screen: 'collection', hideBrandAndStore: company }, !!curated);
+  const filters = curated ? curatedFilters : ownFilters;
+  const coverImages = curated
+    ? (curatedFirstPage.items ?? []).slice(0, 4).map((p) => p.imageUrl)
+    : products.slice(0, 4).map((p) => p.imageUrl);
 
   // Lägre cover (brief 65): `profileHero`, samma som företagsprofilen.
   const coverHeight = (width / profileHero.aspect) * profileHero.heightShare;
@@ -250,9 +253,10 @@ export default function CollectionScreen() {
     );
   }
 
-  // Produktlistan: hämtas den första gången visas platshållare, inte "tom".
-  const productsLoading = curated ? curatedProducts.isLoading : !!userCollection && userProducts.isLoading;
-  const productsError = curated ? curatedProducts.isError : !!userCollection && userProducts.isError && !userProducts.data;
+  // Egen lista: hämtas den första gången visas platshållare, inte "tom" (kuraterade: listan själv).
+  const productsLoading = !curated && !!userCollection && userProducts.isLoading;
+  const productsError = !curated && !!userCollection && userProducts.isError && !userProducts.data;
+  const isEmpty = curated ? filters.baseTotal === 0 : products.length === 0;
   const followed = isFollowed(collection.id);
   const { curatorHref } = collection;
 
@@ -260,7 +264,7 @@ export default function CollectionScreen() {
   // val och flöden som i Sparat (Redigera innehåll växlar läge här, Ta bort går
   // tillbaka). Andras samlingar: Följ/Sluta följa <namn> (med följ-snackbaren)
   // och Dela (platshållare). "Sparade produkter" har ingen meny (som i Sparat).
-  const thumbUri = collection.imageUrl ?? products[0]?.imageUrl;
+  const thumbUri = collection.imageUrl ?? coverImages[0];
   const menuItems: ContextMenuItem[] = userCollection
     ? userCollectionMenu(userCollection, {
         thumbUri,
@@ -282,15 +286,30 @@ export default function CollectionScreen() {
 
   return (
     <View style={styles.container}>
-      {/* Transition.ScrollView samordnar scrollen med stängningsgesten:
-          drag nedåt tar bara över när innehållet är överst. */}
-      <Transition.ScrollView
-        showsVerticalScrollIndicator={false}
-        scrollEventThrottle={16}
-        contentInsetAdjustmentBehavior="never"
-        contentContainerStyle={{ paddingBottom: insets.bottom + spacing.xxxl }}
+      {/* Listan är skärmens skrollvy (brief 95) och samordnar scrollen med
+          stängningsgesten: drag nedåt tar bara över när innehållet är överst. */}
+      <FilteredProducts
+        filters={filters}
+        transitionAware
         onScroll={onScroll}
-      >
+        contentBottom={insets.bottom + spacing.xxxl}
+        headerGap={0}
+        replaceList={
+          editing && isUserCollection ? (
+            <View />
+          ) : productsLoading ? (
+            <ProductGridPlaceholder />
+          ) : productsError ? (
+            <LoadError onRetry={() => userProducts.refetch()} />
+          ) : isEmpty ? (
+            <View style={styles.emptyState}>
+              <Text style={styles.emptyTitle}>{collection.emptyTitle}</Text>
+              {collection.emptyHint ? <Text style={styles.emptyHint}>{collection.emptyHint}</Text> : null}
+            </View>
+          ) : undefined
+        }
+        header={
+      <>
         {/* Profil-hero (brief 65, 74; gemensam med företagsprofilen): covern är målet
             för zoomen från samlingskortet. Logotyp (om samlingen har en) eller
             titeln, raden "vad av vem" (tryckbar till kuratorn) och Följ. */}
@@ -304,7 +323,7 @@ export default function CollectionScreen() {
               <Image source={{ uri: collection.imageUrl }} style={{ width, height: coverHeight }} resizeMode="cover" />
             ) : (
               <CollectionMosaic
-                images={products.slice(0, 4).map((p) => p.imageUrl)}
+                images={coverImages}
                 style={{ width, height: coverHeight }}
               />
             )
@@ -375,20 +394,10 @@ export default function CollectionScreen() {
             </View>
           ) : null}
 
-          {editing && isUserCollection ? null : productsLoading ? (
-            <ProductGridPlaceholder />
-          ) : productsError ? (
-            <LoadError onRetry={() => (curated ? curatedProducts.refetch() : userProducts.refetch())} />
-          ) : products.length === 0 ? (
-            <View style={styles.emptyState}>
-              <Text style={styles.emptyTitle}>{collection.emptyTitle}</Text>
-              {collection.emptyHint ? <Text style={styles.emptyHint}>{collection.emptyHint}</Text> : null}
-            </View>
-          ) : (
-            <FilteredProducts filters={filters} />
-          )}
         </Reanimated.View>
-      </Transition.ScrollView>
+      </>
+        }
+      />
 
       <EdgeFade
         // Bara blur, ingen mörk toning över bilden överst (samma blurlager och styrka).

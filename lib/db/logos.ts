@@ -27,9 +27,10 @@ export const RETAILER_LOGO_FILL: Record<string, number> = {
 /**
  * DUMMY: publik adress till en produkts första bild i Storage, för statiska
  * demolistor som byggs på modulnivå (HeroRow, ContinueDialogRow, CardShowcase).
- * Följer seedens sökväg products/<slug>/1.jpeg. Riktiga skärmar hämtar bilden
- * från produkten via lib/db/hooks.
+ * Följer seedens sökväg products/<data-id>/1.jpeg (mappen heter efter id:t i
+ * data/products.ts, 1–20, även efter att slugen blev läsbar i brief 95).
+ * Riktiga skärmar hämtar bilden från produkten via lib/db/hooks.
  */
-export function productImageUrl(slug: string): string {
-  return `${process.env.EXPO_PUBLIC_SUPABASE_URL}/storage/v1/object/public/catalog/products/${slug}/1.jpeg`;
+export function productImageUrl(dataId: string): string {
+  return `${process.env.EXPO_PUBLIC_SUPABASE_URL}/storage/v1/object/public/catalog/products/${dataId}/1.jpeg`;
 }

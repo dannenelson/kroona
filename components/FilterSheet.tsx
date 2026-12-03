@@ -4,7 +4,7 @@
 // Sektioner: Valda filter, Skick (+ skick i klartext, brief 80), Pris, Visa bara, listfilter
 // (ordning efter kategori) och Hållbarhet. Ett filter visas bara när det har
 // minst två värden; värden med 0 träffar döljs, valda visas alltid.
-import { useMemo, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { makeStyles, useTheme, typography, fonts, spacing, radius, control, filterList, iconSize, motion } from '../theme';
 import { SheetContent, SheetScrollView, useSheet, useSheetInsets } from './Sheet';
@@ -18,17 +18,13 @@ import { PRODUCT_COLORS } from '../data/colors';
 import { formatPrice } from '../utils/format';
 import {
   EMPTY_FILTER_STATE,
-  availableFacets,
-  countFor,
-  countWith,
-  facetValueCounts,
   selectedFilters,
   type ConditionChoice,
   type ListFacet,
   type ProductFilterState,
 } from '../lib/productFilters';
 import { VISIBLE_CONDITION_GRADES, conditionGradeChipLabel, conditionGradeLabel } from '../lib/conditionGrade';
-import type { ProductFilters } from '../hooks/useProductFilters';
+import { useFilterData, type FilterData, type ProductFilters } from '../hooks/useProductFilters';
 import { useRetailers } from '../lib/db/hooks';
 
 const FACET_TITLE: Record<ListFacet, string> = {
@@ -62,13 +58,11 @@ export function useFilterSheet() {
 
 function FilterSheetBody({ filters, onApply }: { filters: ProductFilters; onApply: (s: ProductFilterState) => void }) {
   const styles = useStyles();
-  const { products, offers, options } = filters;
   const [draft, setDraft] = useState<ProductFilterState>(filters.state);
-  const facets = useMemo(
-    () => availableFacets(products, { hideBrandAndStore: options.hideBrandAndStore }, offers),
-    [products, options.hideBrandAndStore, offers],
-  );
-  const count = countFor(products, draft, offers);
+  // Antal och fasetter för utkastet: i telefonen eller från listmotorn (brief 95).
+  const data = useFilterData(filters, draft);
+  const facets = data.available;
+  const count = data.total;
   const retailers = useRetailers().data ?? [];
   const selected = selectedFilters(draft, retailers);
 
@@ -106,7 +100,7 @@ function FilterSheetBody({ filters, onApply }: { filters: ProductFilters; onAppl
         ) : null}
 
         {facets.condition ? (
-          <ConditionSection draft={draft} setDraft={setDraft} filters={filters} gradesAvailable={facets.grades} first={selected.length === 0} />
+          <ConditionSection draft={draft} setDraft={setDraft} data={data} gradesAvailable={facets.grades} first={selected.length === 0} />
         ) : null}
 
         {facets.price ? (
@@ -121,7 +115,7 @@ function FilterSheetBody({ filters, onApply }: { filters: ProductFilters; onAppl
         </Section>
 
         {facets.lists.map((facet) => (
-          <ListSection key={facet} facet={facet} draft={draft} setDraft={setDraft} filters={filters} />
+          <ListSection key={facet} facet={facet} draft={draft} setDraft={setDraft} data={data} />
         ))}
 
         {facets.sustainability ? (
@@ -132,7 +126,7 @@ function FilterSheetBody({ filters, onApply }: { filters: ProductFilters; onAppl
                 <OptionRow
                   key={n}
                   label={`Hållbarhetsindex ${n} eller högre`}
-                  count={countWith(products, draft, { minIndex: n }, offers)}
+                  count={data.indexCount(n)}
                   selected={on}
                   onPress={() => setDraft({ ...draft, minIndex: on ? undefined : n })}
                 />
@@ -185,18 +179,17 @@ function Section({
 function ConditionSection({
   draft,
   setDraft,
-  filters,
+  data,
   gradesAvailable,
   first,
 }: {
   draft: ProductFilterState;
   setDraft: (s: ProductFilterState) => void;
-  filters: ProductFilters;
+  data: FilterData;
   gradesAvailable: boolean;
   first: boolean;
 }) {
   const styles = useStyles();
-  const { products, offers } = filters;
   const hasNew = draft.condition !== 'used';
   const hasUsed = draft.condition !== 'new';
   // Båda valda som standard; det sista valet går inte att välja bort.
@@ -209,10 +202,10 @@ function ConditionSection({
   };
   return (
     <Section title="Skick" selectedCount={(draft.condition !== 'all' ? 1 : 0) + draft.grades.length} first={first}>
-      <OptionRow label="Ny" count={countWith(products, draft, { condition: 'new' }, offers)} selected={hasNew} onPress={() => toggle('new')} />
+      <OptionRow label="Ny" count={data.conditionCount('new')} selected={hasNew} onPress={() => toggle('new')} />
       <OptionRow
         label="Begagnat"
-        count={countWith(products, draft, { condition: 'used' }, offers)}
+        count={data.conditionCount('used')}
         selected={hasUsed}
         onPress={() => toggle('used')}
       />
@@ -242,18 +235,18 @@ function ListSection({
   facet,
   draft,
   setDraft,
-  filters,
+  data,
 }: {
   facet: ListFacet;
   draft: ProductFilterState;
   setDraft: (s: ProductFilterState) => void;
-  filters: ProductFilters;
+  data: FilterData;
 }) {
   const styles = useStyles();
   const { colors } = useTheme();
   const [expanded, setExpanded] = useState(false);
   const retailers = useRetailers().data ?? [];
-  const values = facetValueCounts(filters.products, draft, facet, filters.offers, retailers);
+  const values = data.values(facet, retailers);
   const chosen = draft[facet] as string[];
   const toggle = (v: string) =>
     setDraft({ ...draft, [facet]: chosen.includes(v) ? chosen.filter((x) => x !== v) : [...chosen, v] });

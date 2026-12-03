@@ -6,8 +6,9 @@
 export const USED_CATEGORY = {
   id: 'begagnat',
   name: 'Begagnat',
-  /** Kortbilden: produkt 16:s bild (rottingfåtöljen), som förut. */
-  imageProductSlug: '16',
+  /** Kortbilden: produkt 16:s bild (rottingfåtöljen), som förut. Mappen i
+   *  Storage heter fortfarande efter data-id:t (products/16/1.jpeg). */
+  imageProductFolder: '16',
 } as const;
 
 /** Nivå 3 i Begagnat: kategorierna, i den här ordningen. */

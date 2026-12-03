@@ -128,6 +128,8 @@ export interface Offer {
   shipping: string;
   /** Länk ut (dummy i Fas 0). */
   url: string;
+  /** Erbjudandet kommer från en inläst produktfil (brief 94): länken går till butiken. */
+  external?: boolean;
 }
 
 /** Område: kategori eller stil med kurerat innehåll (t.ex. Hemmakontor). */

@@ -142,26 +142,3 @@ export function getProductsForFilter(filter: IdeaFilter, products: readonly Prod
   );
 }
 
-/**
- * Liknande produkter, enkel regel: samma kategori krävs, sedan poäng för samma
- * stil och samma möbeltyp. Högst poäng först, stabil ordning vid lika.
- */
-export function getSimilarProducts(
-  productId: string,
-  limit = 8,
-  products: readonly Product[],
-): Product[] {
-  const base = products.find((p) => p.id === productId);
-  if (!base) return [];
-  return products
-    .filter((p) => p.id !== productId && p.category === base.category)
-    .map((p, i) => ({
-      p,
-      i,
-      score: (p.style === base.style ? 2 : 0) + (base.type && p.type === base.type ? 1 : 0),
-    }))
-    .filter((x) => x.score > 0)
-    .sort((a, b) => b.score - a.score || a.i - b.i)
-    .slice(0, limit)
-    .map((x) => x.p);
-}

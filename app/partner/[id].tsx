@@ -13,7 +13,7 @@ import Reanimated, {
   useAnimatedStyle,
   useSharedValue,
 } from 'react-native-reanimated';
-import Transition, { useScreenAnimation } from 'react-native-screen-transitions';
+import { useScreenAnimation } from 'react-native-screen-transitions';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, typography, spacing, touchTarget, edgeBlur, motion, logo, profileHero, filterList, sectionTitleIcon } from '../../theme';
@@ -21,12 +21,13 @@ import BrandLogo from '../../components/BrandLogo';
 import { getRetailer } from '../../lib/catalog';
 import {
   getRetailerCoverImage,
-  getCollectionProducts,
   getRetailerCollections,
   getRetailerFollowKey,
 } from '../../lib/collections';
-import { useAreas, useCollections, useProducts, useRetailers } from '../../lib/db/hooks';
-import { LoadError, ProductGridPlaceholder, ScreenPlaceholder } from '../../components/LoadState';
+import { useAreas, useCollections, useRetailers } from '../../lib/db/hooks';
+import { useListTotals, useProductFacets, useProductList, type ListSelection } from '../../lib/db/list';
+import { EMPTY_FILTER_STATE } from '../../lib/productFilters';
+import { LoadError, ScreenPlaceholder } from '../../components/LoadState';
 import { useFollowedCollections } from '../../context/FollowedCollectionsContext';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
 import { useParallaxHero } from '../../hooks/useParallaxHero';
@@ -40,7 +41,7 @@ import EdgeFade from '../../components/EdgeFade';
 import SectionTitle from '../../components/SectionTitle';
 import PartnerCard from '../../components/PartnerCard';
 import FilteredProducts from '../../components/FilteredProducts';
-import { useProductFilters } from '../../hooks/useProductFilters';
+import { useListFilters } from '../../hooks/useProductFilters';
 import ProfileHero from '../../components/ProfileHero';
 import SustainabilitySection from '../../components/partner/SustainabilitySection';
 
@@ -57,38 +58,43 @@ export default function PartnerScreen() {
   const snackbar = useSnackbar();
   const followToggle = useFollowToggle();
 
-  // Katalogdata från Supabase (brief 87). Produkterna filtreras i frågan:
-  // ett varumärkes alla produkter, eller allt en butik/tjänst har erbjudanden på.
+  // Katalogdata från Supabase (brief 87). Produkterna sida för sida ur
+  // listmotorn (brief 95): ett varumärkes alla produkter, eller allt en
+  // butik/tjänst har erbjudanden på.
   const retailersQuery = useRetailers();
   const collectionsQuery = useCollections();
-  const areas = useAreas().data ?? [];
+  const allAreas = useAreas().data;
   const retailer = retailersQuery.data ? getRetailer(id, retailersQuery.data) : undefined;
-  const productsQuery = useProducts(
-    retailer?.retailerType === 'brand' ? { brand: retailer.brandName } : { seller: retailer?.id },
-    !!retailer,
+  const selection = useMemo(
+    (): ListSelection =>
+      retailer?.retailerType === 'brand' ? { brand: retailer.brandName } : { seller: retailer?.id },
+    [retailer],
   );
-  const allProducts = useProducts({}).data?.products ?? [];
-  const products = useMemo(() => productsQuery.data?.products ?? [], [productsQuery.data]);
   const collections = useMemo(
     () => (retailer && collectionsQuery.data ? getRetailerCollections(retailer.id, collectionsQuery.data.retailerCollections) : []),
     [retailer, collectionsQuery.data],
   );
   // Filter (brief 77): Varumärke och Butik visas aldrig. För en butik eller tjänst
-  // räknar filtren (skick, pris, lager, nedsatt) bara på dess egna erbjudanden.
-  const offers = useMemo(() => {
-    const all = productsQuery.data?.offers ?? [];
-    return retailer && retailer.retailerType !== 'brand' ? all.filter((o) => o.retailerId === retailer.id) : all;
-  }, [retailer, productsQuery.data]);
-  const filters = useProductFilters(products, { screen: 'partner', hideBrandAndStore: true, offers });
+  // räknar filtren (skick, pris, lager, nedsatt) bara på dess egna erbjudanden
+  // (listmotorns `seller`).
+  const filters = useListFilters(selection, { screen: 'partner', hideBrandAndStore: true }, !!retailer);
+  // Listan utan filter: första produktens bild (covern) och kategorierna.
+  const firstPage = useProductList(selection, EMPTY_FILTER_STATE, 'recommended', !!retailer);
+  const baseFacets = useProductFacets(selection, EMPTY_FILTER_STATE, !!retailer).data;
+  // Områdena där minst en av företagets produkter ingår.
+  const areaTotals = useListTotals((allAreas ?? []).map((a) => ({ ...selection, area: a.id })), !!retailer);
+  const areaNames = (allAreas ?? []).filter((_, i) => (areaTotals[i] ?? 0) > 0).map((a) => a.name);
+  // Samlingskortens antal.
+  const collectionTotals = useListTotals(collections.map((c) => ({ collection: c.id })));
   // Retailer har ingen egen bild (se getRetailerCoverImage).
   const coverUrl =
     retailer && retailersQuery.data && collectionsQuery.data
-      ? getRetailerCoverImage(retailer.id, {
+      ? (getRetailerCoverImage(retailer.id, {
           retailers: retailersQuery.data,
           collections: collectionsQuery.data.collections,
-          products,
-          offers: productsQuery.data?.offers ?? [],
-        })
+          products: [],
+          offers: [],
+        }) ?? firstPage.items?.[0]?.imageUrl)
       : undefined;
 
   // Lägre cover (brief 65): `profileHero`, samma som Samlingsdetalj.
@@ -157,7 +163,7 @@ export default function PartnerScreen() {
   const followKey = getRetailerFollowKey(retailer.id, retailersQuery.data ?? [], collectionsQuery.data?.collections ?? []);
   const followed = isFollowed(followKey);
   // Områden härleds ur företagets produkter (lib/retailerAreas.ts).
-  const retailerAreas = getRetailerAreas(retailer, products, areas);
+  const retailerAreas = getRetailerAreas(retailer, baseFacets?.picks.categories ?? {}, areaNames);
   // ⋯-meny uppe till höger (brief 74), förankrad vid knappen: Följ/Sluta följa
   // <namn> (följ-snackbaren, eftersom det är ett menyval) och Dela (platshållare).
   // Medvetet kort; fylls på senare.
@@ -180,13 +186,17 @@ export default function PartnerScreen() {
 
   return (
     <View style={styles.container}>
-      <Transition.ScrollView
-        showsVerticalScrollIndicator={false}
-        scrollEventThrottle={16}
-        contentInsetAdjustmentBehavior="never"
-        contentContainerStyle={{ paddingBottom: insets.bottom + spacing.xxxl }}
+      {/* Listan är skärmens skrollvy (brief 95); hero och texterna ligger överst i den. */}
+      <FilteredProducts
+        filters={filters}
+        transitionAware
         onScroll={onScroll}
-      >
+        contentBottom={insets.bottom + spacing.xxxl}
+        // Rubriken Produkter → filterraden, som förut.
+        headerGap={filterList.rowTop - spacing.sm - sectionTitleIcon.marginBottom}
+        replaceList={filters.baseTotal === 0 ? <View /> : undefined}
+        header={
+      <>
         {/* Profil-hero (brief 65, gemensam med Samlingsdetalj): covern är målet för
             zoomen från varumärkeskortet. Rund logotyp + namn, områden, Följ. */}
         <ProfileHero
@@ -251,7 +261,7 @@ export default function PartnerScreen() {
                     name={c.name}
                     tag={c.tag}
                     imageUrl={c.imageUrl}
-                    itemCount={getCollectionProducts(c, allProducts).length}
+                    itemCount={collectionTotals[collections.indexOf(c)] ?? 0}
                     variant="style"
                   />
                 ))}
@@ -259,19 +269,14 @@ export default function PartnerScreen() {
             </>
           )}
 
-          {productsQuery.isLoading ? (
-            <ProductGridPlaceholder style={styles.products} />
-          ) : productsQuery.isError ? (
-            <LoadError onRetry={() => productsQuery.refetch()} />
-          ) : products.length > 0 ? (
-            <>
-              {/* Antalet står i resultatraden (brief 78), inte i rubriken. */}
-              <SectionTitle title="Produkter" leadingIcon="product" style={styles.sectionTitle} />
-              <FilteredProducts filters={filters} style={styles.products} />
-            </>
-          ) : null}
+          {filters.baseTotal === 0 ? null : (
+            // Antalet står i resultatraden (brief 78), inte i rubriken.
+            <SectionTitle title="Produkter" leadingIcon="product" style={styles.sectionTitle} />
+          )}
         </Reanimated.View>
-      </Transition.ScrollView>
+      </>
+        }
+      />
 
       <EdgeFade
         // Bara blur, ingen mörk toning över bilden överst (samma blurlager och styrka).
@@ -319,9 +324,6 @@ const useStyles = makeStyles((t) => ({
     paddingBottom: spacing.sm,
   },
   // Rubriken "Produkter" → filterraden: totalt filterList.rowTop (brief 79).
-  products: {
-    marginTop: filterList.rowTop - spacing.sm - sectionTitleIcon.marginBottom,
-  },
   textBlock: {
     paddingHorizontal: spacing.screenMargin,
     gap: spacing.sm,

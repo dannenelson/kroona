@@ -3,15 +3,16 @@
 // som första fråga) först, eftersom dialogen är det primära sättet (brief 81),
 // och "Sök efter" (Sökresultat direkt). Enter gör en vanlig sökning. Därunder förslag som matchar texten, eller senaste sökningar
 // när fältet är tomt. Nås från fältet på Hem, Hitta och Sökresultat.
-import { useRef, useState, type ComponentRef } from 'react';
+import { useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Keyboard, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, useTheme, typography, fonts, spacing, radius, control, iconSize, touchTarget } from '../theme';
 import Icon, { type IconName } from '../components/Icon';
 import EdgeFade from '../components/EdgeFade';
-import { searchSuggestions } from '../lib/search';
-import { useCatalog } from '../lib/db/hooks';
+import { searchSuggestions, suggestionCandidates } from '../lib/search';
+import { useAreas, useCollections } from '../lib/db/hooks';
+import { useSearchSuggestions } from '../lib/db/list';
 import { useArchive } from '../context/ArchiveContext';
 
 /** Så många senaste sökningar visas i sökläget (arkivet har fler, brief 66). */
@@ -56,9 +57,19 @@ export default function SearchScreen() {
     else router.back();
   };
 
-  // Förslagen räknas på katalogen från lib/db (brief 87); inga förslag förrän den finns.
-  const catalog = useCatalog().data;
-  const suggestions = trimmed && catalog ? searchSuggestions(trimmed, catalog) : [];
+  // Förslagen: kandidaterna (typer, områden, samlingar) kontrolleras en gång av
+  // listmotorn (brief 95) och cachas; inga förslag förrän det är klart.
+  const areas = useAreas().data;
+  const collections = useCollections().data;
+  const candidates = useMemo(
+    () =>
+      areas && collections
+        ? suggestionCandidates({ areas, collections: collections.collections, retailerCollections: collections.retailerCollections })
+        : [],
+    [areas, collections],
+  );
+  const validTerms = useSearchSuggestions(candidates).data;
+  const suggestions = trimmed && validTerms ? searchSuggestions(trimmed, validTerms) : [];
 
   return (
     <View style={styles.container}>

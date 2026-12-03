@@ -6,14 +6,13 @@ import { useMemo } from 'react';
 import { Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { makeStyles, typography, spacing, filterList } from '../../theme';
+import { makeStyles, typography, spacing } from '../../theme';
 import ScreenTop, { TOP_BAR_HEIGHT, useScrollTitle } from '../../components/ScreenTop';
-import Reanimated from 'react-native-reanimated';
 import ScreenHeader from '../../components/ScreenHeader';
 import FilteredProducts from '../../components/FilteredProducts';
 import Pill from '../../components/Pill';
-import { useProductFilters } from '../../hooks/useProductFilters';
-import { useAreas, useProducts } from '../../lib/db/hooks';
+import { useListFilters } from '../../hooks/useProductFilters';
+import { useAreas } from '../../lib/db/hooks';
 import { LoadError, ProductGridPlaceholder } from '../../components/LoadState';
 import { useFollowedCollections } from '../../context/FollowedCollectionsContext';
 
@@ -23,12 +22,11 @@ export default function AreaScreen() {
   const { scrollY, onScroll } = useScrollTitle();
   const styles = useStyles();
   const { isFollowed, toggleFollowed } = useFollowedCollections();
-  // Området och dess produkter från Supabase (brief 87), filtrerade i frågan.
+  // Området från Supabase (brief 87); produkterna sida för sida ur listmotorn (brief 95).
   const areasQuery = useAreas();
   const area = areasQuery.data?.find((a) => a.id === id);
-  const productsQuery = useProducts({ area: id }, !!area);
-  const products = useMemo(() => productsQuery.data?.products ?? [], [productsQuery.data]);
-  const filters = useProductFilters(products, { screen: 'area', offers: productsQuery.data?.offers });
+  const selection = useMemo(() => ({ area: id }), [id]);
+  const filters = useListFilters(selection, { screen: 'area' }, !!area);
 
   if (areasQuery.isLoading || (areasQuery.isError && !areasQuery.data)) {
     return (
@@ -53,29 +51,25 @@ export default function AreaScreen() {
   return (
     <View style={styles.container}>
       {/* Allt innehåll skrollar bakom toppen, även rubriken (brief 84, som Produktdetalj). */}
-      <Reanimated.ScrollView
+      <FilteredProducts
+        filters={filters}
         onScroll={onScroll}
-        scrollEventThrottle={16}
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingTop: insets.top + TOP_BAR_HEIGHT, paddingBottom: insets.bottom + spacing.xxl }}
-      >
-        <ScreenHeader title={area.name} />
-        <View style={styles.intro}>
-          <Text style={styles.description}>{area.description}</Text>
-          <View style={styles.metaRow}>
-            <Pill variant="filled" selected={followed} onPress={() => toggleFollowed(area.id)}>
-              {followed ? 'Följer' : 'Följ'}
-            </Pill>
-          </View>
-        </View>
-        {productsQuery.isLoading ? (
-          <ProductGridPlaceholder style={styles.list} />
-        ) : productsQuery.isError && !productsQuery.data ? (
-          <LoadError onRetry={() => productsQuery.refetch()} />
-        ) : (
-          <FilteredProducts filters={filters} style={styles.list} />
-        )}
-      </Reanimated.ScrollView>
+        contentTop={insets.top + TOP_BAR_HEIGHT}
+        contentBottom={insets.bottom + spacing.xxl}
+        header={
+          <>
+            <ScreenHeader title={area.name} />
+            <View style={styles.intro}>
+              <Text style={styles.description}>{area.description}</Text>
+              <View style={styles.metaRow}>
+                <Pill variant="filled" selected={followed} onPress={() => toggleFollowed(area.id)}>
+                  {followed ? 'Följer' : 'Följ'}
+                </Pill>
+              </View>
+            </View>
+          </>
+        }
+      />
       <ScreenTop title={area.name} scrollY={scrollY} />
     </View>
   );
@@ -100,8 +94,5 @@ const useStyles = makeStyles((t) => ({
   metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-  },
-  list: {
-    marginTop: filterList.rowTop,
   },
 }));

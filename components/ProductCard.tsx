@@ -1,4 +1,4 @@
-import { useId, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { memo, useId, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { useRouter } from 'expo-router';
 import Transition from 'react-native-screen-transitions';
 import { PRODUCT_BOUNDARY_GROUP } from './product/productTransition';
@@ -10,8 +10,6 @@ import { useContextMenu, type ContextMenuItem } from './ProductContextMenu';
 import ProductCardText from './ProductCardText';
 import { useSaveActions } from './saved/SaveSheet';
 import { useSnackbar } from './Snackbar';
-import { getSimilarProducts } from '../lib/catalog';
-import { useProducts } from '../lib/db/hooks';
 import { useBrandFollowItem } from '../hooks/useBrandFollowItem';
 
 export type ProductCardSize = 'S' | 'M' | 'L';
@@ -60,7 +58,7 @@ type Props = {
  * (undantag: `saveButton` i en-kolumnsflödet på Följer, brief 59).
  * States: default, pressed (skala 0,96, animerat), disabled (35 % opacitet).
  */
-export default function ProductCard({
+function ProductCard({
   id,
   brand,
   name,
@@ -87,11 +85,9 @@ export default function ProductCard({
   // Spara (brief 41): "Spara" = snabbspar till Sparade produkter ("Sparad" när
   // den ligger där), "Spara i …" (menyvalet, brief 79) = kortet "Spara i …". Fyllt bokmärke när
   // produkten ligger i Sparade produkter eller i någon samling.
-  const save = useSaveActions(id);
+  // Kortets namn och bild till snackbarerna, så att kortet aldrig läser katalogen (brief 95).
+  const save = useSaveActions(id, useMemo(() => ({ name, imageUrl }), [name, imageUrl]));
   const snackbar = useSnackbar();
-  // Hela katalogen från lib/db (delad cache) avgör om Visa liknande finns.
-  const allProducts = useProducts().data?.products;
-  const hasSimilar = useMemo(() => getSimilarProducts(id, 1, allProducts ?? []).length > 0, [id, allProducts]);
   const cardRef = useRef<ComponentRef<typeof View>>(null);
   const contextMenu = useContextMenu();
   // Standard: öppna Produktdetalj, där kortets bild zoomar till heron (brief 13,
@@ -122,23 +118,19 @@ export default function ProductCard({
 
   // Följ <märke> (brief 72) bara när märket har en profil. Dela är en
   // platshållare (samma snackbar som övriga Dela-val). Visa liknande öppnar
-  // Produktdetalj scrollad till Liknande (`scrollTo=similar`), bara när raden finns.
+  // Produktdetalj scrollad till Liknande (`scrollTo=similar`).
   const followItem = useBrandFollowItem(brand);
   const menuItems: ContextMenuItem[] = [
     { label: save.inSavedProducts ? 'Sparad' : 'Spara', icon: 'bookmark', filled: save.saved, onPress: save.quickSave },
     { label: 'Spara i …', icon: 'folder-add', onPress: save.openSheet },
     ...(followItem ? [followItem] : []),
     { label: 'Dela', icon: 'share', onPress: () => snackbar.show({ icon: 'share', text: 'Delning kommer senare', thumbUri: imageUrl }) },
-    ...(hasSimilar
-      ? [
-          {
-            label: 'Visa liknande',
-            icon: 'images',
-            onPress: () =>
-              router.push({ pathname: '/product/[id]', params: { id, b: boundaryId, scrollTo: 'similar' } }),
-          } satisfies ContextMenuItem,
-        ]
-      : []),
+    // Visa liknande finns alltid (brief 95): Produktdetalj visar raden när det finns liknande.
+    {
+      label: 'Visa liknande',
+      icon: 'images',
+      onPress: () => router.push({ pathname: '/product/[id]', params: { id, b: boundaryId, scrollTo: 'similar' } }),
+    },
   ];
 
   // Mäter bilden utan tryck-skalan: Pressable bär ingen transform (skalan
@@ -276,6 +268,9 @@ export default function ProductCard({
     </GestureDetector>
   );
 }
+
+/** Memo (brief 95): ett kort ritas om bara när dess egna props ändras. */
+export default memo(ProductCard);
 
 const useStyles = makeStyles((t) => ({
   card: {

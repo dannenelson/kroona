@@ -17,7 +17,9 @@ import { makeStyles, spacing, radius, control, listRow, iconSize, typography } f
 import { useUserCollections } from '../../context/UserCollectionsContext';
 import { ALL_SAVED_ID, ALL_SAVED_NAME } from '../../context/UserCollectionsContext';
 import { useSavedProducts } from '../../context/SavedProductsContext';
+import { useQueryClient } from '@tanstack/react-query';
 import { useProducts } from '../../lib/db/hooks';
+import { cachedProductSummary } from '../../lib/db/list';
 import { sortByName } from '../../lib/sortByName';
 import { SheetContent, SheetScrollView, useSheet, useSheetInsets, type SheetStep } from '../Sheet';
 import { useSnackbar } from '../Snackbar';
@@ -27,6 +29,9 @@ import { makeCreateCollectionStep } from './CreateCollectionStep';
 import { REQUIRE_ACCOUNT_TEXT, useRequireAccount } from '../auth/useRequireAccount';
 import { useSession } from '../../lib/session';
 import Icon from '../Icon';
+
+/** Namn och bild till snackbarerna (kortet skickar sina egna). */
+export type ProductSummary = { name: string; imageUrl: string };
 
 /** Samlingar (inkl. Sparade produkter) produkten lagts till i under ett öppet kort (id → namn). */
 type Session = Map<string, string>;
@@ -47,10 +52,11 @@ export function useOpenSaveSheet() {
   const snackbar = useSnackbar();
   const router = useRouter();
   const { addProductToCollection } = useUserCollections();
-  // Produkten slås upp i katalogen från Supabase (brief 87), redan cachad av listan man står i.
-  const PRODUCTS = useProducts().data?.products ?? [];
-  return (productId: string) => {
-    const product = PRODUCTS.find((p) => p.id === productId);
+  // Namn och bild från kortet, annars ur listan man står i (redan hämtad).
+  // Brief 95: läser inte hela katalogen (kroken finns på varje produktkort).
+  const client = useQueryClient();
+  return (productId: string, info?: ProductSummary) => {
+    const product = info ?? cachedProductSummary(client, productId);
     if (!product) return;
     const session: Session = new Map();
     sheet.open({
@@ -119,17 +125,17 @@ const REMOVED_TEXT = 'togs bort från sparade produkter';
  * `saved` = fylld bokmärkesikon (Sparade produkter eller någon samling),
  * `inSavedProducts` = i Sparade produkter.
  */
-export function useSaveActions(productId: string) {
+export function useSaveActions(productId: string, info?: ProductSummary) {
   const snackbar = useSnackbar();
   const { isSaved, toggleSaved } = useSavedProducts();
   const openSaveSheet = useOpenSaveSheet();
   const saved = useIsSaved(productId);
   const inSavedProducts = isSaved(productId);
-  const PRODUCTS = useProducts().data?.products;
-  const openSheet = () => openSaveSheet(productId);
+  const client = useQueryClient();
+  const openSheet = () => openSaveSheet(productId, info);
   const quickSave = () => {
     toggleSaved(productId);
-    const product = PRODUCTS?.find((p) => p.id === productId);
+    const product = info ?? cachedProductSummary(client, productId);
     const subject = product?.name ?? 'Produkten';
     snackbar.show(
       inSavedProducts

@@ -313,13 +313,13 @@ export function sortProducts(
 /** Ett värde i en fasett: nyckel, etikett och antal träffar (övriga val oförändrade). */
 export type FacetValue = { value: string; label: string; count: number };
 
-function facetLabel(facet: ListFacet, value: string, retailers: readonly Retailer[]): string {
+export function facetLabel(facet: ListFacet, value: string, retailers: readonly Retailer[]): string {
   if (facet === 'genders') return GENDER_LABEL[value as ClothingGender] ?? value;
   if (facet === 'retailers') return retailers.find((r) => r.id === value)?.name ?? value;
   return value;
 }
 
-function sortFacetValues(facet: ListFacet, values: string[], counts: Map<string, number>): string[] {
+export function sortFacetValues(facet: ListFacet, values: string[], counts: Map<string, number>): string[] {
   const byIndex = (order: readonly string[]) => (a: string, b: string) => order.indexOf(a) - order.indexOf(b);
   switch (facet) {
     case 'sizes': {
@@ -396,6 +396,13 @@ export type FacetAvailability = {
   priceBounds: { min: number; max: number };
 };
 
+/** Listfasetternas ordning: mode först Storlek, Färg och Kön; hem först Material och Färg. */
+export function facetOrder(fashion: boolean): ListFacet[] {
+  return fashion
+    ? ['sizes', 'colors', 'genders', 'materials', 'brands', 'retailers', 'styles']
+    : ['materials', 'colors', 'brands', 'retailers', 'styles', 'sizes', 'genders'];
+}
+
 /**
  * Vilka filter som har minst två värden i listan. Ordningen följer kategorin:
  * mode först Storlek, Färg och Kön; hem först Material och Färg.
@@ -409,9 +416,7 @@ export function availableFacets(
   const own = offers.filter((o) => ids.has(o.productId));
   const distinct = (facet: ListFacet) => new Set(products.flatMap((p) => facetValues(p, facet, offers))).size;
   const fashion = products.filter((p) => p.category === 'kläder').length >= products.length / 2;
-  const order: ListFacet[] = fashion
-    ? ['sizes', 'colors', 'genders', 'materials', 'brands', 'retailers', 'styles']
-    : ['materials', 'colors', 'brands', 'retailers', 'styles', 'sizes', 'genders'];
+  const order = facetOrder(fashion);
   const prices = products.map((p) => p.price);
   const scores = new Set(products.map((p) => (p.sustainabilityScore === undefined ? 0 : p.sustainabilityScore >= 4 ? 4 : p.sustainabilityScore >= 3 ? 3 : 1)));
   return {
@@ -478,14 +483,12 @@ export type CategoryLevel = 'gender' | 'type' | 'category';
 
 /**
  * Snabbvalen (wireframes.md §10): i Kategorivy först nivå 3, sedan Begagnat,
- * Nedsatt och I lager, och utanför Kategorivy de vanligaste märkena (högst fyra).
- * Bara snabbval som ger träffar i listan och inte redan gäller alla. Valda visas alltid.
+ * Nedsatt och I lager, och utanför Kategorivy de vanligaste märkena (högst fyra,
+ * `topBrands` i den ordningen). Vilka som visas avgör keepPicks.
  */
-export function quickPicks(
-  products: readonly Product[],
+export function pickCandidates(
   screen: FilterScreen,
-  opts: { level?: CategoryLevel; state?: ProductFilterState; hideBrands?: boolean } = {},
-  offers: readonly Offer[],
+  opts: { level?: CategoryLevel; hideBrands?: boolean; topBrands?: readonly string[] } = {},
 ): QuickPick[] {
   const picks: QuickPick[] = [];
   if (screen === 'category' && opts.level) {
@@ -499,20 +502,47 @@ export function quickPicks(
   }
   picks.push(USED_PICK, SALE_PICK, STOCK_PICK);
   if (screen !== 'category' && !opts.hideBrands) {
-    const counts = new Map<string, number>();
-    products.forEach((p) => counts.set(p.brand, (counts.get(p.brand) ?? 0) + 1));
-    [...counts.entries()]
-      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'sv'))
-      .slice(0, 4)
-      .forEach(([brand]) => picks.push(listPick('brands', brand, brand)));
+    (opts.topBrands ?? []).slice(0, 4).forEach((brand) => picks.push(listPick('brands', brand, brand)));
   }
-  const total = products.length;
-  const state = opts.state ?? EMPTY_FILTER_STATE;
+  return picks;
+}
+
+/**
+ * Bara snabbval som ger träffar i listan och inte redan gäller alla: antalet
+ * räknas från ett tomt filter med bara snabbvalet (`countOf`). Valda visas alltid.
+ */
+export function keepPicks(
+  picks: QuickPick[],
+  state: ProductFilterState,
+  countOf: (pick: QuickPick) => number,
+  total: number,
+): QuickPick[] {
   return picks.filter((pick) => {
     if (pick.selected(state)) return true;
-    const n = countFor(products, pick.toggle(EMPTY_FILTER_STATE), offers);
+    const n = countOf(pick);
     return n > 0 && n < total;
   });
+}
+
+/** Snabbvalen räknade på en lista i telefonen (egna listor). */
+export function quickPicks(
+  products: readonly Product[],
+  screen: FilterScreen,
+  opts: { level?: CategoryLevel; state?: ProductFilterState; hideBrands?: boolean } = {},
+  offers: readonly Offer[],
+): QuickPick[] {
+  const counts = new Map<string, number>();
+  products.forEach((p) => counts.set(p.brand, (counts.get(p.brand) ?? 0) + 1));
+  const topBrands = [...counts.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'sv'))
+    .slice(0, 4)
+    .map(([brand]) => brand);
+  return keepPicks(
+    pickCandidates(screen, { level: opts.level, hideBrands: opts.hideBrands, topBrands }),
+    opts.state ?? EMPTY_FILTER_STATE,
+    (pick) => countFor(products, pick.toggle(EMPTY_FILTER_STATE), offers),
+    products.length,
+  );
 }
 
 /** Ett valt värde (för raden och "Valda filter" i sheeten). `remove` tar bort just det. */

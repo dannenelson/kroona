@@ -34,6 +34,7 @@ import TypingDots from '../components/TypingDots';
 import MarkdownText from '../components/MarkdownText';
 import EdgeFade from '../components/EdgeFade';
 import { useArchive } from '../context/ArchiveContext';
+import { currentSlug } from '../data/productSlugs';
 
 // Startförslag när konversationen är tom (brief 53).
 const SCOPED_STARTERS = ['Till vardagsrummet', 'Liten yta', 'Under 3 000 kr', 'Jag vet inte än'];
@@ -56,7 +57,8 @@ function genId(): string {
 function resolveProducts(ids: string[] | undefined, PRODUCTS: readonly Product[]): Product[] {
   if (!ids || ids.length === 0) return [];
   return ids
-    .map((id) => PRODUCTS.find((p) => p.id === id))
+    // Arkivet kan ha dummyprodukternas gamla slugs ("7"), brief 95.
+    .map((id) => PRODUCTS.find((p) => p.id === currentSlug(id)))
     .filter((p): p is Product => Boolean(p));
 }
 

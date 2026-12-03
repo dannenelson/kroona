@@ -5,7 +5,7 @@
 // ägs av react-native-screen-transitions, se components/product/productTransition.ts. Delar som bara används här (erbjudanderad, faktarad, Spara-knapp)
 // bor i components/product/ tills de behövs på fler ställen.
 import { useMemo, useRef, useState } from 'react';
-import { Image, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { Image, Linking, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import Reanimated, {
   Extrapolation,
   interpolate,
@@ -29,7 +29,6 @@ import {
   getNewOffers,
   getRetailer,
   getRetailerForBrand,
-  getSimilarProducts,
   getUsedOffersByService,
 } from '../../lib/catalog';
 import { formatPrice, formatScore } from '../../utils/format';
@@ -49,7 +48,9 @@ import { useBrandFollowItem } from '../../hooks/useBrandFollowItem';
 import OfferRow from '../../components/product/OfferRow';
 import Icon from '../../components/Icon';
 import { LoadError, ScreenPlaceholder } from '../../components/LoadState';
-import { useProduct, useProducts, useRetailers } from '../../lib/db/hooks';
+import { useProduct, useRetailers } from '../../lib/db/hooks';
+import { useProductList } from '../../lib/db/list';
+import { EMPTY_FILTER_STATE } from '../../lib/productFilters';
 import { categorySlugOf } from '../../lib/db/map';
 import type { Offer } from '../../types/catalog';
 
@@ -89,11 +90,15 @@ export default function ProductScreen() {
   const snackbar = useSnackbar();
 
   // Katalogdata från Supabase (brief 87): produkten med erbjudanden, liknande
-  // produkter i samma kategori och återförsäljarnas namn.
+  // produkter i samma kategori (listmotorn, brief 95) och återförsäljarnas namn.
   const productQuery = useProduct(id);
   const product = productQuery.data?.products[0];
   const offers = productQuery.data?.offers;
-  const similarQuery = useProducts(product ? { category: categorySlugOf(product) } : {}, !!product);
+  const similarSelection = useMemo(
+    () => (product ? { similar_to: product.id, category: categorySlugOf(product) } : {}),
+    [product],
+  );
+  const similarQuery = useProductList(similarSelection, EMPTY_FILTER_STATE, 'recommended', !!product);
   const retailersQuery = useRetailers();
   const retailers = retailersQuery.data;
   const followItem = useBrandFollowItem(product?.brand ?? '');
@@ -165,7 +170,8 @@ export default function ProductScreen() {
     setGestureNote(`start y=${y.toFixed(1)}  → AVVISAD: ${reason}`);
   };
 
-  const similarProducts = similarQuery.data?.products;
+  // Högst åtta, flest gemensamma drag (stil, typ) först (som getSimilarProducts).
+  const similarProducts = similarQuery.items;
   const data = useMemo(() => {
     if (!product || !offers || !retailers) return null;
     const lowest = getLowestPrice(product.id, undefined, offers);
@@ -177,7 +183,7 @@ export default function ProductScreen() {
         lowestUsed !== undefined && (lowestNew === undefined || lowestUsed < lowestNew),
       used: getUsedOffersByService(product.id, offers, retailers),
       fresh: getNewOffers(product.id, 'price', offers),
-      similar: getSimilarProducts(product.id, 8, similarProducts ?? []),
+      similar: (similarProducts ?? []).slice(0, 8),
     };
   }, [product, offers, retailers, similarProducts]);
 
@@ -193,7 +199,13 @@ export default function ProductScreen() {
   const onOffer = (offer: Offer) => {
     const name = getRetailer(offer.retailerId, retailers ?? [])?.name ?? 'återförsäljaren';
     haptic.light();
-    // Fas 0: ingen utlänk eller tracking, bara en bekräftelse.
+    // TEMP steg E: inlästa erbjudanden öppnar butikens länk direkt (Awins
+    // spårningslänk för HomeRoom). Ersätts av omdirigering och klicklogg i steg E.
+    if (offer.external && offer.url) {
+      void Linking.openURL(offer.url);
+      return;
+    }
+    // Seedens dummyerbjudanden: ingen utlänk, bara en bekräftelse.
     snackbar.show({ icon: 'external', text: `Du skulle nu gå till ${name}` });
   };
 

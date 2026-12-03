@@ -19,47 +19,13 @@ import type {
 } from '../../types/catalog';
 import type { ClothingAgeGroup, ClothingGender, FurnitureType, ProductCategory, ProductStyle } from '../../types/product';
 import { COLOR_ORDER } from '../../data/colors';
+import { CATEGORY_TYPE, ROOT_CATEGORY } from '../../data/categoryTypes';
 import { COLLECTION_FOLLOWERS, PERSON_FOLLOWERS, RETAILER_FOLLOWERS } from './dummy';
 
 const NEW_DAYS = 30;
 const DAY = 24 * 60 * 60 * 1000;
 
-/**
- * Kategoriträdets rötter (brief 94) → appens ProductCategory. Appen räknar
- * fortfarande med kläder · möbler · elektronik (filter, pillar, dialogen);
- * Hem & inredning motsvarar möbler.
- */
-const ROOT_CATEGORY: Record<string, ProductCategory> = {
-  mode: 'kläder',
-  'hem-inredning': 'möbler',
-  elektronik: 'elektronik',
-};
-
-/**
- * Kategori i trädet → appens FurnitureType (pillarna "typ" i Kategorivyn och
- * områdenas urval). Kategorier utan typ (Sängar, Möbler i allmänhet, Kök &
- * servering, Mode) får ingen.
- */
-const CATEGORY_TYPE: Record<string, FurnitureType> = {
-  stolar: 'stol',
-  fatoljer: 'stol',
-  soffor: 'soffa',
-  bord: 'bord',
-  forvaring: 'förvaring',
-  belysning: 'belysning',
-  mattor: 'matta',
-  textil: 'textil',
-  gardiner: 'textil',
-  'kuddar-plader': 'textil',
-  sangklader: 'textil',
-  dekor: 'dekor',
-  vaser: 'dekor',
-  'ljus-ljusstakar': 'dekor',
-  'tavlor-speglar': 'dekor',
-  krukor: 'dekor',
-  teknik: 'teknik',
-};
-
+// Rötter och typer delas med seed (brief 95): data/categoryTypes.ts.
 /** Produktens kategori i databasen (bladet), t.ex. för Liknande. */
 export function categorySlugOf(product: { categorySlug?: string; category: ProductCategory }): string {
   return product.categorySlug ?? rootCategorySlug(product.category);
@@ -103,6 +69,8 @@ export type ProductRow = {
   slug: string;
   name: string;
   first_seen_at: string;
+  /** Kom med i källans första inläsning: aldrig Nyhet (brief 95). */
+  initial_load: boolean;
   is_featured: boolean;
   sustainability_score: number | null;
   rating: number | null;
@@ -124,7 +92,7 @@ export const OFFER_SELECT = `seller_item_id, source_id, condition_type, conditio
   price_minor, original_price_minor, stock, shipping, url, status, seller:organizations(slug)`;
 
 /** Allt en produkt behöver (kort, detalj, filter): bilder, varianter, certifikat och erbjudanden. */
-export const PRODUCT_SELECT = `slug, name, first_seen_at, is_featured, sustainability_score, rating, review_count,
+export const PRODUCT_SELECT = `slug, name, first_seen_at, initial_load, is_featured, sustainability_score, rating, review_count,
   gender, age_group, material, country_of_origin,
   brand:brands!inner(slug, name),
   category:categories!inner(slug, parent:parent_id(slug, parent:parent_id(slug))),
@@ -212,18 +180,21 @@ export const AREA_SELECT = `slug, name, description, position,
 
 /**
  * Katalogens ordning (brief 94, ersätter numeriska slugs): utvalda först,
- * sedan nyast (first_seen_at), sedan namn. Den riktiga sorteringen per lista
- * görs i databasen i brief 95.
+ * sedan nyast (first_seen_at, på millisekunden), sedan namn och sist slug
+ * (samma namn finns i flera varianter). Samma ordning som listmotorns
+ * catalog_rank (brief 95).
  */
 export function byCatalogOrder(
-  a: { featured?: boolean; firstSeenAt?: string; name: string },
-  b: { featured?: boolean; firstSeenAt?: string; name: string },
+  a: { id?: string; featured?: boolean; firstSeenAt?: string; name: string },
+  b: { id?: string; featured?: boolean; firstSeenAt?: string; name: string },
 ): number {
   if (!!a.featured !== !!b.featured) return a.featured ? -1 : 1;
   const ta = a.firstSeenAt ? Date.parse(a.firstSeenAt) : 0;
   const tb = b.firstSeenAt ? Date.parse(b.firstSeenAt) : 0;
   if (ta !== tb) return tb - ta;
-  return a.name.localeCompare(b.name, 'sv');
+  const byName = a.name.localeCompare(b.name, 'sv');
+  if (byName !== 0 || !a.id || !b.id) return byName;
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
 
 const LETTER_SIZES = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL'];
@@ -278,7 +249,7 @@ export function toCatalogProduct(row: ProductRow, now = Date.now()): CatalogProd
   if (row.sustainability_score != null) product.sustainabilityScore = Number(row.sustainability_score);
   if (row.rating != null) product.rating = Number(row.rating);
   if (row.review_count != null) product.reviewCount = row.review_count;
-  if (now - new Date(row.first_seen_at).getTime() < NEW_DAYS * DAY) product.isNewArrival = true;
+  if (!row.initial_load && now - new Date(row.first_seen_at).getTime() < NEW_DAYS * DAY) product.isNewArrival = true;
   if (row.gender) product.gender = row.gender;
   if (row.age_group) product.ageGroup = row.age_group;
   if (type) product.type = type;
@@ -316,6 +287,7 @@ export function toOffers(productSlug: string, rows: OfferRow[]): Offer[] {
         shipping: cheapest.shipping ?? '',
         url: cheapest.url ?? '',
       };
+      if (cheapest.source_id) offer.external = true;
       if (cheapest.original_price_minor != null) offer.originalPrice = cheapest.original_price_minor / 100;
       if (cheapest.condition_type === 'used') {
         if (cheapest.condition_text) offer.conditionNote = cheapest.condition_text;

@@ -12,21 +12,17 @@ import { useMemo } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { makeStyles, useTheme, typography, spacing, radius, iconSize, touchTarget, filterList, control } from '../theme';
+import { makeStyles, useTheme, typography, spacing, radius, iconSize, touchTarget, control } from '../theme';
 import AskBar from '../components/AskBar';
 import FilteredProducts from '../components/FilteredProducts';
 import Button from '../components/Button';
 import Icon from '../components/Icon';
 import { getIdea } from '../data/ideas';
-import { searchProducts } from '../lib/search';
-import { getProductsForFilter } from '../lib/catalog';
-import { useProductFilters } from '../hooks/useProductFilters';
+import { useListFilters } from '../hooks/useProductFilters';
+import type { ListSelection } from '../lib/db/list';
 import { ideaFilterState, parseFilterState } from '../lib/productFilters';
 import ScreenHeader from '../components/ScreenHeader';
 import ScreenTop, { SCREEN_TITLE_THRESHOLD, TOP_BAR_HEIGHT, useScrollTitle } from '../components/ScreenTop';
-import Reanimated from 'react-native-reanimated';
-import { useCatalog } from '../lib/db/hooks';
-import { LoadError, ProductGridPlaceholder } from '../components/LoadState';
 
 /** Sökfältet har passerat under toppen (radens luft + fältets höjd). */
 const FIELD_THRESHOLD = spacing.sm + control.fieldHeight;
@@ -49,29 +45,25 @@ function Results({ params }: { params: Params }) {
   const idea = getIdea(params.idea);
   const term = idea?.title ?? (typeof params.q === 'string' ? params.q.trim() : '');
   const fromDialog = params.dialog === '1';
-  // Sökningen och idéns urval körs på katalogen från lib/db (brief 87).
-  const catalog = useCatalog();
-  const PRODUCTS = catalog.data?.products;
-  const all = useMemo(
-    () =>
-      !PRODUCTS
-        ? []
-        : idea
-          ? getProductsForFilter(ideaFilterState(idea.filter).base, PRODUCTS)
-          : fromDialog && !term
-            ? PRODUCTS
-            : searchProducts(term, PRODUCTS),
-    [idea, term, fromDialog, PRODUCTS],
-  );
-  const filters = useProductFilters(all, {
+  // Sökningen och idéns urval körs i listmotorn (brief 95), sida för sida.
+  const selection = useMemo((): ListSelection => {
+    if (idea) {
+      const { category, styles, types, newOnly } = ideaFilterState(idea.filter).base;
+      return { root: category, styles, types, new_only: newOnly };
+    }
+    return fromDialog && !term ? {} : { q: term };
+  }, [idea, term, fromDialog]);
+  const filters = useListFilters(selection, {
     screen: 'search',
-    offers: catalog.data?.offers,
     initialState: idea
       ? ideaFilterState(idea.filter).state
       : fromDialog && typeof params.filters === 'string'
         ? parseFilterState(params.filters)
         : undefined,
   });
+
+  // Inga träffar alls på söktermen (inte bara med filtren).
+  const noHits = !filters.loading && filters.baseTotal === 0 && filters.total === 0;
 
   const openDialog = (scoped: boolean) =>
     router.push({ pathname: '/dialog', params: scoped ? { query: term, scope: term } : { query: term } });
@@ -80,70 +72,66 @@ function Results({ params }: { params: Params }) {
     <View style={styles.container}>
       {/* Allt innehåll skrollar bakom toppen, även fältet eller rubriken; söktermen tonar in
           i toppen (brief 84, som Produktdetalj). */}
-      <Reanimated.ScrollView
+      <FilteredProducts
+        filters={filters}
         onScroll={onScroll}
-        scrollEventThrottle={16}
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingTop: insets.top + TOP_BAR_HEIGHT, paddingBottom: insets.bottom + spacing.xxl }}
-      >
-        {fromDialog ? (
-          // Tillbaka går till dialogen där man var (den ligger under i stacken).
-          <ScreenHeader title="Förslag från dialogen" />
-        ) : (
-          <View style={styles.topRow}>
-            {/* Sök om (brief 54): sökläget ERSÄTTER resultatet, och den nya sökningen
-                ersätter i sin tur sökläget, så att tillbaka går dit man var före
-                första sökningen. "Avbryt" i sökläget återställer detta resultat. */}
-            <AskBar
-              inline
-              icon="search"
-              value={term}
-              style={styles.field}
-              onPress={() =>
-                router.replace({
-                  pathname: '/search',
-                  params: idea ? { q: term, fromIdea: idea.id } : { q: term, fromQ: term },
-                })
-              }
-            />
-          </View>
-        )}
-        {catalog.isLoading ? (
-          <ProductGridPlaceholder />
-        ) : catalog.isError && !catalog.data ? (
-          <LoadError onRetry={() => catalog.refetch()} />
-        ) : all.length === 0 ? (
-          <View style={styles.empty}>
-            <Text style={styles.emptyTitle}>Inga träffar på ”{term}”</Text>
-            <Button variant="secondary" icon="stars" onPress={() => openDialog(false)}>
-              {`Fråga om ”${term}”`}
-            </Button>
-          </View>
-        ) : (
+        contentTop={insets.top + TOP_BAR_HEIGHT}
+        contentBottom={insets.bottom + spacing.xxl}
+        header={
           <>
-            {fromDialog ? null : (
-            <Pressable
-              onPress={() => openDialog(true)}
-              accessibilityRole="button"
-              style={({ pressed }) => [styles.banner, pressed && styles.bannerPressed]}
-            >
-              <View style={styles.bannerIcon}>
-                <Icon name="stars" color={colors.textPrimary} size={iconSize.md} />
+            {fromDialog ? (
+              // Tillbaka går till dialogen där man var (den ligger under i stacken).
+              <ScreenHeader title="Förslag från dialogen" />
+            ) : (
+              <View style={styles.topRow}>
+                {/* Sök om (brief 54): sökläget ERSÄTTER resultatet, och den nya sökningen
+                    ersätter i sin tur sökläget, så att tillbaka går dit man var före
+                    första sökningen. "Avbryt" i sökläget återställer detta resultat. */}
+                <AskBar
+                  inline
+                  icon="search"
+                  value={term}
+                  style={styles.field}
+                  onPress={() =>
+                    router.replace({
+                      pathname: '/search',
+                      params: idea ? { q: term, fromIdea: idea.id } : { q: term, fromQ: term },
+                    })
+                  }
+                />
               </View>
-              <View style={styles.bannerText}>
-                <Text style={styles.bannerTitle}>Osäker på vad du behöver?</Text>
-                <Text style={styles.bannerSubtitle} numberOfLines={2}>
-                  Få hjälp att hitta rätt
-                </Text>
-              </View>
-              <Icon name="chevron-right" color={colors.textSecondary} size={iconSize.chevron} />
-            </Pressable>
             )}
-
-            <FilteredProducts filters={filters} style={styles.list} />
+            {fromDialog || noHits ? null : (
+              <Pressable
+                onPress={() => openDialog(true)}
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.banner, pressed && styles.bannerPressed]}
+              >
+                <View style={styles.bannerIcon}>
+                  <Icon name="stars" color={colors.textPrimary} size={iconSize.md} />
+                </View>
+                <View style={styles.bannerText}>
+                  <Text style={styles.bannerTitle}>Osäker på vad du behöver?</Text>
+                  <Text style={styles.bannerSubtitle} numberOfLines={2}>
+                    Få hjälp att hitta rätt
+                  </Text>
+                </View>
+                <Icon name="chevron-right" color={colors.textSecondary} size={iconSize.chevron} />
+              </Pressable>
+            )}
           </>
-        )}
-      </Reanimated.ScrollView>
+        }
+        replaceList={
+          noHits ? (
+            <View style={styles.empty}>
+              <Text style={styles.emptyTitle}>Inga träffar på ”{term}”</Text>
+              <Button variant="secondary" icon="stars" onPress={() => openDialog(false)}>
+                {`Fråga om ”${term}”`}
+              </Button>
+            </View>
+          ) : undefined
+        }
+      />
       <ScreenTop
         title={fromDialog ? 'Förslag från dialogen' : term}
         scrollY={scrollY}
@@ -201,9 +189,6 @@ const useStyles = makeStyles((t) => ({
   bannerSubtitle: {
     ...typography.caption,
     color: t.colors.textSecondary,
-  },
-  list: {
-    marginTop: filterList.rowTop,
   },
   empty: {
     alignItems: 'center',
