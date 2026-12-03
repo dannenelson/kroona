@@ -1,4 +1,5 @@
-import { Image, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import ProductImage from '../ProductImage';
 import Reanimated, {
   scrollTo,
   useAnimatedReaction,
@@ -14,6 +15,9 @@ import { lightboxHero, lightboxHeroIndex, lightboxIndex } from '../../lib/lightb
 
 type Props = {
   images: string[];
+  /** Första bildens tumnagel (brief 97): visas direkt (redan i cachen från kortet)
+   *  tills originalet har laddats, så att zoomen från kortet aldrig visar en tom yta. */
+  thumb?: string;
   /** Identifierar heron (dess boundary-id från kortet), så att bara den hero som öppnade lightboxen följer indexet. */
   heroKey: string;
   width: number;
@@ -30,7 +34,7 @@ type Props = {
  * gör att biblioteket vet pagerns läge: kantswipe stänger på första bilden,
  * och vertikala drag går vidare till detaljvyns scroll och stängningsgest.
  */
-export default function HeroPager({ images, heroKey, width, height, onOpen }: Props) {
+export default function HeroPager({ images, thumb, heroKey, width, height, onOpen }: Props) {
   const position = useSharedValue(0);
   const scrollRef = useAnimatedRef<Reanimated.ScrollView>();
 
@@ -60,7 +64,7 @@ export default function HeroPager({ images, heroKey, width, height, onOpen }: Pr
       accessibilityRole="imagebutton"
       accessibilityLabel={`Visa bild ${index + 1} av ${images.length} i helskärm`}
     >
-      <Image source={{ uri }} style={{ width, height }} resizeMode="cover" />
+      <ProductImage uri={uri} placeholderUri={index === 0 ? thumb : undefined} style={{ width, height }} />
     </Pressable>
   );
 

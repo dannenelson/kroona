@@ -10,7 +10,7 @@
 // `object`) i fetstil; ett långt namn kortas med ellipsis så att resten av
 // meningen alltid syns: `subject` står på en egen rad överst, `object` sist.
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Animated, Image, StyleSheet, Text, View } from 'react-native';
+import { Animated, StyleSheet, Text, View } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -21,6 +21,7 @@ import { haptic } from '../utils/haptic';
 import { tabBarSpace } from './CustomTabBar';
 import Button from './Button';
 import Icon, { type IconName } from './Icon';
+import ProductImage from './ProductImage';
 
 /**
  * Meddelandets sort (brief 93). Samma sort får alltid samma ikon; ikonen visas
@@ -201,7 +202,7 @@ export function SnackbarProvider({ children }: { children: ReactNode }) {
               <View style={[StyleSheet.absoluteFill, styles.fill]} />
               {current.thumbUri ? (
                 <View>
-                  <Image source={{ uri: current.thumbUri }} style={styles.thumb} />
+                  <ProductImage uri={current.thumbUri} style={styles.thumb} />
                   {current.badge ? (
                     // Plus/minus i övre högra hörnet, halvt utanför (brief 71). Inverterat som vald
                     // pill. Dekor: meningen säger redan "lades till" / "togs bort".

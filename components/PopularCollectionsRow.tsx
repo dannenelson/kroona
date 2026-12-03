@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { Animated, View, ScrollView, StyleSheet, Image, Text, Pressable } from 'react-native';
+import { Animated, View, ScrollView, StyleSheet, Text, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
 import Transition from 'react-native-screen-transitions';
 import { makeStyles, typography, spacing, radius, editorialCard } from '../theme';
@@ -12,6 +12,7 @@ import { useCollections, usePeople } from '../lib/db/hooks';
 import { useCollectionSummaries, type Summary } from '../lib/db/home';
 import type { Collection, Person } from '../types/catalog';
 import { ShelfPlaceholder } from './LoadState';
+import ProductImage from './ProductImage';
 
 const TITLE = 'Populära samlingar';
 
@@ -70,10 +71,10 @@ function CollageCard({ collection, summary, people }: { collection: Collection; 
       <Animated.View style={[styles.card, { width }, press.scaleStyle]}>
         <Transition.Boundary id={boundaryId} group={COLLECTION_BOUNDARY_GROUP}>
           <View style={[styles.collage, { width, height }]}>
-            <Image source={{ uri: collection.imageUrl }} style={styles.wide} resizeMode="cover" />
+            <ProductImage uri={collection.imageUrl} style={styles.wide} />
             <View style={styles.smallRow}>
-              <Image source={{ uri: img(1) }} style={styles.small} resizeMode="cover" />
-              <Image source={{ uri: img(2) }} style={styles.small} resizeMode="cover" />
+              <ProductImage uri={img(1)} style={styles.small} />
+              <ProductImage uri={img(2)} style={styles.small} />
             </View>
             {person ? (
               <View style={styles.chipSlot} pointerEvents="none">

@@ -4,6 +4,7 @@ import { spacing } from '../theme';
 import { useCollections, useProductsBySlugs } from '../lib/db/hooks';
 import { useSignalSummaries } from '../lib/db/home';
 import type { CardItem } from '../lib/db/list';
+import { cardImage } from '../lib/catalog';
 import { ShelfPlaceholder } from './LoadState';
 import { useSavedProducts } from '../context/SavedProductsContext';
 import { useFollowedCollections } from '../context/FollowedCollectionsContext';
@@ -50,7 +51,8 @@ export default function RecommendedProductsRow() {
       }
     }
     if (matches.length > 0) return matches.slice(0, MAX_PRODUCTS);
-    return fallback.products;
+    // Kortets form: tumnageln som bild, originalet för förhandshämtning (brief 97).
+    return fallback.products.map((p) => ({ ...p, imageUrl: cardImage(p) ?? p.imageUrl, fullImageUrl: p.imageUrl }));
   }, [knownSignals, summaries.data, fallback.products]);
 
   if (collectionsQuery.isPending || (knownSignals.length > 0 && summaries.isPending) || fallback.isPending) {

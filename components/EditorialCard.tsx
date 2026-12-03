@@ -1,5 +1,5 @@
 import type { ComponentType, ReactElement, ReactNode } from 'react';
-import { Animated, Image, Pressable, StyleSheet, Text, View, type ViewProps } from 'react-native';
+import { Animated, Pressable, StyleSheet, Text, View, type ViewProps } from 'react-native';
 import Transition from 'react-native-screen-transitions';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -19,6 +19,7 @@ import {
 } from '../theme';
 import { LOGO_ASPECT, type LogoComponent } from '../lib/db/logos';
 import { softHyphenate } from '../lib/softHyphenate';
+import ProductImage from './ProductImage';
 
 // Paketets klasstyper passar inte React 19:s JSX-typer (samma som i EdgeFade).
 const MaskedView = MaskedViewClass as unknown as ComponentType<ViewProps & { maskElement: ReactElement }>;
@@ -105,7 +106,7 @@ export default function EditorialCard({
 
   const visual = (
     <View style={[styles.card, shape]}>
-      {cover ?? (imageUrl ? <Image source={{ uri: imageUrl }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null)}
+      {cover ?? (imageUrl ? <ProductImage uri={imageUrl} style={StyleSheet.absoluteFill} /> : null)}
 
       {/* Blur: fyra lager à 25 % (summa ca 12 px i botten) med förskjutna
           masker, så att blurren byggs upp gradvis uppifrån. BlurView

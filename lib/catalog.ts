@@ -86,3 +86,9 @@ export function getRetailerForBrand(
 
 
 
+
+/** Bilden för ett kort eller en miniatyr: tumnageln (brief 97), annars originalet. */
+export function cardImage(product: { thumbUrl?: string; imageUrl: string } | undefined): string | undefined {
+  if (!product) return undefined;
+  return product.thumbUrl ?? (product.imageUrl || undefined);
+}

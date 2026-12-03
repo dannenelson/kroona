@@ -45,7 +45,10 @@ export type CardItem = {
   id: string;
   name: string;
   brand: string;
+  /** Tumnageln (~540 px, brief 97), originalet om tumnagel saknas. */
   imageUrl: string;
+  /** Originalet: L-kort, förhämtning inför Produktdetalj. */
+  fullImageUrl?: string;
   aspectRatio?: number;
   featured?: boolean;
   sustainabilityScore?: number;
@@ -189,17 +192,32 @@ export function useListTotals(selections: readonly ListSelection[], enabled = tr
  * produktfrågor), utan att hämta något. Till snackbarer och "Spara i …".
  */
 export function cachedProductSummary(client: QueryClient, slug: string): { name: string; imageUrl: string } | undefined {
-  for (const [, data] of client.getQueriesData<InfiniteData<ListPage>>({ queryKey: ['productList'] })) {
-    for (const page of data?.pages ?? []) {
-      const item = page.items.find((i) => i.id === slug);
-      if (item) return { name: item.name, imageUrl: item.imageUrl };
-    }
-  }
+  const item = cachedCardItem(client, slug);
+  if (item) return { name: item.name, imageUrl: item.imageUrl };
   for (const [, set] of client.getQueriesData<{ products: { id: string; name: string; imageUrl: string }[] }>({
     queryKey: ['products'],
   })) {
     const p = set?.products.find((x) => x.id === slug);
     if (p) return { name: p.name, imageUrl: p.imageUrl };
+  }
+  return undefined;
+}
+
+/** Kortraden för en produkt ur listmotorns och Följer-flödets cache, utan att hämta något. */
+export function cachedCardItem(client: QueryClient, slug: string): CardItem | undefined {
+  for (const key of ['productList', 'followFeed']) {
+    for (const [, data] of client.getQueriesData<InfiniteData<ListPage>>({ queryKey: [key] })) {
+      for (const page of data?.pages ?? []) {
+        const item = page.items.find((i) => i.id === slug);
+        if (item) return item;
+      }
+    }
+  }
+  for (const [, data] of client.getQueriesData<{ items: CardItem[] }[]>({ queryKey: ['signalSummaries'] })) {
+    for (const s of data ?? []) {
+      const item = s.items.find((i) => i.id === slug);
+      if (item) return item;
+    }
   }
   return undefined;
 }

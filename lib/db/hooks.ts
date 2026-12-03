@@ -6,6 +6,8 @@ import { keepPreviousData, QueryClient, useQuery, useQueryClient } from '@tansta
 import { useMemo } from 'react';
 import { USED_CATEGORY } from '../../data/usedCategory';
 import { productImageUrl } from './logos';
+import { cachedCardItem } from './list';
+import type { Product } from '../../types/product';
 import {
   fetchAreas,
   fetchCategory,
@@ -68,6 +70,24 @@ export function useProduct(slug: string | undefined) {
             offers: set.offers.filter((o) => o.productId === slug),
           };
         }
+      }
+      // Kortet kom från listmotorn (brief 95–96): heron får tumnageln och
+      // originalet direkt (brief 97); resten fylls i när produkten är hämtad.
+      const card = cachedCardItem(client, slug ?? '');
+      if (card) {
+        const product = {
+          id: card.id,
+          name: card.name,
+          brand: card.brand,
+          imageUrl: card.fullImageUrl ?? card.imageUrl,
+          thumbUrl: card.imageUrl,
+          aspectRatio: card.aspectRatio,
+          price: card.price,
+          rating: card.rating,
+          reviewCount: card.reviewCount,
+          sustainabilityScore: card.sustainabilityScore,
+        } as Product;
+        return { products: [product], catalog: [], offers: [], partial: true };
       }
       return undefined;
     },

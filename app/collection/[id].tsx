@@ -8,7 +8,8 @@
 // hero; antalet står i resultatraden (brief 78). Egna listor sorteras Senast
 // sparad. Inget filter i redigeringsläget.
 import { useEffect, useMemo, useState } from 'react';
-import { Image, Text, View, useWindowDimensions } from 'react-native';
+import { Text, View, useWindowDimensions } from 'react-native';
+import ProductImage from '../../components/ProductImage';
 import Reanimated, {
   Extrapolation,
   interpolate,
@@ -191,7 +192,7 @@ export default function CollectionScreen() {
   const filters = curated ? curatedFilters : ownFilters;
   const coverImages = curated
     ? (curatedFirstPage.items ?? []).slice(0, 4).map((p) => p.imageUrl)
-    : products.slice(0, 4).map((p) => p.imageUrl);
+    : products.slice(0, 4).map((p) => p.thumbUrl ?? p.imageUrl);
 
   // Lägre cover (brief 65): `profileHero`, samma som företagsprofilen.
   const coverHeight = (width / profileHero.aspect) * profileHero.heightShare;
@@ -320,7 +321,7 @@ export default function CollectionScreen() {
           parallaxStyle={parallaxStyle}
           cover={
             collection.imageUrl ? (
-              <Image source={{ uri: collection.imageUrl }} style={{ width, height: coverHeight }} resizeMode="cover" />
+              <ProductImage uri={collection.imageUrl} style={{ width, height: coverHeight }} />
             ) : (
               <CollectionMosaic
                 images={coverImages}
@@ -363,7 +364,7 @@ export default function CollectionScreen() {
               ) : (
                 products.map((p) => (
                   <View key={p.id} style={styles.editRow}>
-                    <Image source={{ uri: p.imageUrl }} style={styles.editThumb} />
+                    <ProductImage uri={p.thumbUrl ?? p.imageUrl} style={styles.editThumb} />
                     <View style={styles.editText}>
                       <Text style={styles.editBrand} numberOfLines={1}>
                         {p.brand}

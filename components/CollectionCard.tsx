@@ -1,10 +1,11 @@
 import { useId } from 'react';
-import { Animated, View, Text, Pressable, StyleSheet, Image } from 'react-native';
+import { Animated, View, Text, Pressable, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import Transition from 'react-native-screen-transitions';
 import { COLLECTION_BOUNDARY_GROUP } from './product/productTransition';
 import { useCardPress } from '../hooks/useCardPress';
 import { makeStyles, typography, fonts, spacing, radius } from '../theme';
+import ProductImage from './ProductImage';
 
 const AVATAR_SIZE = 32;
 
@@ -27,10 +28,10 @@ export default function CollectionCard({ title, curatorInitial, itemCount, updat
   const boundaryId = `${collectionId}_${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const imagesBlock = (
       <View style={styles.imagesContainer}>
-        <Image source={{ uri: images[0] }} style={styles.imageLarge} />
+        <ProductImage uri={images[0]} style={styles.imageLarge} />
         <View style={styles.imagesSmall}>
-          <Image source={{ uri: images[1] }} style={styles.imageSmall} />
-          <Image source={{ uri: images[2] }} style={styles.imageSmall} />
+          <ProductImage uri={images[1]} style={styles.imageSmall} />
+          <ProductImage uri={images[2]} style={styles.imageSmall} />
         </View>
         {/* Kuratorns profilfoto — samma avatar-mönster som Header.tsx
             (bokstavsavatar, ingen riktig foto-data finns ännu). */}

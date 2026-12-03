@@ -2,12 +2,13 @@ import { memo, useId, useMemo, useRef, useState, type ComponentRef } from 'react
 import { useRouter } from 'expo-router';
 import Transition from 'react-native-screen-transitions';
 import { PRODUCT_BOUNDARY_GROUP } from './product/productTransition';
-import { Animated, StyleSheet, View, Text, Pressable, Image, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
+import { Animated, StyleSheet, View, Text, Pressable, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
 import { makeStyles, overlay, typography, letterSpacing, spacing, radius, motion, productCard } from '../theme';
 import { useCardPress } from '../hooks/useCardPress';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { useContextMenu, type ContextMenuItem } from './ProductContextMenu';
 import ProductCardText from './ProductCardText';
+import ProductImage, { prefetchImages } from './ProductImage';
 import { useSaveActions } from './saved/SaveSheet';
 import { useSnackbar } from './Snackbar';
 import { useBrandFollowItem } from '../hooks/useBrandFollowItem';
@@ -22,7 +23,10 @@ type Props = {
   /** Se ProductCardText (brief 78): priset från ett begagnat erbjudande / ordinarie pris vid nedsatt. */
   priceIsUsed?: boolean;
   originalPrice?: number;
+  /** Kortets bild: tumnageln (~540 px, brief 97). */
   imageUrl: string;
+  /** Originalet: L-kortet visar det, och det förhämtas när kortet trycks (Produktdetaljs hero). */
+  fullImageUrl?: string;
   sustainabilityScore?: number;
   isNew?: boolean;
   isUsed?: boolean;
@@ -66,6 +70,7 @@ function ProductCard({
   priceIsUsed,
   originalPrice,
   imageUrl,
+  fullImageUrl,
   sustainabilityScore,
   isNew,
   isUsed,
@@ -101,9 +106,16 @@ function ProductCard({
   const instanceKey = useId().replace(/[^a-zA-Z0-9]/g, '');
   const boundaryId = `${id}_${instanceKey}`;
   const handlePress =
-    onPress ?? (() => router.push({ pathname: '/product/[id]', params: { id, b: boundaryId } }));
+    onPress ??
+    (() => {
+      // Originalet börjar hämtas direkt; heron visar tumnageln tills det finns (brief 97).
+      prefetchImages([fullImageUrl]);
+      router.push({ pathname: '/product/[id]', params: { id, b: boundaryId } });
+    });
+  // L-kortet (en kolumn, nära full bredd) visar originalet; övriga tumnageln (brief 97).
+  const shownUrl = size === 'L' ? (fullImageUrl ?? imageUrl) : imageUrl;
   // Samma source-objekt för originalet och menyns kopia (samma bildcache).
-  const imageSource = useMemo(() => ({ uri: imageUrl }), [imageUrl]);
+  const imageSource = useMemo(() => ({ uri: shownUrl }), [shownUrl]);
 
   // Kortens tryckrespons, delad med samlingskorten (hooks/useCardPress).
   const press = useCardPress();
@@ -198,7 +210,7 @@ function ProductCard({
         imageHidden && styles.hidden,
       ])}
     >
-      <Image source={imageSource} style={styles.image} resizeMode="cover" />
+      <ProductImage uri={shownUrl} style={styles.image} recyclingKey={id} />
       {renderBadge()}
     </View>
   );

@@ -21,8 +21,10 @@ export interface CatalogProduct {
   id: string;
   brand: string;
   name: string;
-  /** Kanonisk bild. */
+  /** Kanonisk bild (originalet, ~1 080 px: hero och lightbox). */
   imageUrl: string;
+  /** Tumnagel av första bilden (~540 px, brief 97): kort, mosaiker och miniatyrer. */
+  thumbUrl?: string;
   aspectRatio?: number;
   featured?: boolean;
   /** Hållbarhetsindex 1–5. Saknas = "Ej redovisat" (brief 71): inget löv på kort. */

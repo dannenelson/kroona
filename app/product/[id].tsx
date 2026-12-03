@@ -5,7 +5,7 @@
 // ägs av react-native-screen-transitions, se components/product/productTransition.ts. Delar som bara används här (erbjudanderad, faktarad, Spara-knapp)
 // bor i components/product/ tills de behövs på fler ställen.
 import { useMemo, useRef, useState } from 'react';
-import { Image, Linking, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { Linking, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import Reanimated, {
   Extrapolation,
   interpolate,
@@ -98,7 +98,8 @@ export default function ProductScreen() {
     () => (product ? { similar_to: product.id, category: categorySlugOf(product) } : {}),
     [product],
   );
-  const similarQuery = useProductList(similarSelection, EMPTY_FILTER_STATE, 'recommended', !!product);
+  // Väntar på den riktiga produkten (förhandsdata ur ett kort saknar kategori).
+  const similarQuery = useProductList(similarSelection, EMPTY_FILTER_STATE, 'recommended', !!product && !productQuery.data?.partial);
   const retailersQuery = useRetailers();
   const retailers = retailersQuery.data;
   const followItem = useBrandFollowItem(product?.brand ?? '');
@@ -320,6 +321,7 @@ export default function ProductScreen() {
               lightboxen på den. Knapparna ovanpå ligger i en egen yta. */}
           <HeroPager
             images={getProductImages(product)}
+            thumb={product.thumbUrl}
             heroKey={heroBoundaryId}
             width={width}
             height={heroHeight}

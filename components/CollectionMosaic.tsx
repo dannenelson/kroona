@@ -1,5 +1,6 @@
-import { Image, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { makeStyles } from '../theme';
+import ProductImage from './ProductImage';
 
 type Props = {
   /** Bild-URL:er; de fyra första används. Tom lista = neutral yta. */
@@ -16,7 +17,7 @@ type Props = {
 export default function CollectionMosaic({ images, style }: Props) {
   const styles = useStyles();
   const urls = images.slice(0, 4);
-  const tile = (uri: string, i: number) => <Image key={i} source={{ uri }} style={styles.tile} resizeMode="cover" />;
+  const tile = (uri: string, i: number) => <ProductImage key={i} uri={uri} style={styles.tile} />;
 
   let content = null;
   if (urls.length === 1) content = tile(urls[0], 0);

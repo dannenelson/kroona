@@ -82,7 +82,7 @@ export type ProductRow = {
   brand: { slug: string; name: string };
   category: CategoryRef;
   style: { name: string } | null;
-  images: { url: string; position: number; aspect_ratio: number | null }[];
+  images: { url: string; thumb_url: string | null; position: number; aspect_ratio: number | null }[];
   variants: { size: string | null; color: string | null }[];
   certifications: { certification: { name: string } | null }[];
   offers: OfferRow[];
@@ -97,7 +97,7 @@ export const PRODUCT_SELECT = `slug, name, first_seen_at, initial_load, is_featu
   brand:brands!inner(slug, name),
   category:categories!inner(slug, parent:parent_id(slug, parent:parent_id(slug))),
   style:styles(name),
-  images:product_images(url, position, aspect_ratio),
+  images:product_images(url, thumb_url, position, aspect_ratio),
   variants(size, color),
   certifications:product_certifications(certification:certifications(name)),
   offers(${OFFER_SELECT})`;
@@ -245,6 +245,7 @@ export function toCatalogProduct(row: ProductRow, now = Date.now()): CatalogProd
   };
   if (images[0]?.aspect_ratio != null) product.aspectRatio = Number(images[0].aspect_ratio);
   if (images.length > 1) product.images = images.slice(1).map((i) => i.url);
+  if (images[0]?.thumb_url) product.thumbUrl = images[0].thumb_url;
   if (row.is_featured) product.featured = true;
   if (row.sustainability_score != null) product.sustainabilityScore = Number(row.sustainability_score);
   if (row.rating != null) product.rating = Number(row.rating);

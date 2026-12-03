@@ -37,7 +37,8 @@
           "resizeMode": "contain",
           "backgroundColor": "#15171B"
         }
-      ]
+      ],
+      "expo-image"
     ]
   }
 }

@@ -5,7 +5,8 @@
 // Samlingsdetalj. Samma hierarkirörelse som Produkt- och Samlingsdetalj
 // (partnerScreenOptions i components/product/productTransition.ts).
 import { useMemo } from 'react';
-import { Image, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import ProductImage from '../../components/ProductImage';
 import Reanimated, {
   Extrapolation,
   interpolate,
@@ -92,7 +93,7 @@ export default function PartnerScreen() {
       ? (getRetailerCoverImage(retailer.id, {
           retailers: retailersQuery.data,
           collections: collectionsQuery.data.collections,
-        }) ?? firstPage.items?.[0]?.imageUrl)
+        }) ?? firstPage.items?.[0]?.fullImageUrl ?? firstPage.items?.[0]?.imageUrl)
       : undefined;
 
   // Lägre cover (brief 65): `profileHero`, samma som Samlingsdetalj.
@@ -202,7 +203,7 @@ export default function PartnerScreen() {
           width={width}
           height={coverHeight}
           parallaxStyle={parallaxStyle}
-          cover={coverUrl ? <Image source={{ uri: coverUrl }} style={{ width, height: coverHeight }} resizeMode="cover" /> : null}
+          cover={coverUrl ? <ProductImage uri={coverUrl} style={{ width, height: coverHeight }} /> : null}
           title={retailer.name}
           leading={<BrandLogo retailerId={retailer.id} initial={retailer.initial} size={logo.heroCircle} />}
           subtitle={retailerAreas.length > 0 ? retailerAreas.join(' · ') : undefined}

@@ -1,3 +1,4 @@
+import ProductImage from './ProductImage';
 import {
   createContext,
   useCallback,
@@ -11,13 +12,11 @@ import {
 import {
   Animated,
   BackHandler,
-  Image,
   Pressable,
   StyleSheet,
   Text,
   View,
   useWindowDimensions,
-  type ImageSourcePropType,
 } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { usePathname } from 'expo-router';
@@ -47,7 +46,7 @@ export type AnchorRect = { x: number; y: number; width: number; height: number }
 export type ContextMenuRequest = {
   anchor: AnchorRect;
   /** Exakt samma source-objekt som originalet använder (samma cache, ingen omladdning). */
-  imageSource: ImageSourcePropType;
+  imageSource: { uri: string };
   /** Originalbildens hörnradie, så att kopian är identisk vid skala 1. */
   imageRadius: number;
   /** Hur mycket bilden lyfts (alltid > 1, mindre för stora kort). */
@@ -478,12 +477,7 @@ function MenuOverlay({
           },
         ]}
       >
-        <Image
-          source={request.imageSource}
-          style={styles.liftImage}
-          resizeMode="cover"
-          fadeDuration={0}
-        />
+        <ProductImage uri={request.imageSource.uri} style={styles.liftImage} instant />
         {request.renderOverlay?.()}
       </Animated.View>
 

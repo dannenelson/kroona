@@ -8,7 +8,8 @@
 //   max 3 med "Visa alla" (expanderar på plats). Långt tryck: Öppna, Sluta
 //   följa. Områden döljs (ingen följ-lagring för områden än).
 import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
-import { Image, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import ProductImage from '../../components/ProductImage';
 import { useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -30,7 +31,7 @@ import {
   getRetailerIdForBrandCollection,
 } from '../../lib/collections';
 import type { Collection } from '../../types/catalog';
-import { getRetailer } from '../../lib/catalog';
+import { cardImage, getRetailer } from '../../lib/catalog';
 import type { Area, Person, Retailer, UserCollection } from '../../types/catalog';
 import { tabBarSpace } from '../../components/CustomTabBar';
 import { ProductGridPlaceholder } from '../../components/LoadState';
@@ -96,7 +97,7 @@ function useViewMode(): [ViewMode, (m: ViewMode) => void] {
 /** Mosaikbilder för en egen lista: produkterna slås upp via slug (saknade hoppas över). */
 const imagesFor = (ids: string[], PRODUCTS: readonly Product[]) =>
   ids
-    .map((id) => PRODUCTS.find((p) => p.id === currentSlug(id))?.imageUrl)
+    .map((id) => cardImage(PRODUCTS.find((p) => p.id === currentSlug(id))))
     .filter((u): u is string => !!u)
     .slice(0, 4);
 
@@ -545,8 +546,8 @@ function AreaRow({ area, summary, onUnfollow }: { area: Area; summary?: Summary;
       subtitle={countLabel(summary?.count ?? 0, 'produkt', 'produkter')}
       compact
       thumb={
-        <Image
-          source={{ uri: summary?.images[0] || undefined }}
+        <ProductImage
+          uri={summary?.images[0] || undefined}
           style={[styles.thumbMosaic, { width: size, height: size, borderRadius: radius.card }]}
         />
       }

@@ -30,6 +30,7 @@ import { makeCreateCollectionStep } from './CreateCollectionStep';
 import { REQUIRE_ACCOUNT_TEXT, useRequireAccount } from '../auth/useRequireAccount';
 import { useSession } from '../../lib/session';
 import Icon from '../Icon';
+import { cardImage } from '../../lib/catalog';
 
 /** Namn och bild till snackbarerna (kortet skickar sina egna). */
 export type ProductSummary = { name: string; imageUrl: string };
@@ -208,7 +209,7 @@ function SaveList({ productId, session }: { productId: string; session: Session 
           {g.items.map((c) => {
             const added = c.productIds.includes(productId);
             const images = c.productIds
-              .map((id) => PRODUCTS.find((p) => p.id === currentSlug(id))?.imageUrl)
+              .map((id) => cardImage(PRODUCTS.find((p) => p.id === currentSlug(id))))
               .filter((u): u is string => !!u)
               .slice(0, 4);
             const n = countLabel(c.productIds.filter((id) => PRODUCTS.some((p) => p.id === currentSlug(id))).length);

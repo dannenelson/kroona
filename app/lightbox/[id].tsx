@@ -14,7 +14,8 @@
 //   fjädrar den tillbaka.
 // - Dubbeltryck växlar 1x ↔ 2,5x. Släpp under 1x fjädrar tillbaka.
 import { useEffect, useLayoutEffect } from 'react';
-import { Image, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import ProductImage from '../../components/ProductImage';
 import { StatusBar } from 'expo-status-bar';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -297,7 +298,7 @@ export default function LightboxScreen() {
           {images.map((uri, index) => (
             <View key={uri + index} style={[styles.page, { width, height }]}>
               <ZoomLayer index={index} view={view}>
-                <Image source={{ uri }} style={{ width, height }} resizeMode="contain" />
+                <ProductImage uri={uri} style={{ width, height }} contentFit="contain" />
               </ZoomLayer>
             </View>
           ))}

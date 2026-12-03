@@ -44,6 +44,8 @@ export type ProductSet = {
   offers: Offer[];
   /** Gamla slugs i frågan som leder vidare till en ny (brief 95), gammal → ny. */
   redirects?: Record<string, string>;
+  /** Förhandsdata ur ett kort (brief 97): bara namn, bild och pris, inga erbjudanden. */
+  partial?: true;
 };
 
 /** Dummyprodukternas gamla slugs ("1"–"20"), som arkivet och länkar kan ha kvar. */

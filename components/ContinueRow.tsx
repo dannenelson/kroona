@@ -15,6 +15,7 @@ import SectionTitle from './SectionTitle';
 import EditorialCard from './EditorialCard';
 import CollectionMosaic from './CollectionMosaic';
 import { currentSlug } from '../data/productSlugs';
+import { cardImage } from '../lib/catalog';
 
 /** Högst så många kort. */
 const MAX_CARDS = 4;
@@ -77,7 +78,7 @@ export default function ContinueRow() {
     if (e.kind === 'dialog') {
       const id = firstDialogProduct(e);
       // Arkivet kan ha dummyprodukternas gamla slugs ("7"), brief 95.
-      return id === undefined ? undefined : PRODUCTS.find((p) => p.id === currentSlug(id))?.imageUrl;
+      return id === undefined ? undefined : cardImage(PRODUCTS.find((p) => p.id === currentSlug(id)));
     }
     return searchHits[searches.filter(Boolean).indexOf(e.query)]?.imageUrl;
   };
@@ -108,7 +109,7 @@ export default function ContinueRow() {
   });
 
   const collectionImages = (lastOpenedCollection?.productIds ?? [])
-    .map((id) => PRODUCTS.find((p) => p.id === currentSlug(id))?.imageUrl)
+    .map((id) => cardImage(PRODUCTS.find((p) => p.id === currentSlug(id))))
     .filter((u): u is string => !!u)
     .slice(0, 4);
 
