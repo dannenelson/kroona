@@ -51,9 +51,13 @@ export type ProductSet = {
 /** Dummyprodukternas gamla slugs ("1"–"20"), som arkivet och länkar kan ha kvar. */
 const OLD_SLUG = /^\d+$/;
 
-/** Gamla slugs → nya (product_slug_redirects), bara för slugs som ser gamla ut. */
-async function slugRedirects(slugs: readonly string[]): Promise<Record<string, string>> {
-  const old = slugs.filter((s) => OLD_SLUG.test(s));
+/**
+ * Slugs → nya (product_slug_redirects): gamla dummyslugs (brief 95) och
+ * sammanslagna produkter (brief 99). `all` = slå upp alla, annars bara
+ * slugs som ser gamla ut.
+ */
+async function slugRedirects(slugs: readonly string[], all = false): Promise<Record<string, string>> {
+  const old = all ? [...slugs] : slugs.filter((s) => OLD_SLUG.test(s));
   if (old.length === 0) return {};
   const rows = must(
     await supabase.from('product_slug_redirects').select('old_slug, product:products(slug)').in('old_slug', old),
@@ -154,6 +158,24 @@ export async function fetchProducts(query: ProductQuery = {}): Promise<ProductSe
     request = request.in('style_id', style.map((s) => s.id));
   }
   const set = toProductSet(must(await request) as unknown as ProductRow[]);
+  // Slugs som inte hittades kan höra till en sammanslagen produkt (brief 99):
+  // den leder vidare till produkten den slogs ihop med.
+  const missing = slugs && !query.seller ? slugs.filter((s) => !set.products.some((p) => p.id === s)) : [];
+  if (missing.length) {
+    const merged = await slugRedirects(missing, true);
+    const targets = [...new Set(Object.values(merged))].filter((t) => !set.products.some((p) => p.id === t));
+    if (Object.keys(merged).length) {
+      const extra = targets.length ? await fetchProducts({ slugs: targets }) : { catalog: [], products: [], offers: [] };
+      // Den ursprungliga sluggen (t.ex. "7") leder hela vägen till den sammanslagna produktens mål.
+      for (const [from, to] of Object.entries(redirects)) if (merged[to]) redirects[from] = merged[to];
+      return {
+        catalog: [...set.catalog, ...extra.catalog],
+        products: [...set.products, ...extra.products],
+        offers: [...set.offers, ...extra.offers],
+        redirects: { ...redirects, ...merged },
+      };
+    }
+  }
   return Object.keys(redirects).length ? { ...set, redirects } : set;
 }
 
