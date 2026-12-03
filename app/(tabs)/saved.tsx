@@ -17,18 +17,20 @@ import { useSavedProducts } from '../../context/SavedProductsContext';
 import { useFollowedCollections } from '../../context/FollowedCollectionsContext';
 import { useFollowedPeople } from '../../context/FollowedPeopleContext';
 import { ALL_SAVED_ID, ALL_SAVED_NAME, useUserCollections } from '../../context/UserCollectionsContext';
-import { useCatalog } from '../../lib/db/hooks';
+import { useAreas, useCollections, usePeople, useProductsBySlugs, useRetailers } from '../../lib/db/hooks';
+import { useAreaSummaries, useCollectionSummaries, type Summary } from '../../lib/db/home';
+import { useListTotals } from '../../lib/db/list';
+import { currentSlug } from '../../data/productSlugs';
 import type { Product } from '../../types/product';
 import { sortByName } from '../../lib/sortByName';
 import {
-  getCollectionProducts,
   getCurator,
   getRetailerCollections,
   getRetailerFollowKey,
   getRetailerIdForBrandCollection,
 } from '../../lib/collections';
 import type { Collection } from '../../types/catalog';
-import { getProductsForArea, getProductsForRetailer, getRetailer } from '../../lib/catalog';
+import { getRetailer } from '../../lib/catalog';
 import type { Area, Person, Retailer, UserCollection } from '../../types/catalog';
 import { tabBarSpace } from '../../components/CustomTabBar';
 import { ProductGridPlaceholder } from '../../components/LoadState';
@@ -91,10 +93,10 @@ function useViewMode(): [ViewMode, (m: ViewMode) => void] {
   return [mode, set];
 }
 
-/** Mosaikbilder för en egen lista: produkterna slås upp i katalogen via slug (saknade hoppas över). */
+/** Mosaikbilder för en egen lista: produkterna slås upp via slug (saknade hoppas över). */
 const imagesFor = (ids: string[], PRODUCTS: readonly Product[]) =>
   ids
-    .map((id) => PRODUCTS.find((p) => p.id === id)?.imageUrl)
+    .map((id) => PRODUCTS.find((p) => p.id === currentSlug(id))?.imageUrl)
     .filter((u): u is string => !!u)
     .slice(0, 4);
 
@@ -108,8 +110,10 @@ export default function SavedScreen() {
   const sheet = useSheet();
   const { savedProducts } = useSavedProducts();
   const { userCollections } = useUserCollections();
-  // Produkt-id i lokala listor slås upp i katalogen från Supabase (brief 87).
-  const PRODUCTS = useCatalog().data?.products ?? [];
+  // Produkterna i de egna listorna hämtas via slug (brief 96: bara de som
+  // visas, inte hela katalogen). Listorna är små.
+  const listSlugs = useMemo(() => userCollections.flatMap((c) => c.productIds), [userCollections]);
+  const PRODUCTS = useProductsBySlugs(listSlugs).products;
   // A–Ö i svensk ordning vid visning (brief 42); Sparade produkter ligger fast först.
   // Segmentet Samlingar | Önskelistor (brief 83) väljer vilken lista som visas.
   const [listKind, setListKindState] = useState<ListKind>(sessionListKind);
@@ -141,7 +145,7 @@ export default function SavedScreen() {
   const collectionMenu = (c: UserCollection, thumb?: string) => userCollectionMenu(c, { thumbUri: thumb });
   // Önskelista: gåva och "Önskelista · N" i stället för lås och Privat (alltid privat, brief 75).
   const visibility = (c: UserCollection) => {
-    const n = countLabel(c.productIds.filter((id) => PRODUCTS.some((p) => p.id === id)).length, 'produkt', 'produkter');
+    const n = countLabel(c.productIds.filter((id) => PRODUCTS.some((p) => p.id === currentSlug(id))).length, 'produkt', 'produkter');
     if (c.kind === 'wishlist') return { subtitle: `Önskelista · ${n}`, icon: 'gift' as IconName };
     return {
       subtitle: `${c.visibility === 'public' ? 'Publik' : 'Privat'} · ${n}`,
@@ -311,8 +315,28 @@ function FollowingTab() {
   const { followedPeopleIds, toggleFollowPerson } = useFollowedPeople();
   // "Sluta följa" ligger i radernas meny: bekräftas med följ-snackbaren (brief 73).
   const followToggle = useFollowToggle();
-  // Katalogen från Supabase (brief 87).
-  const catalog = useCatalog().data;
+  // Små listor från Supabase (brief 87); antal och omslag från databasens
+  // sammanfattningar (brief 96), inte hela katalogen.
+  const retailersQuery = useRetailers();
+  const collectionsQuery = useCollections();
+  const areasQuery = useAreas();
+  const peopleQuery = usePeople();
+  const collectionSummaries = useCollectionSummaries().data;
+  const areaSummaries = useAreaSummaries().data;
+  const catalog = useMemo(
+    () =>
+      retailersQuery.data && collectionsQuery.data && areasQuery.data && peopleQuery.data
+        ? {
+            retailers: retailersQuery.data,
+            collections: collectionsQuery.data.collections,
+            retailerCollections: collectionsQuery.data.retailerCollections,
+            allCollections: collectionsQuery.data.all,
+            areas: areasQuery.data,
+            people: peopleQuery.data,
+          }
+        : undefined,
+    [retailersQuery.data, collectionsQuery.data, areasQuery.data, peopleQuery.data],
+  );
   const people = useMemo(
     () =>
       sortByName(
@@ -352,6 +376,8 @@ function FollowingTab() {
       areas: sortByName(areaList, (a) => a.name),
     };
   }, [followedCollectionIds, catalog]);
+  // Varumärkenas antal produkter (när de saknar egna samlingar).
+  const brandTotals = useListTotals(brands.map((r) => (r.brandName ? { brand: r.brandName } : { seller: r.id })));
 
   if (!catalog) return <ProductGridPlaceholder />;
 
@@ -378,7 +404,7 @@ function FollowingTab() {
               subtitle={
                 nCollections > 0
                   ? countLabel(nCollections, 'samling', 'samlingar')
-                  : countLabel(getProductsForRetailer(r.id, catalog.products, catalog.offers, catalog.retailers).length, 'produkt', 'produkter')
+                  : countLabel(brandTotals[brands.indexOf(r)] ?? 0, 'produkt', 'produkter')
               }
               onUnfollow={() =>
                 followToggle({
@@ -410,7 +436,7 @@ function FollowingTab() {
           <AreaRow
             key={a.id}
             area={a}
-            products={catalog.products}
+            summary={areaSummaries?.get(a.id)}
             onUnfollow={() => followToggle({ followed: true, name: a.name, toggle: () => toggleFollowed(a.id) })}
           />
         )}
@@ -420,9 +446,7 @@ function FollowingTab() {
         items={collections}
         render={(c) => {
           const curator = getCurator(c, catalog).name;
-          const images = getCollectionProducts(c, catalog.products)
-            .slice(0, 4)
-            .map((p) => p.imageUrl);
+          const images = (collectionSummaries?.get(c.id)?.images ?? []).filter(Boolean).slice(0, 4);
           return (
             <CollectionListRow
               key={c.id}
@@ -509,26 +533,26 @@ function BrandRow({ retailer, subtitle, onUnfollow }: { retailer: Retailer; subt
 }
 
 /** Område som rad (brief 54): första produktens bild som thumb 48, antal produkter, öppnar Områdesdetalj. */
-function AreaRow({ area, products: catalogProducts, onUnfollow }: { area: Area; products: readonly Product[]; onUnfollow: () => void }) {
+function AreaRow({ area, summary, onUnfollow }: { area: Area; summary?: Summary; onUnfollow: () => void }) {
   const router = useRouter();
   const styles = useStyles();
   const size = listRow.compactThumb;
-  const products = getProductsForArea(area, catalogProducts);
+
   const open = () => router.push({ pathname: '/area/[id]', params: { id: area.id } });
   return (
     <ListRow
       title={area.name}
-      subtitle={countLabel(products.length, 'produkt', 'produkter')}
+      subtitle={countLabel(summary?.count ?? 0, 'produkt', 'produkter')}
       compact
       thumb={
         <Image
-          source={{ uri: products[0]?.imageUrl }}
+          source={{ uri: summary?.images[0] || undefined }}
           style={[styles.thumbMosaic, { width: size, height: size, borderRadius: radius.card }]}
         />
       }
       thumbRadius={radius.card}
       onPress={open}
-      menuImageUri={products[0]?.imageUrl}
+      menuImageUri={summary?.images[0] || undefined}
       menuItems={[
         { label: 'Öppna', icon: 'chevron-right', navigation: true, onPress: open },
         { label: 'Sluta följa', icon: 'user-add', onPress: onUnfollow },

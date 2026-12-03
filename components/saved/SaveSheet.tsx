@@ -18,7 +18,8 @@ import { useUserCollections } from '../../context/UserCollectionsContext';
 import { ALL_SAVED_ID, ALL_SAVED_NAME } from '../../context/UserCollectionsContext';
 import { useSavedProducts } from '../../context/SavedProductsContext';
 import { useQueryClient } from '@tanstack/react-query';
-import { useProducts } from '../../lib/db/hooks';
+import { useProductsBySlugs } from '../../lib/db/hooks';
+import { currentSlug } from '../../data/productSlugs';
 import { cachedProductSummary } from '../../lib/db/list';
 import { sortByName } from '../../lib/sortByName';
 import { SheetContent, SheetScrollView, useSheet, useSheetInsets, type SheetStep } from '../Sheet';
@@ -155,8 +156,9 @@ function SaveList({ productId, session }: { productId: string; session: Session 
   const styles = useStyles();
   const insets = useSheetInsets();
   const { savedProducts, isSaved, toggleSaved } = useSavedProducts();
-  const PRODUCTS = useProducts().data?.products ?? [];
   const { userCollections, addProductToCollection, removeProductFromCollection } = useUserCollections();
+  // Produkterna i de egna listorna via slug (brief 96: inte hela katalogen; listorna är små).
+  const PRODUCTS = useProductsBySlugs(userCollections.flatMap((c) => c.productIds)).products;
   const inSavedProducts = isSaved(productId);
   const sorted = sortByName(userCollections, (c) => c.name);
   // En gäst ser bara Sparade produkter (brief 91: egna listor kräver konto).
@@ -206,10 +208,10 @@ function SaveList({ productId, session }: { productId: string; session: Session 
           {g.items.map((c) => {
             const added = c.productIds.includes(productId);
             const images = c.productIds
-              .map((id) => PRODUCTS.find((p) => p.id === id)?.imageUrl)
+              .map((id) => PRODUCTS.find((p) => p.id === currentSlug(id))?.imageUrl)
               .filter((u): u is string => !!u)
               .slice(0, 4);
-            const n = countLabel(c.productIds.filter((id) => PRODUCTS.some((p) => p.id === id)).length);
+            const n = countLabel(c.productIds.filter((id) => PRODUCTS.some((p) => p.id === currentSlug(id))).length);
             const wishlist = c.kind === 'wishlist';
             return (
               <ListRow

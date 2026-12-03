@@ -1,8 +1,10 @@
 import { useMemo } from 'react';
 import { View, ScrollView, StyleSheet } from 'react-native';
 import { spacing } from '../theme';
-import { useCatalog } from '../lib/db/hooks';
-import { Product } from '../types/product';
+import { useCollections, useProductsBySlugs } from '../lib/db/hooks';
+import { useSignalSummaries } from '../lib/db/home';
+import type { CardItem } from '../lib/db/list';
+import { ShelfPlaceholder } from './LoadState';
 import { useSavedProducts } from '../context/SavedProductsContext';
 import { useFollowedCollections } from '../context/FollowedCollectionsContext';
 import { getKnownSignals } from '../lib/personalizationSignals';
@@ -11,6 +13,9 @@ import ProductCard from './ProductCard';
 
 const TITLE = 'Kanske intressant för dig';
 const MAX_PRODUCTS = 10;
+/** Kortens bredd och bildhöjd (som förut). */
+const CARD_WIDTH = 140;
+const RECOMMENDED_IMAGE_HEIGHT = 148;
 
 // Statisk fallback — används ENDAST om inget sparat/följt ger några
 // signaler. Samma "visa aldrig en tom sektion"-princip som MixRow.tsx redan
@@ -21,30 +26,37 @@ const FALLBACK_PRODUCT_IDS = ['1', '2', '3', '4'];
 export default function RecommendedProductsRow() {
   const { savedProducts } = useSavedProducts();
   const { followedCollectionIds } = useFollowedCollections();
-  const catalog = useCatalog().data;
-  const PRODUCTS = useMemo(() => catalog?.products ?? [], [catalog]);
-  const collections = useMemo(() => catalog?.collections ?? [], [catalog]);
+  const collectionsQuery = useCollections();
+  const collections = useMemo(() => collectionsQuery.data?.collections ?? [], [collectionsQuery.data]);
+  const knownSignals = useMemo(
+    () => getKnownSignals(followedCollectionIds, savedProducts, collections),
+    [followedCollectionIds, savedProducts, collections],
+  );
+  // Högst tio kort per signal från databasen (brief 96); ihopslagna här i
+  // signalernas ordning, utan dubbletter, de tio första (som förut).
+  const summaries = useSignalSummaries(knownSignals, MAX_PRODUCTS);
+  // Reserven slås upp med slug (gamla slugs leder vidare, brief 95).
+  const fallback = useProductsBySlugs(FALLBACK_PRODUCT_IDS);
 
-  const products = useMemo<Product[]>(() => {
-    const knownSignals = getKnownSignals(followedCollectionIds, savedProducts, collections);
-
+  const products = useMemo<CardItem[]>(() => {
     const seen = new Set<string>();
-    const matches: Product[] = [];
-    for (const signal of knownSignals) {
-      for (const p of PRODUCTS) {
-        const isMatch = signal.type === 'brand' ? p.brand === signal.value : p.style === signal.value;
-        if (isMatch && !seen.has(p.id)) {
+    const matches: CardItem[] = [];
+    for (const s of knownSignals.length > 0 ? (summaries.data ?? []) : []) {
+      for (const p of s.items) {
+        if (!seen.has(p.id)) {
           seen.add(p.id);
           matches.push(p);
         }
       }
     }
-
     if (matches.length > 0) return matches.slice(0, MAX_PRODUCTS);
-    return PRODUCTS.filter((p) => FALLBACK_PRODUCT_IDS.includes(p.id));
-  }, [followedCollectionIds, savedProducts, collections, PRODUCTS]);
+    return fallback.products;
+  }, [knownSignals, summaries.data, fallback.products]);
 
-  if (!catalog) return null;
+  if (collectionsQuery.isPending || (knownSignals.length > 0 && summaries.isPending) || fallback.isPending) {
+    return <ShelfPlaceholder card={{ width: CARD_WIDTH, height: RECOMMENDED_IMAGE_HEIGHT }} />;
+  }
+  if (products.length === 0) return null;
   return (
     <View style={styles.section}>
       <SectionTitle title={TITLE} style={styles.title} />
@@ -55,7 +67,7 @@ export default function RecommendedProductsRow() {
       >
         {products.map((product) => (
           <View key={product.id} style={styles.cardWrapper}>
-            <ProductCard {...product} fixedHeight={148} />
+            <ProductCard {...product} fixedHeight={RECOMMENDED_IMAGE_HEIGHT} />
           </View>
         ))}
       </ScrollView>
@@ -75,6 +87,6 @@ const styles = StyleSheet.create({
     gap: spacing.gutter,
   },
   cardWrapper: {
-    width: 140,
+    width: CARD_WIDTH,
   },
 });

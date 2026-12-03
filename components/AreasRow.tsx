@@ -4,6 +4,7 @@ import { spacing } from '../theme';
 import { useAreaItems, openArea } from './AreaGrid';
 import SectionTitle from './SectionTitle';
 import EditorialCard from './EditorialCard';
+import { ShelfPlaceholder } from './LoadState';
 
 const countLabel = (n: number) => `${n} ${n === 1 ? 'produkt' : 'produkter'}`;
 
@@ -13,19 +14,20 @@ const countLabel = (n: number) => `${n} ${n === 1 ? 'produkt' : 'produkter'}`;
  */
 export default function AreasRow() {
   const router = useRouter();
-  const ITEMS = useAreaItems();
+  const { items: ITEMS, loading } = useAreaItems();
+  if (loading) return <ShelfPlaceholder />;
   if (ITEMS.length === 0) return null;
   return (
     <View style={styles.section}>
       <SectionTitle title="Områden" cta={{ onPress: () => router.push('/areas') }} style={styles.title} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scroll}>
-        {ITEMS.map(({ area, products }) => (
+        {ITEMS.map(({ area, count, image }) => (
           <EditorialCard
             key={area.id}
             variant="portraitSmall"
             title={area.name}
-            subtitle={countLabel(products.length)}
-            imageUrl={products[0]?.imageUrl}
+            subtitle={countLabel(count)}
+            imageUrl={image}
             prominentTitle
             onPress={() => openArea(router, area)}
           />

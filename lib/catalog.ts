@@ -1,9 +1,7 @@
 // Urvalsfunktioner för datamodellen (brief 12). Rena funktioner: all data tas
 // som argument med appens dummydata som standard, så att de går att testa med
 // egna data. Produktlistor returneras i kortformatet (Product) som ProductCard läser.
-import type { Area, IdeaFilter, Offer, OfferCondition, Retailer } from '../types/catalog';
-import type { Product } from '../types/product';
-import type { Collection } from '../types/catalog';
+import type { Offer, OfferCondition, Retailer } from '../types/catalog';
 
 export { toCardProduct } from './cardProduct';
 
@@ -64,10 +62,6 @@ export function getLowestPrice(
   return prices.length ? Math.min(...prices) : undefined;
 }
 
-/** Om produkten finns begagnad (för en signal på korten senare). */
-export function hasUsedOffer(productId: string, offers: readonly Offer[]): boolean {
-  return offers.some((o) => o.productId === productId && o.condition === 'used');
-}
 
 /** Återförsäljare efter id. */
 export function getRetailer(
@@ -88,57 +82,7 @@ export function getRetailerForBrand(
   return retailers.find((r) => r.retailerType === 'brand' && r.brandName === brand);
 }
 
-/**
- * Produkter för en återförsäljare: för ett varumärke alla produkter med det
- * märket, för en butik eller tjänst alla produkter den har erbjudanden på.
- */
-export function getProductsForRetailer(
-  retailerId: string,
-  products: readonly Product[],
-  offers: readonly Offer[],
-  retailers: readonly Retailer[],
-): Product[] {
-  const retailer = getRetailer(retailerId, retailers);
-  if (!retailer) return [];
-  if (retailer.retailerType === 'brand') {
-    return products.filter((p) => p.brand === retailer.brandName);
-  }
-  const ids = new Set(offers.filter((o) => o.retailerId === retailerId).map((o) => o.productId));
-  return products.filter((p) => ids.has(p.id));
-}
 
-/** Produkter i en samling (varumärke, stil eller utvalda produkter). */
-export function getProductsForCollection(
-  collection: Collection,
-  products: readonly Product[],
-): Product[] {
-  const { filter } = collection;
-  if (filter.type === 'products') return products.filter((p) => filter.ids.includes(p.id));
-  return filter.type === 'brand'
-    ? products.filter((p) => p.brand === filter.value)
-    : products.filter((p) => p.style === filter.value);
-}
 
-/** Produkter i ett område: kategori, stilar och/eller möbeltyper (alla villkor som anges). */
-export function getProductsForArea(area: Area, products: readonly Product[]): Product[] {
-  return getProductsForFilter(area.filter, products);
-}
 
-/**
- * Produkter för ett urval (område eller idé, brief 53): alla villkor som anges
- * måste gälla. Pris är kortets pris (lägsta nya, annars lägsta begagnade).
- */
-export function getProductsForFilter(filter: IdeaFilter, products: readonly Product[]): Product[] {
-  const { category, styles, types, newOnly, maxPrice, material } = filter;
-  const mat = material?.toLowerCase();
-  return products.filter(
-    (p) =>
-      (!category || p.category === category) &&
-      (!styles || styles.includes(p.style)) &&
-      (!types || (p.type !== undefined && types.includes(p.type))) &&
-      (!newOnly || !!p.isNew) &&
-      (maxPrice === undefined || p.price <= maxPrice) &&
-      (!mat || !!p.facts?.material?.toLowerCase().includes(mat)),
-  );
-}
 

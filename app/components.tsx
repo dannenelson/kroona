@@ -6,7 +6,10 @@ import { View, Text, ScrollView, ImageBackground, Image } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, useTheme, overlay, typography, letterSpacing, spacing, radius, touchTarget, iconSize, logo } from '../theme';
-import { useCatalog, type Catalog } from '../lib/db/hooks';
+import { useCollections, useRetailers } from '../lib/db/hooks';
+import { useProductList, type CardItem } from '../lib/db/list';
+import { EMPTY_FILTER_STATE } from '../lib/productFilters';
+import type { Collection, Retailer } from '../types/catalog';
 import { ScreenPlaceholder } from '../components/LoadState';
 import { logoFromUrl } from '../components/RemoteLogo';
 import { makeLoginStep } from '../components/auth/LoginStep';
@@ -62,12 +65,18 @@ const PRESS_TABS = ['Alla', 'Kläder', 'Möbler'] as const;
 const TABS = ['Alla', 'Kläder', 'Möbler', 'Begagnat', 'Belysning', 'Textil', 'Dekor'] as const;
 type Tab = (typeof TABS)[number];
 
-// Dev-sidan läser produkter och logotyper från lib/db som resten av appen (brief 87).
+// Dev-sidan läser produkter och logotyper från lib/db som resten av appen
+// (brief 87): de 20 första produkterna i katalogordning (brief 96), inte hela katalogen.
+const DEV_SELECTION = {};
 export default function ComponentsScreen() {
-  const catalog = useCatalog().data;
-  if (!catalog) return <ScreenPlaceholder />;
-  return <ComponentsGallery catalog={catalog} />;
+  const products = useProductList(DEV_SELECTION, EMPTY_FILTER_STATE, 'recommended').items;
+  const retailers = useRetailers().data;
+  const collections = useCollections().data?.collections;
+  if (!products || products.length < 3 || !retailers || !collections) return <ScreenPlaceholder />;
+  return <ComponentsGallery catalog={{ products: products.slice(0, 20), retailers, collections }} />;
 }
+
+type DevCatalog = { products: CardItem[]; retailers: Retailer[]; collections: Collection[] };
 
 type NamedLogo = { name: string; Logo: LogoComponent };
 const namedLogos = (items: readonly { name: string; logoUrl?: string }[]): NamedLogo[] =>
@@ -76,7 +85,7 @@ const namedLogos = (items: readonly { name: string; logoUrl?: string }[]): Named
     return Logo ? [{ name: x.name, Logo }] : [];
   });
 
-function ComponentsGallery({ catalog }: { catalog: Catalog }) {
+function ComponentsGallery({ catalog }: { catalog: DevCatalog }) {
   const PRODUCTS = catalog.products;
   const [P1, P2, P3] = PRODUCTS;
   // Ljusaste och mörkaste produktfotot (uppmätt medelluminans 0,69 resp. 0,45),

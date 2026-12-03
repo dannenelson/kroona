@@ -13,6 +13,8 @@ import { makeStyles, typography, fonts, spacing, radius } from '../theme';
 import BrandLogo, { useBrandLogoUrl } from './BrandLogo';
 
 const SIZE = 76;
+/** Cirkelns storlek (platshållaren på Hem, brief 96). */
+export const PROFILE_CARD_SIZE = SIZE;
 
 type Props = {
   name: string;

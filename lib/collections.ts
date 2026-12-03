@@ -1,9 +1,6 @@
 // Hjälpare för samlingar (flyttade från data/collections.ts i brief 87). Rena
 // funktioner: datan (från lib/db) tas som argument.
 import type { Collection, Person, Retailer } from '../types/catalog';
-import type { Product } from '../types/product';
-import { getProductsForCollection, getProductsForRetailer } from './catalog';
-import type { Offer } from '../types/catalog';
 
 type Curators = { retailers: readonly Retailer[]; people: readonly Person[] };
 
@@ -60,12 +57,10 @@ export function getRetailerIdForBrandCollection(collection: Collection, retailer
  */
 export function getRetailerCoverImage(
   retailerId: string,
-  data: { retailers: readonly Retailer[]; collections: readonly Collection[]; products: readonly Product[]; offers: readonly Offer[] },
+  data: { retailers: readonly Retailer[]; collections: readonly Collection[] },
 ): string | undefined {
-  return (
-    getBrandFilterCollection(retailerId, data.retailers, data.collections)?.imageUrl ??
-    getProductsForRetailer(retailerId, data.products, data.offers, data.retailers)[0]?.imageUrl
-  );
+  // Brief 96: utan katalogen här; Partnerdetalj faller tillbaka på första produktens bild.
+  return getBrandFilterCollection(retailerId, data.retailers, data.collections)?.imageUrl;
 }
 
 /**
@@ -81,13 +76,4 @@ export function getRetailerFollowKey(
   return getBrandFilterCollection(retailerId, retailers, collections)?.id ?? retailerId;
 }
 
-export function getCollectionProducts(collection: Collection, products: readonly Product[]): Product[] {
-  return getProductsForCollection(collection, products);
-}
 
-// Hur många av en samlings produkter som är märkta isNew: den bästa
-// approximationen av "senast tillkommet innehåll" (används för att sortera
-// "Du följer" så samlingen med mest nytt innehåll visas först).
-export function getCollectionNewCount(collection: Collection, products: readonly Product[]): number {
-  return getCollectionProducts(collection, products).filter((p) => p.isNew).length;
-}

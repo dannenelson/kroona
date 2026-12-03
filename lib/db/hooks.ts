@@ -2,12 +2,10 @@
 // använder bara dessa; frågorna ligger i lib/db/queries.ts.
 // staleTime 5 minuter: flikbyten och tillbaka-navigering hämtar inte om.
 // Pull-to-refresh och omstart hämtar på nytt.
-import { keepPreviousData, QueryClient, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, QueryClient, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
-import type { Area, CatalogProduct, Collection, Offer, Person, Retailer } from '../../types/catalog';
 import { USED_CATEGORY } from '../../data/usedCategory';
 import { productImageUrl } from './logos';
-import type { Product } from '../../types/product';
 import {
   fetchAreas,
   fetchCategory,
@@ -141,57 +139,4 @@ export function useCategory(slug: string | undefined, enabled = true) {
 /** SVG-text för en logotyp; cachas som övriga frågor. */
 export function useSvg(url: string | undefined) {
   return useQuery({ queryKey: queryKeys.svg(url ?? ''), queryFn: () => fetchSvg(url!), enabled: !!url });
-}
-
-/**
- * Hela katalogen på en gång, för det som söker över allt: dialogens
- * systemprompt, sökningen, Följer-flödet och Hems personliga hyllor.
- * TODO Fas 1: paginering och sökning i databasen.
- */
-export type Catalog = {
-  catalog: CatalogProduct[];
-  products: Product[];
-  offers: Offer[];
-  retailers: Retailer[];
-  /** Kroonas samlingar och varumärkenas regelsamlingar. */
-  collections: Collection[];
-  retailerCollections: Collection[];
-  peopleCollections: Collection[];
-  allCollections: Collection[];
-  areas: Area[];
-  people: Person[];
-};
-
-export function useCatalog() {
-  return useQueries({
-    queries: [
-      { queryKey: queryKeys.products({}), queryFn: () => fetchProducts({}) },
-      { queryKey: queryKeys.retailers, queryFn: fetchRetailers },
-      { queryKey: queryKeys.collections, queryFn: fetchCollections },
-      { queryKey: queryKeys.areas, queryFn: fetchAreas },
-      { queryKey: queryKeys.people, queryFn: fetchPeople },
-    ],
-    combine: (results) => {
-      const [products, retailers, collections, areas, people] = results;
-      const data: Catalog | undefined =
-        products.data && retailers.data && collections.data && areas.data && people.data
-          ? {
-              ...products.data,
-              retailers: retailers.data,
-              collections: collections.data.collections,
-              retailerCollections: collections.data.retailerCollections,
-              peopleCollections: collections.data.peopleCollections,
-              allCollections: collections.data.all,
-              areas: areas.data,
-              people: people.data,
-            }
-          : undefined;
-      return {
-        data,
-        isLoading: results.some((r) => r.isLoading),
-        isError: results.some((r) => r.isError),
-        refetch: () => Promise.all(results.map((r) => r.refetch())),
-      };
-    },
-  });
 }

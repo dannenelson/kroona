@@ -10,8 +10,9 @@ import Transition, { useScreenAnimation } from 'react-native-screen-transitions'
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, typography, fonts, spacing, touchTarget, edgeBlur, motion, profileAvatar } from '../../theme';
-import { getCollectionProducts, getPersonCollections } from '../../lib/collections';
-import { useCollections, usePeople, useProducts } from '../../lib/db/hooks';
+import { getPersonCollections } from '../../lib/collections';
+import { useCollections, usePeople } from '../../lib/db/hooks';
+import { useCollectionSummaries } from '../../lib/db/home';
 import { LoadError } from '../../components/LoadState';
 import { useFollowedPeople } from '../../context/FollowedPeopleContext';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
@@ -36,7 +37,8 @@ export default function ProfileScreen() {
   const requireAccount = useRequireAccount();
   const peopleQuery = usePeople();
   const collectionsQuery = useCollections();
-  const allProducts = useProducts({}).data?.products ?? [];
+  // Samlingskortens antal från databasen (collection_summaries, brief 96).
+  const summaries = useCollectionSummaries().data;
   const person = peopleQuery.data?.find((p) => p.id === id);
   const collections = person && collectionsQuery.data ? getPersonCollections(person.id, collectionsQuery.data.peopleCollections) : [];
   const barHeight = touchTarget + spacing.sm * 2;
@@ -130,7 +132,7 @@ export default function ProfileScreen() {
                   name={c.name}
                   tag={c.tag}
                   imageUrl={c.imageUrl}
-                  itemCount={getCollectionProducts(c, allProducts).length}
+                  itemCount={summaries?.get(c.id)?.count ?? 0}
                   variant="style"
                 />
               ))}

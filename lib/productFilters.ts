@@ -6,7 +6,6 @@ import type { ClothingGender, FurnitureType, Product, ProductCategory, ProductSt
 import { COLOR_ORDER } from '../data/colors';
 import { formatPrice } from '../utils/format';
 import { VISIBLE_CONDITION_GRADES, conditionGradeChipLabel } from './conditionGrade';
-import { getProductsForArea, hasUsedOffer } from './catalog';
 
 export type ProductFilter =
   | { kind: 'all' }
@@ -34,39 +33,7 @@ export function filterOptionsWithAreas(areas: readonly Area[]): FilterOption[] {
   ];
 }
 
-/**
- * Om en produkt matchar filtret. Begagnat = har begagnat erbjudande (samma regel
- * som Sökresultat och kategorin Begagnat); område = områdets urval.
- */
-export function matchesFilter(
-  product: Product,
-  filter: ProductFilter,
-  areas: readonly Area[],
-  offers: readonly Offer[],
-): boolean {
-  switch (filter.kind) {
-    case 'all':
-      return true;
-    case 'category':
-      return product.category === filter.category;
-    case 'used':
-      return hasUsedOffer(product.id, offers);
-    case 'area': {
-      const area = areas.find((a) => a.id === filter.areaId);
-      return !!area && getProductsForArea(area, [product]).length > 0;
-    }
-  }
-}
 
-/** Produkterna som matchar filtret, i samma ordning. */
-export function filterProducts(
-  products: readonly Product[],
-  filter: ProductFilter,
-  areas: readonly Area[],
-  offers: readonly Offer[],
-): Product[] {
-  return products.filter((p) => matchesFilter(p, filter, areas, offers));
-}
 
 // ---------------------------------------------------------------------------
 // Kombinerbara filter och sortering i produktlistor (brief 77, designsystem.md

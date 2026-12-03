@@ -1,11 +1,12 @@
 import { View, ScrollView, StyleSheet } from 'react-native';
 import { spacing } from '../theme';
-import { useCatalog } from '../lib/db/hooks';
+import { usePeople, useRetailers } from '../lib/db/hooks';
+import { ShelfPlaceholder } from './LoadState';
 import { useFollowedPeople } from '../context/FollowedPeopleContext';
 import { useDiscoverBrandTiles } from './DiscoverBrandsRow';
 import { hasSustainability } from './partner/SustainabilitySection';
 import SectionTitle from './SectionTitle';
-import ProfileCard from './ProfileCard';
+import ProfileCard, { PROFILE_CARD_SIZE } from './ProfileCard';
 
 type Circle =
   | { kind: 'brand'; key: string; name: string; initial: string; partnerId: string }
@@ -21,11 +22,13 @@ type Circle =
  * Budrummet) ligger först, så att hållbarhetssektionen går att hitta i demot.
  */
 export default function MoreInYourStyleRow() {
-  const brandTiles = useDiscoverBrandTiles();
+  const { tiles: brandTiles, loading: brandsLoading } = useDiscoverBrandTiles();
   const { isFollowingPerson } = useFollowedPeople();
-  const catalog = useCatalog().data;
-  const RETAILERS = catalog?.retailers ?? [];
-  const PEOPLE = catalog?.people ?? [];
+  // Små listor (organisationer, personer); varumärkenas antal från databasen (brief 96).
+  const retailersQuery = useRetailers();
+  const peopleQuery = usePeople();
+  const RETAILERS = retailersQuery.data ?? [];
+  const PEOPLE = peopleQuery.data ?? [];
 
   const brands: Circle[] = brandTiles.flatMap((tile) => {
     const partnerId = RETAILERS.find((r) => r.retailerType === 'brand' && r.brandName === tile.brand)?.id;
@@ -52,6 +55,9 @@ export default function MoreInYourStyleRow() {
     if (people[i]) circles.push(people[i]);
   }
 
+  if (brandsLoading || retailersQuery.isPending || peopleQuery.isPending) {
+    return <ShelfPlaceholder card={{ width: PROFILE_CARD_SIZE, height: PROFILE_CARD_SIZE }} round count={4} />;
+  }
   if (circles.length === 0) return null;
 
   return (

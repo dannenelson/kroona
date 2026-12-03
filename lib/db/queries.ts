@@ -72,6 +72,8 @@ export type ProductQuery = {
   style?: string;
   /** Områdets slug: dess kategorier (med underkategorier) och stilar. */
   area?: string;
+  /** De N första i katalogordning (TEMP brief 97: dialogens produkter). */
+  limit?: number;
 };
 
 function toProductSet(rows: ProductRow[]): ProductSet {
@@ -146,6 +148,13 @@ export async function fetchProducts(query: ProductQuery = {}): Promise<ProductSe
     if (!selection) return { catalog: [], products: [], offers: [] };
     if (selection.categoryIds.length) request = request.in('category_id', selection.categoryIds);
     if (selection.styleIds.length) request = request.in('style_id', selection.styleIds);
+  }
+  if (query.limit) {
+    request = request
+      .order('is_featured', { ascending: false })
+      .order('first_seen_at', { ascending: false })
+      .order('name')
+      .limit(query.limit);
   }
   if (query.style) {
     const style = must(await supabase.from('styles').select('id').eq('name', query.style)) as { id: string }[];

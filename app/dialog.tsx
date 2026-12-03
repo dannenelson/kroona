@@ -21,7 +21,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { makeStyles, useTheme, typography, fonts, spacing, radius, iconSize, touchTarget } from '../theme';
-import { useCatalog } from '../lib/db/hooks';
+import { useDialogCatalog } from '../lib/db/home';
 import { Product } from '../types/product';
 import { askClaude, ClaudeMessage, DAILY_LIMIT_TEXT, DailyLimitError } from '../lib/claudeProxy';
 import { buildHittaSystemPrompt, SHOW_PRODUCTS_TOOL } from '../lib/kroonaSystemPrompt';
@@ -157,7 +157,8 @@ export default function DialogScreen() {
   const autoSentQuery = useRef<string | null>(null);
 
   // Katalogen till systemprompten och produktkorten kommer från lib/db (brief 87).
-  const PRODUCTS = useCatalog().data?.products;
+  // TEMP brief 97: de 120 första produkterna (som systemprompten tog förut).
+  const PRODUCTS = useDialogCatalog().data?.products;
   const systemPrompt = useMemo(() => buildHittaSystemPrompt(PRODUCTS ?? [], scope), [PRODUCTS, scope]);
 
   // resetConversation styr om det nya meddelandet läggs till på en

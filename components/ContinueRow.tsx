@@ -8,9 +8,8 @@ import { useUserCollections } from '../context/UserCollectionsContext';
 import { useArchive } from '../context/ArchiveContext';
 import { useOpenArchiveEntry } from './ArchiveRow';
 import type { ArchiveEntry } from '../lib/archive';
-import { searchProducts } from '../lib/search';
-import { useCatalog } from '../lib/db/hooks';
-import type { Product } from '../types/product';
+import { useProductsBySlugs } from '../lib/db/hooks';
+import { useFirstSearchHits } from '../lib/db/home';
 import { COLLECTION_BOUNDARY_GROUP } from './product/productTransition';
 import SectionTitle from './SectionTitle';
 import EditorialCard from './EditorialCard';
@@ -44,15 +43,9 @@ function GradientCover({ seed }: { seed: string }) {
   );
 }
 
-/** Produktbild för en arkivpost: första produkten i dialogen, första träffen i sökningen. */
-function imageFor(entry: ArchiveEntry, PRODUCTS: readonly Product[]): string | undefined {
-  if (entry.kind === 'dialog') {
-    const id = entry.messages.flatMap((m) => m.productIds ?? [])[0];
-    // Arkivet kan ha dummyprodukternas gamla slugs ("7"), brief 95.
-    return id === undefined ? undefined : PRODUCTS.find((p) => p.id === currentSlug(id))?.imageUrl;
-  }
-  return searchProducts(entry.query, PRODUCTS)[0]?.imageUrl;
-}
+/** Första produkten i en sparad dialog (slug; kan vara en gammal, brief 95). */
+const firstDialogProduct = (entry: ArchiveEntry) =>
+  entry.kind === 'dialog' ? entry.messages.flatMap((m) => m.productIds ?? [])[0] : undefined;
 
 type Card = { key: string; at: number; node: ReactNode };
 
@@ -69,13 +62,30 @@ export default function ContinueRow() {
   const openEntry = useOpenArchiveEntry();
   const { lastOpenedCollection, lastOpenedAt } = useUserCollections();
   const { entries } = useArchive();
-  // Katalogen från lib/db (brief 87); produkt-id i lokal data slås upp via slug.
-  const PRODUCTS = useCatalog().data?.products ?? [];
+  // Bara det korten visar hämtas (brief 96): dialogernas första produkt och den
+  // senaste samlingens produkter via slug, sökningarnas första träff ur listmotorn.
+  const shown = entries.slice(0, MAX_CARDS);
+  const slugs = [
+    ...shown.flatMap((e) => firstDialogProduct(e) ?? []),
+    ...(lastOpenedCollection?.productIds ?? []),
+  ];
+  const lookup = useProductsBySlugs(slugs);
+  const PRODUCTS = lookup.products;
+  const searches = shown.map((e) => (e.kind === 'dialog' ? '' : e.query));
+  const searchHits = useFirstSearchHits(searches.filter(Boolean));
+  const imageFor = (e: ArchiveEntry): string | undefined => {
+    if (e.kind === 'dialog') {
+      const id = firstDialogProduct(e);
+      // Arkivet kan ha dummyprodukternas gamla slugs ("7"), brief 95.
+      return id === undefined ? undefined : PRODUCTS.find((p) => p.id === currentSlug(id))?.imageUrl;
+    }
+    return searchHits[searches.filter(Boolean).indexOf(e.query)]?.imageUrl;
+  };
   const boundaryId = `${lastOpenedCollection?.id}_${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
 
-  const archiveCards: Card[] = entries.slice(0, MAX_CARDS).map((e) => {
+  const archiveCards: Card[] = shown.map((e) => {
     const isDialog = e.kind === 'dialog';
-    const image = imageFor(e, PRODUCTS);
+    const image = imageFor(e);
     return {
       key: e.id,
       at: e.at,
@@ -98,7 +108,7 @@ export default function ContinueRow() {
   });
 
   const collectionImages = (lastOpenedCollection?.productIds ?? [])
-    .map((id) => PRODUCTS.find((p) => p.id === id)?.imageUrl)
+    .map((id) => PRODUCTS.find((p) => p.id === currentSlug(id))?.imageUrl)
     .filter((u): u is string => !!u)
     .slice(0, 4);
 
@@ -117,7 +127,7 @@ export default function ContinueRow() {
               status="Senast öppnad"
               title={lastOpenedCollection.name}
               titleIcon={typeIcon(lastOpenedCollection.kind === 'wishlist' ? 'gift' : 'folder')}
-              subtitle={countLabel(lastOpenedCollection.productIds.filter((id) => PRODUCTS.some((p) => p.id === id)).length)}
+              subtitle={countLabel(lastOpenedCollection.productIds.filter((id) => PRODUCTS.some((p) => p.id === currentSlug(id))).length)}
               cover={
                 collectionImages.length > 0 ? (
                   <CollectionMosaic images={collectionImages} style={StyleSheet.absoluteFill} />

@@ -2,7 +2,7 @@
 // kortens form (ingen spinner) och ett felläge med "Försök igen".
 // Texterna går att byta här.
 import { Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
-import { makeStyles, typography, spacing, radius } from '../theme';
+import { makeStyles, typography, spacing, radius, editorialCard } from '../theme';
 import Button from './Button';
 
 export const LOAD_ERROR_TITLE = 'Det gick inte att hämta innehållet';
@@ -38,6 +38,36 @@ export function ProductGridPlaceholder({ count = 4, style }: { count?: number; s
           <View style={[styles.block, styles.line, { width: cardWidth * 0.8 }]} />
         </View>
       ))}
+    </View>
+  );
+}
+
+/**
+ * Platshållare för en hylla på Hem medan dess data hämtas (brief 96): rubrikrad
+ * och en rad kort i hyllans kortstorlek, med samma block som övriga skelett.
+ * Varje hylla laddar för sig, så ingen väntar på en gemensam hämtning.
+ */
+export function ShelfPlaceholder({
+  card = editorialCard.portraitSmall,
+  count = 3,
+  round = false,
+  style,
+}: {
+  card?: { width: number; height: number };
+  count?: number;
+  /** Runda kort (cirklarna i "Fler i din stil"). */
+  round?: boolean;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const styles = useStyles();
+  return (
+    <View style={[styles.shelf, style]} accessibilityLabel="Laddar" accessible>
+      <View style={[styles.block, styles.titleLine, styles.shelfTitle]} />
+      <View style={styles.shelfRow}>
+        {Array.from({ length: count }, (_, i) => (
+          <View key={i} style={[styles.block, { width: card.width, height: card.height, borderRadius: round ? radius.full : radius.card }]} />
+        ))}
+      </View>
     </View>
   );
 }
@@ -87,6 +117,20 @@ const useStyles = makeStyles((t) => ({
   },
   block: {
     backgroundColor: t.colors.placeholder,
+  },
+  shelf: {
+    marginTop: spacing.xxl,
+    gap: spacing.md,
+    overflow: 'hidden',
+  },
+  shelfTitle: {
+    width: editorialCard.portraitSmall.width,
+    marginHorizontal: spacing.screenMargin,
+  },
+  shelfRow: {
+    flexDirection: 'row',
+    gap: spacing.gutter,
+    paddingHorizontal: spacing.screenMargin,
   },
   line: {
     height: typography.label.lineHeight,

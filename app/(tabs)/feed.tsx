@@ -1,28 +1,44 @@
 // Följer (brief 59): ett Pinterest-flöde där det man följer och inspiration
 // baserad på det blandas jämnt, i ny slumpad ordning när fliken öppnas och vid
 // pull-to-refresh. Två vyer (masonry och en kolumn), pillar som filtrerar på
-// riktigt (lib/productFilters.ts) och ett tomläge med områden när man inte
-// följer något. Ingen text förklarar varför en produkt visas.
-import { useMemo, useState } from 'react';
-import { RefreshControl, ScrollView, Text, View } from 'react-native';
+// riktigt och ett tomläge med områden när man inte följer något. Ingen text
+// förklarar varför en produkt visas. Brief 96: flödet byggs i databasen
+// (follow_feed) och hämtas sida för sida i den virtualiserade listan.
+import { useEffect, useMemo, useState } from 'react';
+import { RefreshControl, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { makeStyles, useTheme, typography, spacing, touchTarget } from '../../theme';
+import { makeStyles, useTheme, typography, spacing } from '../../theme';
 import { tabBarSpace } from '../../components/CustomTabBar';
 import { useFollowedCollections } from '../../context/FollowedCollectionsContext';
 import { useFollowedPeople } from '../../context/FollowedPeopleContext';
-import ProductListView from '../../components/ProductListView';
+import ProductList from '../../components/ProductList';
 import TabHeader from '../../components/TabHeader';
 import { LoadError, ProductGridPlaceholder } from '../../components/LoadState';
-import { useCatalog } from '../../lib/db/hooks';
+import { useAreas } from '../../lib/db/hooks';
+import { useFollowFeed, type FeedFilter } from '../../lib/db/home';
 import EdgeFade from '../../components/EdgeFade';
 import FilterPills from '../../components/FilterPills';
 import SegmentedIcons from '../../components/SegmentedIcons';
 import AreaGrid from '../../components/AreaGrid';
 import Button from '../../components/Button';
 import { VIEW_MODES, useSessionViewMode } from '../../hooks/useSessionViewMode';
-import { filterOptionsWithAreas, filterProducts } from '../../lib/productFilters';
-import { buildFollowFeed, followsAnything, getFollowedAreas, newFeedSeed } from '../../lib/followFeed';
+import { filterOptionsWithAreas, type ProductFilter } from '../../lib/productFilters';
+import { followsAnything, getFollowedAreas, newFeedSeed } from '../../lib/followFeed';
+
+/** Pillen som filter i follow_feed. */
+function feedFilter(filter: ProductFilter): FeedFilter {
+  switch (filter.kind) {
+    case 'category':
+      return { kind: 'category', category: filter.category };
+    case 'used':
+      return { kind: 'used' };
+    case 'area':
+      return { kind: 'area', area: filter.areaId };
+    default:
+      return { kind: 'all' };
+  }
+}
 
 export default function FeedScreen() {
   const insets = useSafeAreaInsets();
@@ -32,9 +48,7 @@ export default function FeedScreen() {
   const { followedCollectionIds } = useFollowedCollections();
   const { followedPeopleIds } = useFollowedPeople();
 
-  // Vyvalet hålls under sessionen och delas med produktlistorna (brief 77).
   const [viewMode, setViewMode] = useSessionViewMode();
-  // Ny blandning när fliken öppnas från ingenting (montering) och vid pull-to-refresh.
   const [seed, setSeed] = useState(newFeedSeed);
   const [refreshing, setRefreshing] = useState(false);
   const [selected, setSelected] = useState('Alla');
@@ -43,71 +57,77 @@ export default function FeedScreen() {
     () => ({ followedKeys: followedCollectionIds, followedPeopleIds }),
     [followedCollectionIds, followedPeopleIds],
   );
-  // Katalogen från Supabase (brief 87): flödet blandar det följda med inspiration ur hela katalogen.
-  const catalogQuery = useCatalog();
-  const catalog = catalogQuery.data;
+  const areas = useAreas().data;
   const options = useMemo(
-    () => filterOptionsWithAreas(getFollowedAreas(followedCollectionIds, catalog?.areas ?? [])),
-    [followedCollectionIds, catalog],
+    () => filterOptionsWithAreas(getFollowedAreas(followedCollectionIds, areas ?? [])),
+    [followedCollectionIds, areas],
   );
-  // Slutar man följa området som är valt går pillen tillbaka till Alla.
   const option = options.find((o) => o.label === selected) ?? options[0];
-  const feed = useMemo(() => (catalog ? buildFollowFeed(follow, seed, catalog) : []), [follow, seed, catalog]);
-  const shown = useMemo(
-    () => (catalog ? filterProducts(feed, option.filter, catalog.areas, catalog.offers) : []),
-    [feed, option, catalog],
+  const empty = !followsAnything(follow);
+
+  // Flödet sida för sida ur databasen (follow_feed, brief 96), i samma
+  // blandning som förut för samma frö. Ingen gräns: fler laddas vid scroll.
+  const params = useMemo(
+    () => ({ keys: followedCollectionIds, people: followedPeopleIds, seed, filter: feedFilter(option.filter) }),
+    [followedCollectionIds, followedPeopleIds, seed, option],
+  );
+  const feed = useFollowFeed(params, !empty);
+
+  // Pull-to-refresh (som Pinterest): nytt frö, och flödet hämtas om från
+  // databasen så att nyinlästa produkter kommer med i den nya blandningen.
+  const refresh = () => {
+    setRefreshing(true);
+    setSeed(newFeedSeed());
+  };
+  useEffect(() => {
+    if (refreshing && !feed.isPlaceholderData && !feed.isFetching) setRefreshing(false);
+  }, [refreshing, feed.isPlaceholderData, feed.isFetching]);
+
+  const header = (
+    <View style={{ paddingTop: insets.top }}>
+      {/* Rubrikraden på samma plats som de andra flikarna (brief 83). */}
+      <TabHeader
+        title="Följer"
+        right={empty ? null : <SegmentedIcons items={VIEW_MODES} selected={viewMode} onSelect={setViewMode} />}
+        style={styles.header}
+      />
+      {empty ? (
+        <EmptyFollow onAllAreas={() => router.push('/areas')} />
+      ) : (
+        <FilterPills
+          items={options.map((o) => o.label)}
+          selected={option.label}
+          onSelect={setSelected}
+          style={styles.pills}
+        />
+      )}
+    </View>
   );
 
-  // Pull-to-refresh: hämtar katalogen på nytt (t.ex. ändrade priser) och blandar om.
-  const refresh = async () => {
-    setRefreshing(true);
-    await catalogQuery.refetch();
-    setSeed(newFeedSeed());
-    setRefreshing(false);
-  };
-
-  const empty = !followsAnything(follow);
+  const listEmpty = empty ? null : feed.isPending ? (
+    <ProductGridPlaceholder />
+  ) : feed.isError && !feed.data ? (
+    <LoadError onRetry={() => feed.refetch()} />
+  ) : (
+    <Text style={styles.noHits}>Inget här just nu.</Text>
+  );
 
   return (
     <View style={styles.container}>
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingTop: insets.top, paddingBottom: tabBarSpace(insets.bottom) }}
+      <ProductList
+        items={empty ? [] : (feed.items ?? [])}
+        viewMode={viewMode}
+        header={header}
+        empty={listEmpty}
+        // Pillbyte: föregående blandning tonas ned medan den nya hämtas (inte vid pull-to-refresh).
+        refreshing={feed.isPlaceholderData && !refreshing}
+        loadingMore={feed.isFetchingNextPage}
+        fetchMore={feed.hasNextPage && !feed.isFetchingNextPage ? () => void feed.fetchNextPage() : undefined}
+        contentBottom={tabBarSpace(insets.bottom)}
         refreshControl={
-          empty ? undefined : (
-            <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.textSecondary} />
-          )
+          empty ? undefined : <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.textSecondary} />
         }
-      >
-        {/* Rubrikraden på samma plats som de andra flikarna (brief 83). */}
-        <TabHeader
-          title="Följer"
-          right={empty ? null : <SegmentedIcons items={VIEW_MODES} selected={viewMode} onSelect={setViewMode} />}
-          style={styles.header}
-        />
-
-        {empty ? (
-          <EmptyFollow onAllAreas={() => router.push('/areas')} />
-        ) : catalogQuery.isLoading ? (
-          <ProductGridPlaceholder />
-        ) : catalogQuery.isError && !catalog ? (
-          <LoadError onRetry={() => catalogQuery.refetch()} />
-        ) : (
-          <>
-            <FilterPills
-              items={options.map((o) => o.label)}
-              selected={option.label}
-              onSelect={setSelected}
-              style={styles.pills}
-            />
-            {shown.length === 0 ? (
-              <Text style={styles.noHits}>Inget här just nu.</Text>
-            ) : (
-              <ProductListView products={shown} viewMode={viewMode} />
-            )}
-          </>
-        )}
-      </ScrollView>
+      />
       {/* Mjuk kant mot statusfältet (brief 82). */}
       <EdgeFade position="top" />
     </View>

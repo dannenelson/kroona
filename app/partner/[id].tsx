@@ -92,8 +92,6 @@ export default function PartnerScreen() {
       ? (getRetailerCoverImage(retailer.id, {
           retailers: retailersQuery.data,
           collections: collectionsQuery.data.collections,
-          products: [],
-          offers: [],
         }) ?? firstPage.items?.[0]?.imageUrl)
       : undefined;
 

@@ -1,10 +1,12 @@
 import { useMemo } from 'react';
 import { View, ScrollView, StyleSheet } from 'react-native';
 import { spacing } from '../theme';
-import { useCatalog } from '../lib/db/hooks';
+import { useCollections, useRetailers } from '../lib/db/hooks';
+import { useStyleBrands } from '../lib/db/home';
+import { ShelfPlaceholder } from './LoadState';
 import { useFollowedCollections } from '../context/FollowedCollectionsContext';
 import SectionTitle from './SectionTitle';
-import ProfileCard from './ProfileCard';
+import ProfileCard, { PROFILE_CARD_SIZE } from './ProfileCard';
 
 const TITLE = 'Fler varumärken i din stil';
 
@@ -20,54 +22,35 @@ export type BrandTile = { brand: string; count: number };
  * Varumärken i användarens stil som användaren inte redan följer, flest
  * matchande produkter först. Används också av "Fler i din stil" på Hem (brief 43).
  */
-export function useDiscoverBrandTiles(): BrandTile[] {
+export function useDiscoverBrandTiles(): { tiles: BrandTile[]; loading: boolean } {
   const { followedCollectionIds } = useFollowedCollections();
-  const catalog = useCatalog().data;
-
-  return useMemo<BrandTile[]>(() => {
-    if (!catalog) return [];
-    const COLLECTIONS = catalog.collections;
-    const PRODUCTS = catalog.products;
-    const followedStyleValues = COLLECTIONS.filter(
-      (c) => c.filter.type === 'style' && followedCollectionIds.includes(c.id)
-    ).map((c) => (c.filter as { type: 'style'; value: string }).value);
-
-    // Ingen följd stilsamling -> ingen bas att räkna "varumärken inom din
-    // stil" ifrån. Döljs helt (ingen statisk fallback) — för smalt
-    // use-case för att motivera en.
-    if (followedStyleValues.length === 0) return [];
-
-    const followedBrandValues = new Set(
-      COLLECTIONS.filter(
-        (c) => c.filter.type === 'brand' && followedCollectionIds.includes(c.id)
-      ).map((c) => (c.filter as { type: 'brand'; value: string }).value)
-    );
-
-    // Grupperat per varumärke (inte per stil) så att ett varumärke som
-    // förekommer i flera följda stilar bara visas en gång, med summerat
-    // antal och bilden från första träffen som representativ bild.
-    const byBrand = new Map<string, BrandTile>();
-    for (const product of PRODUCTS) {
-      if (!followedStyleValues.includes(product.style)) continue;
-      if (followedBrandValues.has(product.brand)) continue;
-      const existing = byBrand.get(product.brand);
-      if (existing) {
-        existing.count += 1;
-      } else {
-        byBrand.set(product.brand, { brand: product.brand, count: 1 });
-      }
-    }
-
-    return Array.from(byBrand.values())
-      .sort((a, b) => b.count - a.count)
-      .slice(0, MAX_TILES);
-  }, [followedCollectionIds, catalog]);
+  const collectionsQuery = useCollections();
+  const COLLECTIONS = useMemo(() => collectionsQuery.data?.collections ?? [], [collectionsQuery.data]);
+  const followedStyleValues = useMemo(
+    () =>
+      COLLECTIONS.filter((c) => c.filter.type === 'style' && followedCollectionIds.includes(c.id)).map(
+        (c) => (c.filter as { type: 'style'; value: string }).value,
+      ),
+    [COLLECTIONS, followedCollectionIds],
+  );
+  const followedBrandValues = useMemo(
+    () =>
+      COLLECTIONS.filter((c) => c.filter.type === 'brand' && followedCollectionIds.includes(c.id)).map(
+        (c) => (c.filter as { type: 'brand'; value: string }).value,
+      ),
+    [COLLECTIONS, followedCollectionIds],
+  );
+  // Antal per varumärke räknas i databasen (brief 96), flest först.
+  const query = useStyleBrands(followedStyleValues, followedBrandValues, MAX_TILES);
+  const tiles = followedStyleValues.length === 0 ? [] : (query.data ?? []);
+  return { tiles, loading: collectionsQuery.isPending || (followedStyleValues.length > 0 && query.isPending) };
 }
 
 export default function DiscoverBrandsRow() {
-  const tiles = useDiscoverBrandTiles();
-  const RETAILERS = useCatalog().data?.retailers ?? [];
+  const { tiles, loading } = useDiscoverBrandTiles();
+  const RETAILERS = useRetailers().data ?? [];
 
+  if (loading) return <ShelfPlaceholder card={{ width: PROFILE_CARD_SIZE, height: PROFILE_CARD_SIZE }} round count={4} />;
   if (tiles.length === 0) return null;
 
   return (
