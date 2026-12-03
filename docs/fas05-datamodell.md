@@ -133,13 +133,22 @@ Den kanoniska posten: varan oberoende av var den säljs. Har varken pris eller s
 | grupp-id från källan | Flödets id för att knyta ihop varianterna (item_group_id). Används vid matchning (1b) | 0.5 |
 | status | `aktiv` · `dold` · `sammanslagen` (pekar då på den produkt den slogs ihop med) | 0.5 (status), sammanslagning Fas 1 |
 
+**Modell** — *0.5 (beslut 2026-12-03)*
+Produkter som är samma modell i olika färger (eller klädslar). Varje färg är en egen produkt med egna bilder, varianter (storlekar) och erbjudanden, och ett eget kort i listor och sökningar. Modellen kopplar ihop dem, så att Produktdetalj kan visa "Finns även i" (designtråden).
+
+| Fält | Kommentar | Fas |
+|---|---|---|
+| id, varumärke, namn | Namnet utan färg ("Soffbord Lund") | 0.5 |
+| produkter | Produkten pekar på högst en modell (`model_id`, valfri) | 0.5 |
+| hur kopplingen kom till | `auto` (samma källa, regel 4b) · `admin` (beslut i kön) | 0.5 |
+
 **Variant** — *0.5*
 
 | Fält | Kommentar | Fas |
 |---|---|---|
 | id, produkt | | 0.5 |
 | storlek, storlekssystem | T.ex. M, EU. Tomt för möbler (`standard`) | 0.5 |
-| färg | | 0.5 |
+| färg | Färgen på produkten (en färg per produkt sedan beslutet 2026-12-03 om modeller; flödets färg sparas på varianten) | 0.5 |
 | EAN/GTIN | Valfritt. Det säkraste sättet att matcha samma vara hos flera säljare (1b) | 0.5 |
 | egen bild | Valfri, t.ex. när färgen skiljer | 0.5 |
 
@@ -341,8 +350,9 @@ Reglerna prövas i den här ordningen. Den första som träffar gäller.
 | 2 | Samma EAN/GTIN på en variant | Samma produkt, automatiskt | 0.5 |
 | 3 | Samma varumärke och samma artikelnummer (MPN) | Samma produkt, automatiskt | 0.5 |
 | 4 | Grupp-id från samma källa | Varianterna samlas under samma produkt | 0.5 |
+| 4b | Samma källa, samma varumärke och samma namn (efter rensning), men annan färg | Ny produkt, **kopplad till samma modell** som den befintliga. Ingen kö (beslut 2026-12-03) | 0.5 |
 | 5 | Inget av ovan, och raden kommer från **varumärkets ägare** eller ett **varumärke bara den här säljaren har** (t.ex. Nordic Nests egna märken) | Ny produkt. Ingen kö behövs. | 0.5 |
-| 6 | Inget av ovan, och samma varumärke finns redan från en annan källa | Ny produkt **plus ett förslag i matchningskön** | 0.5 (förslagen skapas), kö-gränssnitt Fas 1 |
+| 6 | Inget av ovan, och samma varumärke finns redan från en annan källa | Ny produkt **plus ett förslag i matchningskön**: antingen "samma produkt" (slå ihop) eller "samma modell, annan färg" (koppla till modellen) | 0.5 (förslagen skapas), kö-gränssnitt Fas 1 |
 
 **Matchningskön** — *Förbereds (tabell och förslag i 0.5, gränssnitt Fas 1)*
 Ett förslag består av den nya produkten, en eller flera kandidater och en enkel likhetspoäng (varumärke, namn, färg, kategori, pris; senare bildlikhet). Kroona-admin väljer:
@@ -386,6 +396,9 @@ Den påhittade testbutikens fil bör innehålla minst:
 
 1. **Sellpy:** A. Bara annonser som matchar en befintlig produkt visas. B prövas igen när Sellpys flöde är läst.
 2. **Omatchade produkter visas direkt** som egna produkter medan förslaget väntar i kön. Tillfälliga dubbletter accepteras.
+
+### Beslut (Daniel, 2026-12-03): färger
+3. **Varje färg är en egen produkt, och färgerna hör ihop som en modell** (alternativ D). I listor och sökningar har varje färg ett eget kort, så "soffbord vitt" ger det vita och "soffbord svart" det svarta. Produktdetalj visar de andra färgerna ("Finns även i", utformas i designtråden). Pris och lager följer varje färg och säljare. Storlek är fortsatt en variant inom produkten. Inom samma källa kopplas färgerna automatiskt (regel 4b); mellan källor föreslås kopplingen i kön. Ersätter tanken i 1a att färg alltid är en variant. *Senare tillval:* listor kan visa en färg per modell, utan att datan ändras.
 
 ---
 
