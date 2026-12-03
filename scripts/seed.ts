@@ -24,6 +24,9 @@ import { CATEGORIES } from '../data/categories';
 import { CATEGORY_TREE, RENAMED_CATEGORIES, categorySlug as treeSlug, type CategoryNode } from '../data/categoryTree';
 import { ALL_COLLECTIONS } from '../data/collections';
 import { FEED_ORGANIZATIONS, FEED_SOURCES } from '../data/feedSources';
+import { CATEGORY_TYPE } from '../data/categoryTypes';
+import { PRODUCT_SLUGS } from '../data/productSlugs';
+import { SEARCH_STOPWORDS, SEARCH_SYNONYMS } from '../data/searchSynonyms';
 import { COLLECTION_LOGOS, RETAILER_LOGOS } from '../data/logos';
 import type { CatalogProduct, Offer } from '../types/catalog';
 import type { FurnitureType } from '../types/product';
@@ -248,6 +251,7 @@ async function main() {
         parent_id: parent ? categoryId.get(parent) : null,
         position,
         image_url: image ? await categoryImage(image, slug) : null,
+        app_type: CATEGORY_TYPE[slug] ?? null,
       });
       for (const g of node.google ?? []) googleRows.push({ slug, google_id: g });
     }
@@ -273,16 +277,26 @@ async function main() {
   // first_seen_at sätts bara när produkten skapas, aldrig när en befintlig
   // uppdateras (då skulle "Nyhet" flytta sig vid varje körning). Befintliga
   // upsertas därför utan kolumnen, så att databasens värde står kvar.
+  //
+  // Läsbara slugs (brief 95): data/ har id 1–20, databasen har slugen ur
+  // data/productSlugs.ts. En produkt som fortfarande har det gamla id:t som
+  // slug byter namn här, och det gamla id:t leder vidare (product_slug_redirects).
+  const slugOf = (id: string) => PRODUCT_SLUGS[id] ?? id;
+  for (const p of CATALOG) {
+    if (slugOf(p.id) !== p.id) {
+      check('byt till läsbar slug', await db.from('products').update({ slug: slugOf(p.id) }).eq('slug', p.id));
+    }
+  }
   const existingSlugs = new Set(
     (
       check(
         'läs befintliga produkter',
-        await db.from('products').select('slug').in('slug', CATALOG.map((p) => p.id)),
+        await db.from('products').select('slug').in('slug', CATALOG.map((p) => slugOf(p.id))),
       ) as { slug: string }[]
     ).map((r) => r.slug),
   );
   const productRow = (p: CatalogProduct): Row => ({
-    slug: p.id,
+    slug: slugOf(p.id),
     name: p.name,
     brand_id: brandIdByName.get(p.brand),
     category_id: categoryId.get(categorySlug(p)),
@@ -300,17 +314,26 @@ async function main() {
     status: 'active',
     merged_into_id: null,
   });
-  const productId = new Map([
+  const productIdBySlug = new Map([
     ...(await upsert(
       'products',
-      CATALOG.filter((p) => !existingSlugs.has(p.id)).map((p) => ({
+      CATALOG.filter((p) => !existingSlugs.has(slugOf(p.id))).map((p) => ({
         ...productRow(p),
         // Nyhet räknas fram: isNewArrival → först sedd nu, övriga för 60 dagar sedan.
         first_seen_at: new Date(p.isNewArrival ? now : now - 60 * DAY).toISOString(),
       })),
     )),
-    ...(await upsert('products', CATALOG.filter((p) => existingSlugs.has(p.id)).map(productRow))),
+    ...(await upsert('products', CATALOG.filter((p) => existingSlugs.has(slugOf(p.id))).map(productRow))),
   ]);
+  /** data-id (1–20) → produktens id i databasen. */
+  const productId = new Map(CATALOG.map((p) => [p.id, productIdBySlug.get(slugOf(p.id))!]));
+  check(
+    'upsert product_slug_redirects',
+    await db.from('product_slug_redirects').upsert(
+      CATALOG.filter((p) => slugOf(p.id) !== p.id).map((p) => ({ old_slug: p.id, product_id: productId.get(p.id) })),
+      { onConflict: 'old_slug' },
+    ),
+  );
 
   check(
     'upsert product_images',
@@ -497,7 +520,7 @@ async function main() {
       commercial_mode: o.commercialMode,
       description: o.description,
       initial: o.initial,
-      status: 'active',
+      status: o.hidden ? 'hidden' : 'active',
     })),
   );
   const sourceId = await upsert(
@@ -529,6 +552,23 @@ async function main() {
     await replace('category_mappings', 'source_id', [sourceId.get(src.slug)!], rows);
   }
 
+  // Testbutikens eget varumärke skapas av inläsningen; det döljs som butiken (brief 95).
+  check(
+    'dölj Testbutikens varumärken',
+    await db.from('brands').update({ status: 'hidden' }).in('slug', FEED_ORGANIZATIONS.flatMap((o) => o.hiddenBrands ?? [])),
+  );
+
+  // --- Sökningens synonymer och stoppord (brief 95) --------------------------
+  check('töm search_synonyms', await db.from('search_synonyms').delete().neq('word', ''));
+  check(
+    'search_synonyms',
+    await db.from('search_synonyms').insert(
+      Object.entries(SEARCH_SYNONYMS).flatMap(([word, alts]) => [...new Set(alts)].map((alt) => ({ word, alt }))),
+    ),
+  );
+  check('töm search_stopwords', await db.from('search_stopwords').delete().neq('word', ''));
+  check('search_stopwords', await db.from('search_stopwords').insert([...SEARCH_STOPWORDS].map((word) => ({ word }))));
+
   // --- Gamla kategorier (före brief 94) ------------------------------------
   // Produkter och områden pekar nu på de nya (stol → stolar, soffa → soffor,
   // förvaring → forvaring, matta → mattor); de gamla tas bort.
@@ -536,6 +576,9 @@ async function main() {
     'ta bort gamla kategorier',
     await db.from('categories').delete().in('slug', Object.keys(RENAMED_CATEGORIES)),
   );
+
+  // Listmotorns förberäkning (brief 95).
+  check('refresh_product_list', await db.rpc('refresh_product_list'));
 
   console.log(
     `Klart: ${orgId.size} organisationer, ${brandId.size} varumärken, ${productId.size} produkter, ` +

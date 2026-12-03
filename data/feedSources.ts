@@ -10,6 +10,10 @@ export type FeedOrganization = {
   commercialMode: 'network' | 'direct';
   initial: string;
   description: string;
+  /** Dold i appen (brief 95): butiken, dess erbjudanden och produkter som bara den säljer. */
+  hidden?: boolean;
+  /** Varumärken (slug) som inläsningen skapar och som ska döljas med butiken. */
+  hiddenBrands?: string[];
 };
 
 export type FeedSource = {
@@ -42,6 +46,8 @@ export const FEED_ORGANIZATIONS: FeedOrganization[] = [
     commercialMode: 'direct',
     initial: 'T',
     description: 'Påhittad butik för test av inläsningen (demo).',
+    hidden: true,
+    hiddenBrands: ['testbutikens-egna'],
   },
 ];
 

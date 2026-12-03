@@ -435,12 +435,34 @@ async function downloadImages(db: SupabaseClient, source: Source, run: Run) {
     "läs bildkön",
   ) as unknown as { product_id: string; position: number; source_url: string; product: { slug: string } | null }[];
   if (queue.length === 0) {
+    // Listmotorn får de nya bilderna (brief 95; import_finish uppdaterade före bildfasen).
+    must(await db.rpc("refresh_product_list"), "uppdatera listmotorn");
     await setRun(db, run.id, { phase: "done", status: "succeeded", finished_at: new Date().toISOString() });
     return;
   }
   let done = 0;
   for (const item of queue) {
     try {
+      // Samma bild finns redan på en annan produkt (brief 95): filen återanvänds.
+      const existing = must(
+        await db.from("product_images").select("url").eq("source_url", item.source_url).limit(1),
+        "sök bilden",
+      ) as { url: string }[];
+      if (existing.length > 0) {
+        must(
+          await db.from("product_images").upsert(
+            { product_id: item.product_id, url: existing[0].url, position: item.position, source_url: item.source_url },
+            { onConflict: "product_id,position" },
+          ),
+          "spara bilden",
+        );
+        done++;
+        must(
+          await db.from("import_image_queue").delete().eq("product_id", item.product_id).eq("position", item.position),
+          "töm bildkön",
+        );
+        continue;
+      }
       const res = await fetch(item.source_url);
       if (!res.ok) throw new Error(`bild ${res.status}`);
       const bytes = new Uint8Array(await res.arrayBuffer());

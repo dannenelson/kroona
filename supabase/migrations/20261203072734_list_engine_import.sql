@@ -1,0 +1,216 @@
+-- Brief 95: inläsningen och listmotorn.
+-- - Nyhet: produkter som kommer med i källans första inläsning får initial_load
+--   och blir inte Nyhet.
+-- - Samma bild på flera produkter: kön tar med bilden även när adressen redan
+--   finns på en annan produkt; bildfasen återanvänder då filen.
+-- - Listmotorns förberäkning uppdateras när en körning är klar.
+
+create or replace function public.import_apply(p_run uuid, p_rows jsonb)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+set statement_timeout = '120s'
+as $$
+declare
+  v_source uuid;
+  v_org uuid;
+  v_images integer;
+  r jsonb;
+  v_brand uuid;
+  v_product uuid;
+  v_variant uuid;
+  v_offer uuid;
+  v_new_products integer := 0;
+  v_new_offers integer := 0;
+  v_updated integer := 0;
+  v_queue integer := 0;
+  v_size text;
+  v_color text;
+  v_gtin text;
+  v_mpn text;
+  v_price integer;
+  v_original integer;
+  v_img text;
+  v_pos integer;
+  v_initial boolean;
+begin
+  select r2.source_id, s.organization_id, coalesce((s.selection->>'images_per_product')::integer, 2)
+  into v_source, v_org, v_images
+  from public.import_runs r2 join public.sources s on s.id = r2.source_id
+  where r2.id = p_run;
+  -- Första inläsningen från källan (brief 95): produkterna blir inte Nyhet.
+  v_initial := not exists (
+    select 1 from public.import_runs x where x.source_id = v_source and x.status = 'succeeded' and x.id <> p_run
+  );
+
+  for r in select * from jsonb_array_elements(p_rows) loop
+    v_size := nullif(r->>'size', '');
+    v_color := nullif(r->>'color', '');
+    v_gtin := nullif(r->>'gtin', '');
+    v_mpn := nullif(r->>'mpn', '');
+    v_price := (r->>'price_minor')::integer;
+    v_original := nullif(r->>'original_price_minor', '')::integer;
+    if v_original is not null and v_original <= v_price then
+      v_original := null;
+    end if;
+    v_product := null;
+    v_variant := null;
+    v_offer := null;
+
+    -- Varumärke: namn eller alias (gemener, utan mellanslag), annars ett oägt.
+    select b.id into v_brand from public.brands b
+    where private.brand_key(b.name) = private.brand_key(r->>'brand')
+       or private.brand_key(r->>'brand') = any (select private.brand_key(a) from unnest(b.aliases) a)
+    limit 1;
+    if v_brand is null then
+      insert into public.brands (slug, name)
+      values (private.free_slug(nullif(r->>'brand_slug', ''), 'brands'), r->>'brand')
+      returning id into v_brand;
+    end if;
+
+    -- Regel 1.
+    select o.id, o.product_id, o.variant_id into v_offer, v_product, v_variant
+    from public.offers o where o.source_id = v_source and o.seller_item_id = r->>'seller_item_id';
+
+    -- Regel 2.
+    if v_product is null and v_gtin is not null then
+      select v.product_id, v.id into v_product, v_variant from public.variants v where v.ean = v_gtin;
+    end if;
+
+    -- Regel 3.
+    if v_product is null and v_mpn is not null then
+      select v.product_id, v.id into v_product, v_variant
+      from public.variants v join public.products p on p.id = v.product_id
+      where v.mpn = v_mpn and p.brand_id = v_brand
+      limit 1;
+    end if;
+
+    -- Regel 4.
+    if v_product is null then
+      select ps.product_id into v_product
+      from public.product_sources ps where ps.source_id = v_source and ps.source_group_id = r->>'group_id';
+    end if;
+
+    -- Regel 5 (och räkningen för regel 6).
+    if v_product is null then
+      if exists (
+        select 1 from public.products p where p.brand_id = v_brand and lower(p.name) = lower(r->>'name')
+      ) then
+        v_queue := v_queue + 1;
+      end if;
+      insert into public.products (slug, name, brand_id, category_id, description, material, first_seen_at, initial_load)
+      values (
+        private.free_slug(r->>'slug_base', 'products'),
+        r->>'name',
+        v_brand,
+        (r->>'category_id')::uuid,
+        nullif(r->>'description', ''),
+        nullif(r->>'material', ''),
+        now(),
+        v_initial
+      )
+      returning id into v_product;
+      v_new_products := v_new_products + 1;
+      -- Bilderna köas (de första images_per_product i filens ordning).
+      v_pos := 0;
+      for v_img in select jsonb_array_elements_text(r->'images') loop
+        exit when v_pos >= v_images;
+        -- Samma bild kan finnas på en annan produkt (brief 95): bildfasen återanvänder filen.
+        if not exists (select 1 from public.product_images i where i.product_id = v_product and i.source_url = v_img) then
+          insert into public.import_image_queue (product_id, position, source_url, source_id)
+          values (v_product, v_pos, v_img, v_source)
+          on conflict do nothing;
+        end if;
+        v_pos := v_pos + 1;
+      end loop;
+    end if;
+
+    -- Gruppen från den här källan pekar på produkten (även vid regel 1–3).
+    insert into public.product_sources (source_id, source_group_id, product_id)
+    values (v_source, r->>'group_id', v_product)
+    on conflict do nothing;
+
+    -- Varianten: befintlig (regel 1–3), samma storlek och färg, eller ny.
+    if v_variant is null then
+      select v.id into v_variant from public.variants v
+      where v.product_id = v_product and v.size is not distinct from v_size and v.color is not distinct from v_color;
+    end if;
+    if v_variant is null then
+      insert into public.variants (product_id, size, color, ean, mpn)
+      values (
+        v_product, v_size, v_color,
+        case when exists (select 1 from public.variants x where x.ean = v_gtin) then null else v_gtin end,
+        v_mpn
+      )
+      returning id into v_variant;
+    end if;
+
+    -- Erbjudandet.
+    if v_offer is not null then
+      update public.offers set
+        product_id = v_product,
+        variant_id = v_variant,
+        price_minor = v_price,
+        original_price_minor = v_original,
+        currency = coalesce(nullif(r->>'currency', ''), 'SEK'),
+        stock = 'in_stock',
+        shipping = nullif(r->>'shipping', ''),
+        url = r->>'url',
+        merchant_url = nullif(r->>'merchant_url', ''),
+        last_seen_at = now(),
+        status = 'active'
+      where id = v_offer;
+      v_updated := v_updated + 1;
+    else
+      insert into public.offers (
+        product_id, variant_id, seller_organization_id, seller_item_id, source_id, condition_type,
+        price_minor, original_price_minor, currency, stock, shipping, url, merchant_url, last_seen_at, status
+      ) values (
+        v_product, v_variant, v_org, r->>'seller_item_id', v_source, 'new',
+        v_price, v_original, coalesce(nullif(r->>'currency', ''), 'SEK'), 'in_stock',
+        nullif(r->>'shipping', ''), r->>'url', nullif(r->>'merchant_url', ''), now(), 'active'
+      );
+      v_new_offers := v_new_offers + 1;
+    end if;
+  end loop;
+
+  update public.import_runs set
+    new_products = new_products + v_new_products,
+    new_offers = new_offers + v_new_offers,
+    updated_offers = updated_offers + v_updated,
+    would_queue = would_queue + v_queue
+  where id = p_run;
+end;
+$$;
+
+create or replace function public.import_finish(p_run uuid)
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+set statement_timeout = '120s'
+as $$
+declare
+  v_source uuid;
+  v_started timestamptz;
+  v_expired integer;
+begin
+  select source_id, started_at into v_source, v_started from public.import_runs where id = p_run;
+  with gone as (
+    update public.offers set status = 'expired'
+    where source_id = v_source and status = 'active' and last_seen_at < v_started
+    returning 1
+  )
+  select count(*) into v_expired from gone;
+  update public.import_runs set expired_offers = v_expired where id = p_run;
+  update public.sources set last_run_at = now() where id = v_source;
+  delete from public.import_staging where run_id = p_run;
+  -- Listmotorns förberäkning (brief 95).
+  perform public.refresh_product_list();
+  return v_expired;
+end;
+$$;
+
+revoke all on function public.import_apply(uuid, jsonb), public.import_finish(uuid) from public, anon, authenticated;
+grant execute on function public.import_apply(uuid, jsonb), public.import_finish(uuid) to service_role;

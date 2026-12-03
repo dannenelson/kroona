@@ -9,6 +9,7 @@ import { Client } from 'pg';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { dbConfig, env } from './lib/env';
 import { TEST_DOMAIN } from './lib/fixtures';
+import { checkListEngine } from './verify-list';
 
 /**
  * Facit från inventeringen av data/ (brief 86). Varianter: en per kombination
@@ -516,6 +517,10 @@ async function main() {
     // --- Radera konto (brief 90) ----------------------------------------------
     console.log('\nRadera konto (brief 90)');
     await checkDeleteAccount(admin, productId);
+
+    // --- Listmotorn (brief 95) --------------------------------------------------
+    console.log('\nListmotorn (brief 95)');
+    await checkListEngine(pg, report);
 
     // --- Constraints (i en transaktion som rullas tillbaka) ------------------
     console.log('\nConstraints');
