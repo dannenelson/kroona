@@ -2,7 +2,7 @@
 
 **Mål:** Produkter som är samma modell i olika färger kopplas ihop, och produkter från olika källor som kan vara samma vara hamnar som förslag i en matchningskö som Kroona-admin kan besluta om. Inget syns ännu i appen utöver att sammanslagna produkter leder vidare.
 
-**Fas:** 0.5, steg D3 (del 1 av 2). Del 2 är **brief 100**: fältkällor, rangordning mellan källor och låsta fält. Gränssnittet för kön kommer i portalen (D4); i 0.5 används SQL-funktioner via Supabase Studio.
+**Fas:** 0.5, steg D3 (del 1 av 2). Del 2 är **brief 101**: fältkällor, rangordning mellan källor och låsta fält. Gränssnittet för kön kommer i portalen (D4); i 0.5 används SQL-funktioner via Supabase Studio.
 
 ---
 
@@ -61,7 +61,7 @@
 
 ## Gör INTE
 
-- Fältkällor, rangordning mellan källor och låsta fält. Det är brief 100.
+- Fältkällor, rangordning mellan källor och låsta fält. Det är brief 101.
 - Gränssnitt för kön i appen eller portalen (D4).
 - "Finns även i" eller annan ändring av Produktdetalj än vidareledningen. Det utformas i designtråden.
 - Slå ihop produkter automatiskt mellan olika källor utan EAN eller MPN.
