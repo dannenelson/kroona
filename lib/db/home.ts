@@ -7,7 +7,6 @@ import { useMemo } from 'react';
 import { keepPreviousData, useInfiniteQuery, useQueries, useQuery } from '@tanstack/react-query';
 import { supabase } from '../supabase';
 import { fetchListPage, PAGE_SIZE, type CardItem, type ListPage } from './list';
-import { fetchProducts } from './queries';
 import { EMPTY_FILTER_STATE } from '../productFilters';
 import type { MixSignal } from '../personalizationSignals';
 
@@ -112,19 +111,6 @@ export function useFollowFeed(params: FeedParams, enabled = true) {
   return { ...query, items, total: query.data?.pages[0]?.total };
 }
 
-/** Hur många produkter dialogens systemprompt tar med (lib/kroonaSystemPrompt.ts). */
-const DIALOG_PRODUCTS = 120;
-
-/**
- * TEMP brief 97: dialogen får de 120 första produkterna i katalogordning (som
- * systemprompten tog förut), tills den söker i databasen själv.
- */
-export function useDialogCatalog() {
-  return useQuery({
-    queryKey: ['products', { limit: DIALOG_PRODUCTS }],
-    queryFn: () => fetchProducts({ limit: DIALOG_PRODUCTS }),
-  });
-}
 
 /** Varumärken bland produkter i stilarna, utom de givna: flest först (useDiscoverBrandTiles). */
 export function useStyleBrands(styles: readonly string[], excludeBrands: readonly string[], limit = 6) {

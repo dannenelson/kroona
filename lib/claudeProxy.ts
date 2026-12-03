@@ -3,7 +3,9 @@
 // Dialogens anrop till Claude går via Supabase Edge Function `claude-proxy`
 // (Fas 0.5 steg A, brief 76). Anthropic-nyckeln finns bara som secret hos
 // Supabase, aldrig i appen. Servern bestämmer modell och max_tokens och släpper
-// bara verktyget show_products.
+// bara verktygen search_products och show_products. Sedan brief 98 kör proxyn
+// sökningarna själv (mot listmotorn) och svarar först när modellen är klar:
+// ett användarmeddelande är ett anrop härifrån, med text och eventuella kort.
 //
 // Sedan brief 88 skickas användarens JWT (anonymt eller inloggat konto), och
 // proxyn har ett tak per användare och dygn (429 över taket).
@@ -32,7 +34,7 @@ export interface AskClaudeOptions {
   messages: ClaudeMessage[];
   system: string;
   maxTokens?: number;
-  /** Verktygsdefinitioner, t.ex. SHOW_PRODUCTS_TOOL från kroonaSystemPrompt.ts */
+  /** Verktygsdefinitioner, DIALOG_TOOLS från kroonaSystemPrompt.ts */
   tools?: unknown[];
 }
 

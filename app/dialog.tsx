@@ -21,10 +21,11 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { makeStyles, useTheme, typography, fonts, spacing, radius, iconSize, touchTarget } from '../theme';
-import { useDialogCatalog } from '../lib/db/home';
+import { useProductsBySlugs } from '../lib/db/hooks';
+import { cardImage } from '../lib/catalog';
 import { Product } from '../types/product';
 import { askClaude, ClaudeMessage, DAILY_LIMIT_TEXT, DailyLimitError } from '../lib/claudeProxy';
-import { buildHittaSystemPrompt, SHOW_PRODUCTS_TOOL } from '../lib/kroonaSystemPrompt';
+import { buildHittaSystemPrompt, DIALOG_TOOLS } from '../lib/kroonaSystemPrompt';
 import ProductGrid from '../components/ProductGrid';
 import TopBar from '../components/TopBar';
 import Pill from '../components/Pill';
@@ -59,7 +60,9 @@ function resolveProducts(ids: string[] | undefined, PRODUCTS: readonly Product[]
   return ids
     // Arkivet kan ha dummyprodukternas gamla slugs ("7"), brief 95.
     .map((id) => PRODUCTS.find((p) => p.id === currentSlug(id)))
-    .filter((p): p is Product => Boolean(p));
+    .filter((p): p is Product => Boolean(p))
+    // Korten visar tumnageln; originalet förhämtas vid tryck (brief 97).
+    .map((p) => ({ ...p, imageUrl: cardImage(p) ?? p.imageUrl, fullImageUrl: p.imageUrl }));
 }
 
 function toClaudeMessages(messages: ChatMessage[]): ClaudeMessage[] {
@@ -156,10 +159,11 @@ export default function DialogScreen() {
   const scope = resumedScope ?? scopeParam;
   const autoSentQuery = useRef<string | null>(null);
 
-  // Katalogen till systemprompten och produktkorten kommer från lib/db (brief 87).
-  // TEMP brief 97: de 120 första produkterna (som systemprompten tog förut).
-  const PRODUCTS = useDialogCatalog().data?.products;
-  const systemPrompt = useMemo(() => buildHittaSystemPrompt(PRODUCTS ?? [], scope), [PRODUCTS, scope]);
+  // Brief 98: AI:n söker själv i katalogen (search_products i claude-proxy).
+  // Korten hämtas bara för de produkter som visas i dialogen, via slug.
+  const systemPrompt = useMemo(() => buildHittaSystemPrompt(scope), [scope]);
+  const shownSlugs = useMemo(() => messages.flatMap((m) => m.productIds ?? []), [messages]);
+  const PRODUCTS = useProductsBySlugs(shownSlugs).products;
 
   // resetConversation styr om det nya meddelandet läggs till på en
   // pågående dialog (vanliga skicka-knappen) eller startar om helt (en ny
@@ -169,8 +173,7 @@ export default function DialogScreen() {
   // closure-variabeln eftersom React-statuppdateringar inte är synkrona.
   const sendMessage = async (text: string, resetConversation = false) => {
     const trimmed = text.trim();
-    // Utan katalogen saknar systemprompten produkterna; skicka först när den finns.
-    if (!trimmed || loading || !PRODUCTS) return;
+    if (!trimmed || loading) return;
 
     const userMessage: ChatMessage = { id: genId(), role: 'user', text: trimmed };
     const baseMessages = resetConversation ? [] : messages;
@@ -191,7 +194,7 @@ export default function DialogScreen() {
       const result = await askClaude({
         messages: toClaudeMessages(nextMessages),
         system: systemPrompt,
-        tools: [SHOW_PRODUCTS_TOOL],
+        tools: DIALOG_TOOLS,
       });
 
       let productIds: string[] = [];
@@ -238,15 +241,14 @@ export default function DialogScreen() {
 
   // Första frågan (param `query`, från sökläget eller Sökresultat) skickas
   // automatiskt en gång när skärmen öppnas. Skärmen monteras på nytt för
-  // varje dialog, så jämförelsen mot autoSentQuery räcker. Väntar på katalogen
-  // (brief 87), så att systemprompten har produkterna.
+  // varje dialog, så jämförelsen mot autoSentQuery räcker.
   useEffect(() => {
     const q = typeof params.query === 'string' ? params.query : undefined;
-    if (q && PRODUCTS && q !== autoSentQuery.current) {
+    if (q && q !== autoSentQuery.current) {
       autoSentQuery.current = q;
       sendMessage(q, true);
     }
-  }, [params.query, PRODUCTS]);
+  }, [params.query]);
 
   const starters = scope ? SCOPED_STARTERS : GENERAL_STARTERS;
 
@@ -267,7 +269,7 @@ export default function DialogScreen() {
   }, [anchorY, spacer]);
 
   const renderMessage = (item: ChatMessage & { typing?: boolean }) => {
-    const products = resolveProducts(item.productIds, PRODUCTS ?? []);
+    const products = resolveProducts(item.productIds, PRODUCTS);
     // Svar med produkter tar hela bredden, så att produktkorten får en
     // bredd (raden krymper annars till bubblans innehåll, och vid tom
     // text till bara bubblans padding). Bubblan behåller sin max-bredd.
