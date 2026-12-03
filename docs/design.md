@@ -187,6 +187,7 @@ Glasknappar (IconButton på glas, TopBar-kapseln) har subtil skugga `glassButton
 | Haptik (komponenter) | `haptic.light()` vid tryck på IconButton och Pill, `haptic.selection()` vid flikbyte i TextTabs. Inte på kort, nav-flikar eller inaktiva element. Samlad i `utils/haptic.ts` (kan stängas av där) | ✅ |
 | Fliktoning (`tabFade`) | 160 ms: text mute → text, understrykning tonar in och växer från 0,6. Reduce motion: direkt byte | ✅ |
 | Pop (`popScale`) | IconButton vald: 1 → 1,15 (90 ms) → 1 med fjäder. Bara vid markering, inte med reduce motion | ✅ |
+| Ny hämtning i produktlistor | Medan ett nytt resultat hämtas efter filter- eller sorteringsbyte tonas korten till `motion.refreshingOpacity` (0,5) på `motion.duration.fast`, och resultatraden visar en liten aktivitetsindikator i stället för antalet. Inte vid första sidan (skelett) eller nästa sida. Slutlig form tas med shimmer i designtråden (brief 95) | ✅ |
 | Äldre komponenter | opacity 0,8 tills de görs om | 🔵 |
 | Reduce motion | respekteras alltid | ✅ krav |
 
