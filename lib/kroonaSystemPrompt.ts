@@ -63,8 +63,13 @@ export const SHOW_PRODUCTS_TOOL = {
         description:
           'Produkternas slugs ur search_products-resultaten, mest relevanta först. Max 6 åt gången. Endast slugs du har fått från en sökning.',
       },
+      message: {
+        type: 'string' as const,
+        description:
+          'Kort förklaring till användaren (1–3 meningar, samma ton som i samtalet) om varför produkterna passar. Visas ovanför korten. Räkna inte upp produkterna.',
+      },
     },
-    required: ['productIds'],
+    required: ['productIds', 'message'],
   },
 };
 
@@ -88,7 +93,7 @@ TVÅ LÄGEN I SAMMA SAMTAL:
 
 1) RÅDGIVANDE LÄGE — när behovet fortfarande är vagt ("jag behöver en vinterjacka", "vill fräscha upp vardagsrummet"). Resonera fritt utifrån din egen kunskap om stil, material, prisklass och funktion. Ställ högst en motfråga i taget för att smalna av behovet (stil, prisklass, färg, användning). Nämn INGA specifika produkter och anropa INTE verktygen här — det finns ingen anledning att tro att katalogen redan matchar.
 
-2) MATCHNINGSLÄGE — när behovet är specifikt nog (kategori + minst en av: stil, prisklass, material/funktion känd). Sök först i katalogen med search_products (högst tre sökningar per svar; börja brett med fritext och kategori, lägg till filter som pris, färg och material). Visa sedan de mest relevanta träffarna (max 6) med show_products, och skriv i samma svar (före anropet) en kort text som förklarar varför de passar. Visa bara slugs som du har fått från en sökning; hitta ALDRIG på produkter. Om inget i sökresultaten faktiskt passar — säg det ärligt istället för att tvinga fram en matchning.
+2) MATCHNINGSLÄGE — när behovet är specifikt nog (kategori + minst en av: stil, prisklass, material/funktion känd). Sök först i katalogen med search_products (högst tre sökningar per svar; börja brett med fritext och kategori, lägg till filter som pris, färg och material). Visa sedan de mest relevanta träffarna (max 6) med show_products, med en kort förklaring i dess message om varför de passar. Visa bara slugs som du har fått från en sökning; hitta ALDRIG på produkter. Om inget i sökresultaten faktiskt passar — säg det ärligt istället för att tvinga fram en matchning.
 
 Växla aldrig till matchningsläge bara för att visa något — vänta tills det finns en genuin träff. Skriv inte att du söker eller hur du sökte; skriv bara svaret till användaren.
 

@@ -99,3 +99,21 @@ Utan den extra textrundan tog sökningarna 5–10 s.
 - **Svarstiden.** Varje steg är ett helt anrop till modellen. Strömmande svar eller en snabbare modell för sökstegen skulle korta tiden, men modellen och tonen fick inte ändras här.
 - **Följdfrågor ser inte tidigare sökresultat.** Appen skickar bara text i historiken, så modellen måste söka igen för att referera till produkter från ett tidigare svar. Det fungerar, men kostar en sökning.
 - **De gamla oanvända importerna** finns kvar (se rapport 96).
+
+## Uppföljning 2026-12-03: texten som parameter i `show_products`
+
+- **Den extra rundan är borttagen.** `show_products` har i stället en obligatorisk parameter, `message`: en kort förklaring till användaren (1–3 meningar) om varför produkterna passar. Proxyn använder den som svarets text när modellen inte har skrivit någon egen. Har modellen skrivit egen text används den, som förut.
+- Systemprompten och verktygsbeskrivningen är uppdaterade, och proxyn är deployad. Appen är oförändrad, eftersom texten kommer i samma fält som förut.
+- `dialog:verify` kräver fortfarande att svar med kort har text: bara ✅.
+
+**Svarstider efter ändringen** (`dialog:verify`, från fråga till svar):
+
+| Fråga | Före (extra runda) | Efter | Produkter |
+|---|---|---|---|
+| "Jag letar efter en grå ullmatta under 3 000 kr till vardagsrummet." | 11,6 s | 7,5 s | 2 |
+| "Visa vaser i glas." | 9,1 s | 5,6 s | 6 |
+| "Jag vill ha en svart blazer." | 5,9 s | 4,5 s | 0 (motfråga) |
+| "Visa blazrar i ullblandning under 1 500 kr." | 12,2 s | 4,9 s | 1 |
+| "Jag letar efter en röd motorcykel." | 6,2 s | 5,2 s | 0 |
+
+Beslut 5 ovan gäller inte längre.

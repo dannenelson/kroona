@@ -10,8 +10,9 @@
 //   JWT, alltså samma synlighet som appen. Resultatet går tillbaka till
 //   modellen som tool_result, och modellen anropas igen. Högst MAX_SEARCHES
 //   sökningar och MAX_MODEL_CALLS anrop till modellen per svar.
-// - show_products: produktkorten som appen visar. Slugs som inte finns eller
-//   inte syns för användaren tas bort här, högst MAX_SHOWN.
+// - show_products: produktkorten som appen visar, med en obligatorisk kort
+//   förklaring (message) som blir svarets text när modellen inte skrivit egen.
+//   Slugs som inte finns eller inte syns för användaren tas bort här, högst MAX_SHOWN.
 // Appen får ett svar i samma form som Anthropics (content med text och
 // show_products), med texten från alla steg ihopslagen.
 //
@@ -316,6 +317,7 @@ Deno.serve(async (req: Request) => {
   const messages: unknown[] = [...(body.messages as unknown[])];
   const texts: string[] = [];
   let shown: unknown = undefined;
+  let shownMessage: unknown = undefined;
   let searches = 0;
 
   try {
@@ -334,28 +336,19 @@ Deno.serve(async (req: Request) => {
       const content = Array.isArray(data.content) ? data.content : [];
       for (const b of content) if (b.type === "text" && b.text?.trim()) texts.push(b.text.trim());
       const show = content.find((b) => b.type === "tool_use" && b.name === SHOW_TOOL);
-      if (show) shown = show.input?.productIds;
-      const searchCalls = content.filter((b) => b.type === "tool_use" && b.name === SEARCH_TOOL);
-
-      // Korten utan text: modellen väntar på verktygssvaret innan den skriver.
-      // Ge det och låt den skriva den korta förklaringen (en runda till).
-      if (searchCalls.length === 0 && show && texts.length === 0 && call < MAX_MODEL_CALLS) {
-        messages.push(
-          { role: "assistant", content },
-          {
-            role: "user",
-            content: [{
-              type: "tool_result",
-              tool_use_id: show.id,
-              content: "Produkterna visas nu för användaren. Skriv en kort text om varför de passar, utan att räkna upp dem igen.",
-            }],
-          },
-        );
-        continue;
+      if (show) {
+        shown = show.input?.productIds;
+        shownMessage = show.input?.message;
       }
+      const searchCalls = content.filter((b) => b.type === "tool_use" && b.name === SEARCH_TOOL);
 
       if (searchCalls.length === 0) {
         const productIds = shown === undefined ? undefined : await visibleSlugs(userDb, shown);
+        // show_products har en obligatorisk förklaring (message): den blir svarets
+        // text när modellen inte har skrivit någon egen (ingen extra runda).
+        if (texts.length === 0 && productIds?.length && typeof shownMessage === "string" && shownMessage.trim()) {
+          texts.push(shownMessage.trim());
+        }
         console.log("claude-proxy ok", { calls: call, searches });
         return jsonResponse(
           {
