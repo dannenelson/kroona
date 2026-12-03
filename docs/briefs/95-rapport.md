@@ -160,3 +160,22 @@ Klar 2026-12-03. Lokala commits var redan pushade (`4421e13`) när arbetet börj
 ## Upptäckt utanför uppgiften
 - Oanvända importer som fanns före brief 95: `touchTarget` i `app/(tabs)/feed.tsx`, `fonts` och `router` i `app/(tabs)/saved.tsx`, och `Image` i `app/product/[id].tsx`.
 - Expo varnar för `navigation.getState()` under render. Varningen fanns före brief 95.
+
+## Uppföljning 2026-12-03: listan hoppar vid filterbyte, och hämtning syns
+
+**Orsak 1, filter, sortering och Filter-sheeten:**
+- `maintainVisibleContentPosition` är på som standard i FlashList v2. Listan förankras vid nyckeln för den första synliga produkten.
+- När ett nytt resultat ersätter det föregående och den produkten finns kvar, fast längre ned, skrollar FlashList med skillnaden. Listan hamnar då en bit ned i innehållet.
+- Det hände bara ibland: förankringsprodukten måste finnas kvar i det nya resultatet.
+
+**Orsak 2, vyväljaren:** `key={viewMode}` byggde om hela listan, så skrollen nollställdes.
+
+**Lösning (`components/FilteredProducts.tsx`, gäller alla skärmar med listan):**
+- `maintainVisibleContentPosition={{ disabled: true }}`. Listan växer bara nedåt (nästa sida), så förankringen behövs inte.
+- `key` är borttagen. FlashList byter layout (masonry eller en kolumn) själv, så skrollen står kvar.
+- Kvar: blir det nya resultatet kortare än den plats man står på, flyttar iOS upp skrollen till listans slut. Det går inte att undvika.
+
+**Hämtning syns:**
+- `useListFilters` ger `refreshing` från trycket, alltså redan under pausen på 200 ms, tills det nya resultatet är hämtat (`isPlaceholderData`). Det gäller inte första sidan (skelett) eller nästa sida (`loadingMore`).
+- Korten tonas till `motion.refreshingOpacity` (0,5, ny token) på `motion.duration.fast`. Värdet är delat, så korten (memo) ritas inte om.
+- Resultatraden visar en liten `ActivityIndicator` (`textSecondary`) i stället för antalet. Raden har fast höjd och flyttar sig inte.

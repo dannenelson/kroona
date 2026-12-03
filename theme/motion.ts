@@ -20,6 +20,8 @@ export const motion = {
   disabledOpacity: 0.35,
   /** Nedtryckt text-flik (text utan yta). */
   pressedTextOpacity: 0.55,
+  /** Produktlistan medan ett nytt resultat hämtas efter filter- eller sorteringsbyte (brief 95). */
+  refreshingOpacity: 0.5,
   /** Tryck in: snabb, mjuk övergång till nedtryckt (ms). */
   pressIn: 90,
   /** Släpp: lätt fjäder tillbaka. */

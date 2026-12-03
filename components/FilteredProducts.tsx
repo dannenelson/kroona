@@ -7,12 +7,12 @@
 // att bara korten nära skärmen ritas. Skärmens rubrik och intro skickas som
 // `header` och skrollar med; nästa sida hämtas när man närmar sig slutet.
 // Masonry: FlashList lägger varje kort i den kolumn som är kortast.
-import { memo, useCallback, type ComponentProps, type ReactNode } from 'react';
+import { createContext, memo, useCallback, useContext, useEffect, type ComponentProps, type ReactNode } from 'react';
 import { ActivityIndicator, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { FlashList, type ListRenderItemInfo } from '@shopify/flash-list';
-import Reanimated from 'react-native-reanimated';
+import Reanimated, { useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import Transition from 'react-native-screen-transitions';
-import { makeStyles, useTheme, typography, spacing, filterList, followFeed } from '../theme';
+import { makeStyles, useTheme, typography, spacing, filterList, followFeed, motion } from '../theme';
 import FilterRow from './FilterRow';
 import ResultBar from './ResultBar';
 import ProductCard from './ProductCard';
@@ -29,6 +29,10 @@ const AnimatedFlashList = Reanimated.createAnimatedComponent(FlashList<CardItem>
 /** Samma lista i detaljvyer med skärmövergång (Partner, Samling): skrollen
  *  samarbetar med stäng-gesten som Transition.ScrollView. */
 const TransitionFlashList = Transition.createTransitionAwareComponent(FlashList<CardItem>, { isScrollable: true });
+
+/** Kortens opacitet (nedtonade medan ett nytt resultat hämtas). Ett delat
+ *  värde, så att korten (memo) inte ritas om när det ändras. */
+const DimContext = createContext<SharedValue<number> | null>(null);
 
 /** Halva mellanrummet mellan kolumnerna: varje kort har det på båda sidor. */
 const HALF_GUTTER = spacing.gutter / 2;
@@ -69,6 +73,11 @@ export default function FilteredProducts({
   const [viewMode, setViewMode] = useSessionViewMode();
   const openFilterSheet = useFilterSheet();
   const single = viewMode === 'single';
+  // Tona ned korten medan ett nytt resultat hämtas efter filter- eller sorteringsbyte.
+  const dim = useSharedValue(1);
+  useEffect(() => {
+    dim.value = withTiming(filters.refreshing ? motion.refreshingOpacity : 1, { duration: motion.duration.fast });
+  }, [dim, filters.refreshing]);
 
   const renderItem = useCallback(
     ({ item }: ListRenderItemInfo<CardItem>) => <ListCard item={item} single={single} />,
@@ -83,6 +92,7 @@ export default function FilteredProducts({
           <FilterRow filters={filters} onOpenFilter={() => openFilterSheet(filters)} />
           <ResultBar
             count={filters.total}
+            loading={filters.refreshing}
             options={sortOptions(filters.options.screen, filters.options.ownList)}
             sort={filters.sort}
             onSort={filters.setSort}
@@ -114,9 +124,10 @@ export default function FilteredProducts({
 
   const List = (transitionAware ? TransitionFlashList : AnimatedFlashList) as typeof AnimatedFlashList;
   return (
+    <DimContext.Provider value={dim}>
     <List
-      // Egen lista per vy (brief 78): masonry och en kolumn mäts olika.
-      key={viewMode}
+      // Samma lista i båda vyerna: FlashList byter layout (masonry/en kolumn)
+      // själv, så skrollen står kvar när vyn byts (ingen `key`, brief 95).
       data={replaceList ? [] : filters.items}
       keyExtractor={(item) => item.id}
       renderItem={renderItem}
@@ -125,6 +136,11 @@ export default function FilteredProducts({
       onScroll={onScroll}
       scrollEventThrottle={16}
       showsVerticalScrollIndicator={false}
+      // Av (brief 95): på som standard förankrar FlashList listan vid den
+      // första synliga produkten. När ett filter eller en sortering byter
+      // resultatet och den produkten finns kvar längre ned skrollade listan
+      // dit. Listan växer bara nedåt (nästa sida), så förankringen behövs inte.
+      maintainVisibleContentPosition={{ disabled: true }}
       ListHeaderComponent={listHeader}
       ListHeaderComponentStyle={styles.fullWidth}
       ListEmptyComponent={empty ? <View style={styles.fullWidth}>{empty}</View> : null}
@@ -138,24 +154,27 @@ export default function FilteredProducts({
       contentContainerStyle={styles.content}
       style={style}
     />
+    </DimContext.Provider>
   );
 }
 
 /** Ett kort i listan: M i masonry, L i en kolumn (med bokmärke). */
 const ListCard = memo(function ListCard({ item, single }: { item: CardItem; single: boolean }) {
   const styles = useStyles();
+  const dim = useContext(DimContext);
+  const dimStyle = useAnimatedStyle(() => ({ opacity: dim ? dim.value : 1 }));
   if (single) {
     return (
-      <View style={[styles.cell, styles.singleCell]}>
+      <Reanimated.View style={[styles.cell, styles.singleCell, dimStyle]}>
         <ProductCard {...item} size="L" aspectRatio={followFeed.singleRatio} saveButton />
-      </View>
+      </Reanimated.View>
     );
   }
   // Bilden får kolumnens bredd och höjden ur proportionen; FlashList mäter kortet.
   return (
-    <View style={[styles.cell, styles.masonryCell]}>
+    <Reanimated.View style={[styles.cell, styles.masonryCell, dimStyle]}>
       <ProductCard {...item} aspectRatio={masonryRatio(item)} />
-    </View>
+    </Reanimated.View>
   );
 });
 

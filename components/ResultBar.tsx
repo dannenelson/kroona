@@ -2,7 +2,7 @@
 // (alltid, på alla produktlistor sedan brief 78), sortering och vyväljaren
 // till höger. Sorteringen öppnar en förankrad meny (AnchoredMenu) med bock på vald rad.
 import { useRef, type ComponentRef } from 'react';
-import { Pressable, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { makeStyles, useTheme, typography, spacing, touchTarget, filterList, motion } from '../theme';
 import Icon from './Icon';
 import SegmentedIcons from './SegmentedIcons';
@@ -14,6 +14,8 @@ export const productCountLabel = (n: number) => `${n} ${n === 1 ? 'produkt' : 'p
 
 type Props = {
   count: number;
+  /** Ett nytt resultat hämtas: en liten aktivitetsindikator i stället för antalet (brief 95). */
+  loading?: boolean;
   /** Valen i menyn (sortOptions). */
   options: { key: SortKey; label: string }[];
   sort: SortKey;
@@ -23,7 +25,7 @@ type Props = {
   style?: StyleProp<ViewStyle>;
 };
 
-export default function ResultBar({ count, options, sort, onSort, viewMode, onViewMode, style }: Props) {
+export default function ResultBar({ count, loading = false, options, sort, onSort, viewMode, onViewMode, style }: Props) {
   const styles = useStyles();
   const { colors } = useTheme();
   const menu = useAnchoredMenu();
@@ -40,9 +42,13 @@ export default function ResultBar({ count, options, sort, onSort, viewMode, onVi
 
   return (
     <View style={[styles.bar, style]}>
-      <Text style={styles.count} accessibilityLiveRegion="polite">
-        {productCountLabel(count)}
-      </Text>
+      {loading ? (
+        <ActivityIndicator size="small" color={colors.textSecondary} accessibilityLabel="Hämtar produkter" />
+      ) : (
+        <Text style={styles.count} accessibilityLiveRegion="polite">
+          {productCountLabel(count)}
+        </Text>
+      )}
       <View style={styles.right}>
         <Pressable
           ref={sortRef}

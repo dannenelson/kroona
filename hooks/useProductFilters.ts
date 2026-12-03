@@ -84,6 +84,8 @@ export type ProductFilters = {
   baseTotal?: number;
   /** Första sidan hämtas (inget att visa än). */
   loading: boolean;
+  /** Ett nytt resultat hämtas efter filter- eller sorteringsbyte; det föregående visas under tiden. */
+  refreshing: boolean;
   /** Första hämtningen misslyckades. */
   error: boolean;
   refetch: () => void;
@@ -143,6 +145,7 @@ export function useProductFilters(products: readonly Product[], options: Product
     total: items.length,
     baseTotal: products.length,
     loading: false,
+    refreshing: false,
     error: false,
     refetch: () => {},
     loadingMore: false,
@@ -207,6 +210,9 @@ export function useListFilters(selection: ListSelection, options: ProductFilters
     total: list.total ?? 0,
     baseTotal: facets.data?.picks.baseTotal,
     loading: list.isPending && enabled,
+    // Från trycket (före pausen på 200 ms) tills det nya resultatet är hämtat.
+    // Inte första sidan (loading) och inte nästa sida (loadingMore).
+    refreshing: enabled && !!list.data && (state !== queryState || list.isPlaceholderData),
     error: list.isError && !list.data,
     refetch: () => void list.refetch(),
     fetchMore: list.hasNextPage ? () => void (list.isFetchingNextPage ? undefined : list.fetchNextPage()) : undefined,
