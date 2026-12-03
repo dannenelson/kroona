@@ -12,6 +12,7 @@ import { TEST_DOMAIN } from './lib/fixtures';
 import { checkListEngine } from './verify-list';
 import { checkHomeAndFeed } from './verify-home';
 import { checkThumbnails } from './verify-images';
+import { resetTestGuest, testGuest } from './lib/test-guest';
 
 /**
  * Facit från inventeringen av data/ (brief 86). Varianter: en per kombination
@@ -183,22 +184,25 @@ async function checkPermanentAccounts(admin: SupabaseClient, productId: string) 
   }
 }
 
-/** Ett riktigt testkonto (e-post på testdomänen) inloggat med kod. */
+/**
+ * Ett riktigt testkonto (e-post på testdomänen) inloggat med kod. Skapas med
+ * service role, utan anonym inloggning (brief 98: Supabase tillåter 30 i timmen).
+ */
 async function newPermanent(admin: SupabaseClient, tag: string) {
-  const guest = await newGuest();
   const email = `verify-${tag}-${randomBytes(3).toString('hex')}@${TEST_DOMAIN}`;
-  await admin.auth.admin.updateUserById(guest.id, { email, email_confirm: true });
+  const created = await admin.auth.admin.createUser({ email, email_confirm: true });
+  if (created.error || !created.data.user) throw new Error(`Kunde inte skapa testkonto: ${created.error?.message}`);
   const client = createClient(env.url, env.anonKey, noSession);
   const link = await admin.auth.admin.generateLink({ type: 'magiclink', email });
-  await client.auth.verifyOtp({ email, token: (link.data.properties as { email_otp?: string }).email_otp ?? '', type: 'email' });
-  return { client, id: guest.id };
+  const signed = await client.auth.verifyOtp({ email, token: (link.data.properties as { email_otp?: string }).email_otp ?? '', type: 'email' });
+  return { client, id: created.data.user.id, token: signed.data.session?.access_token ?? '' };
 }
 
 async function checkGuestLimitsAndProfiles(admin: SupabaseClient, productId: string) {
   const ids: string[] = [];
+  // Den återanvända testgästen (brief 98); det kontrollen lägger till städas bort.
+  const guest = await testGuest();
   try {
-    const guest = await newGuest();
-    ids.push(guest.id);
     const list = await guest.client.from('collections').insert({ name: 'Gäst (kontroll)', owner_user_id: guest.id });
     report(denied(list.error), 'en gäst kan inte skapa en lista', list.error?.code ?? 'accepterades');
     const person = (await admin.from('profiles').select('id').eq('is_public', true).not('slug', 'is', null).limit(1).single()).data as { id: string };
@@ -240,6 +244,7 @@ async function checkGuestLimitsAndProfiles(admin: SupabaseClient, productId: str
     report(after.handle === mine && after.handle_set_by_user, 'eget handle fylls inte om automatiskt', JSON.stringify(after));
   } finally {
     for (const id of ids) await admin.auth.admin.deleteUser(id).catch(() => undefined);
+    await resetTestGuest(pg(), guest.id);
   }
 }
 
@@ -268,23 +273,15 @@ async function checkDeleteAccount(admin: SupabaseClient, productId: string) {
     const noUser = await callDelete(env.anonKey);
     report(noUser.status === 401, 'delete-account avvisar ett anrop utan användar-JWT', `${noUser.status}`);
 
-    // En annan användare som följer kontots lista och personen.
-    const follower = await newGuest();
-    ids.push(follower.id);
+    // En annan användare som följer kontots lista och personen: den återanvända testgästen (brief 98).
+    const follower = await testGuest();
 
     for (const kind of ['ett riktigt konto', 'en gäst'] as const) {
-      const guest = await newGuest();
+      // Ett riktigt konto skapas utan anonym inloggning; gästen måste vara en ny anonym.
+      const guest = kind === 'ett riktigt konto' ? await newPermanent(admin, 'delete') : await newGuest();
       ids.push(guest.id);
-      let client = guest.client;
-      let token = guest.token;
-      if (kind === 'ett riktigt konto') {
-        const email = `verify-delete-${randomBytes(3).toString('hex')}@${TEST_DOMAIN}`;
-        await admin.auth.admin.updateUserById(guest.id, { email, email_confirm: true });
-        client = createClient(env.url, env.anonKey, noSession);
-        const link = await admin.auth.admin.generateLink({ type: 'magiclink', email });
-        const signed = await client.auth.verifyOtp({ email, token: (link.data.properties as { email_otp?: string }).email_otp ?? '', type: 'email' });
-        token = signed.data.session?.access_token ?? '';
-      }
+      const client = guest.client;
+      const token = guest.token;
       await client.from('saved_products').insert({ user_id: guest.id, product_id: productId });
       // Listan skapas med service role (en gäst får inte skapa listor sedan brief 91).
       const list = await admin.from('collections').insert({ name: 'Radera (kontroll)', owner_user_id: guest.id }).select('id').single();
@@ -310,6 +307,9 @@ async function checkDeleteAccount(admin: SupabaseClient, productId: string) {
     }
   } finally {
     for (const id of ids) await admin.auth.admin.deleteUser(id).catch(() => undefined);
+    const follower = await testGuest();
+    await pg().query(`delete from public.follows where user_id = $1 and target_type = 'person'`, [follower.id]);
+    await resetTestGuest(pg(), follower.id);
   }
 }
 
@@ -453,10 +453,13 @@ async function main() {
 
     // --- Anonymt konto (brief 88) --------------------------------------------
     console.log('\nAnonymt konto');
-    const guest = createClient(env.url, env.anonKey, noSession);
-    const anonSignIn = await guest.auth.signInAnonymously();
-    const guestId = anonSignIn.data.user?.id;
-    report(!anonSignIn.error && !!anonSignIn.data.user?.is_anonymous, 'kan logga in anonymt', anonSignIn.error?.message ?? '');
+    // Den återanvända testgästen (brief 98): en ny anonym inloggning bara första
+    // gången eller när token har gått ut. Rader som kontrollen lägger till städas.
+    const reused = await testGuest();
+    const guest = reused.client;
+    const guestId = reused.id;
+    report(reused.isAnonymous, 'kan logga in anonymt', reused.created ? 'ny testgäst' : 'återanvänd testgäst');
+    await resetTestGuest(pg, guestId);
     if (guestId) {
       try {
         const own = await guest.from('profiles').select('id, name, is_public').eq('id', guestId).maybeSingle();
@@ -496,12 +499,9 @@ async function main() {
           first.error?.message ?? `${first.data}, ${second.data}`,
         );
       } finally {
-        await admin.auth.admin.deleteUser(guestId);
+        await resetTestGuest(pg, guestId);
       }
-      const leftovers = await count(
-        `select (select count(*) from public.profiles where id = '${guestId}') + (select count(*) from public.follows where user_id = '${guestId}') + (select count(*) from private.ai_usage where user_id = '${guestId}')::int as n`,
-      );
-      report(Number(leftovers) === 0, 'raderat konto lämnar inga rader kvar');
+      // Att ett raderat konto inte lämnar rader kvar kontrolleras av delete-account nedan.
     }
     const trigger = await count(
       `select count(*)::int as n from pg_trigger where tgname in ('on_auth_user_created', 'on_auth_user_upgraded') and tgrelid = 'auth.users'::regclass`,

@@ -9,3 +9,6 @@ supabase/.temp
 
 # Produktflöden (stora, riktiga filer)
 supabase/feeds/
+
+# Återanvänd testgäst för db:verify (brief 98), refresh-token
+scripts/.verify-guest.json
