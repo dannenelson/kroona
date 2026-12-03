@@ -4,7 +4,8 @@
 //
 // Kör: npm run feed:verify
 // Förutsätter: HomeRoom inläst två gånger (npm run feed:import -- homeroom-awin)
-// och Testbutiken med v1 och sedan v2 (fixtures i supabase/fixtures/feeds/).
+// och Testbutiken med v1, v2 och sedan v3 (fixtures i supabase/fixtures/feeds/;
+// v3 = v2 plus raderna för modeller och matchningskön, brief 99).
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { Client } from 'pg';
@@ -107,7 +108,7 @@ async function main() {
     const v1 = fixture('testbutiken-v1.csv');
     const v2 = fixture('testbutiken-v2.csv');
     const tbRuns = await q<{ id: string }>(`select id from public.import_runs where source_id = $1 order by started_at`, [tb.id]);
-    report(tbRuns.length >= 2, 'två körningar (v1 och v2)', `${tbRuns.length}`);
+    report(tbRuns.length >= 3, 'körningar för v1, v2 och v3', `${tbRuns.length}`);
 
     // Regel 2: samma GTIN som en HomeRoom-variant → ett andra erbjudande på samma produkt.
     const shared = v1.find((r) => r.kroona_test === 'regel2');
@@ -151,6 +152,46 @@ async function main() {
     const removed = v1.filter((r) => r.kroona_test === 'borttagen').map((r) => r.merchant_product_id);
     const status = (await q<{ status: string }>(`select status from public.offers where source_id = $1 and seller_item_id = any($2)`, [tb.id, removed])).map((r) => r.status);
     report(status.length > 0 && status.every((s) => s === 'expired'), 'den borttagna produktens erbjudande är utgånget', status.join(', '));
+
+    // --- Modeller och matchningskön (brief 99) ------------------------------------
+    console.log('\nModeller och matchningskön (brief 99)');
+    const v3 = fixture('testbutiken-v3.csv');
+    const groupOf = (test: string) => v3.filter((r) => r.kroona_test === test).map((r) => r.parent_product_id);
+    // Regel 4b: samma källa, samma namn, två färger → samma modell, inget förslag.
+    const pall = await q<{ model_id: string | null; suggestions: number }>(
+      `select p.model_id, (select count(*)::int from public.match_suggestions m where m.product_id = p.id or m.candidate_id = p.id) as suggestions
+       from public.product_sources ps join public.products p on p.id = ps.product_id
+       where ps.source_id = $1 and ps.source_group_id = any($2)`,
+      [tb.id, groupOf('regel4b')],
+    );
+    report(
+      pall.length === 2 && !!pall[0].model_id && pall[0].model_id === pall[1].model_id && pall.every((p) => p.suggestions === 0),
+      'regel 4b: två färger blir en modell utan förslag',
+    );
+    // Regel 6: ett förslag av rätt typ per rad, med en HomeRoom-produkt som kandidat.
+    for (const [test, kind] of [['regel6-produkt', 'same_product'], ['regel6-modell', 'same_model']] as const) {
+      const sug = await q<{ kind: string; candidate_source: string | null }>(
+        `select m.kind, (select s.slug from public.product_sources ps join public.sources s on s.id = ps.source_id
+                          where ps.product_id = m.candidate_id limit 1) as candidate_source
+         from public.match_suggestions m where m.source_id = $1 and m.source_group_id = any($2)`,
+        [tb.id, groupOf(test)],
+      );
+      report(
+        sug.length === 1 && sug[0].kind === kind && sug[0].candidate_source === 'homeroom-awin',
+        `regel 6: förslag ${kind} mot HomeRoom`,
+        sug.map((x) => `${x.kind} (${x.candidate_source})`).join(', ') || 'inget',
+      );
+    }
+    const hrModels = await one(
+      `select count(distinct p.model_id) from public.products p join public.product_sources ps on ps.product_id = p.id
+       where ps.source_id = $1 and p.model_id is not null`,
+      [hr],
+    );
+    const hrSuggestions = await one(
+      `select count(*) from public.match_suggestions m join public.product_sources ps on ps.product_id = m.product_id where ps.source_id = $1`,
+      [hr],
+    );
+    report(hrModels >= 60 && hrSuggestions === 0, 'HomeRooms färgsyskon har modeller och inga förslag (samma källa)', `${hrModels} modeller`);
   } finally {
     await pg.end();
   }

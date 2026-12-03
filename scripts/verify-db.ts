@@ -12,6 +12,7 @@ import { TEST_DOMAIN } from './lib/fixtures';
 import { checkListEngine } from './verify-list';
 import { checkHomeAndFeed } from './verify-home';
 import { checkThumbnails } from './verify-images';
+import { checkMatchQueue } from './verify-match';
 import { resetTestGuest, testGuest } from './lib/test-guest';
 
 /**
@@ -531,6 +532,10 @@ async function main() {
     // --- Tumnaglar (brief 97) ----------------------------------------------------
     console.log('\nTumnaglar (brief 97)');
     await checkThumbnails(pg, report);
+
+    // --- Modeller och matchningskön (brief 99) ------------------------------------
+    console.log('\nMatchningskön (brief 99)');
+    await checkMatchQueue(pg, report);
 
     // --- Constraints (i en transaktion som rullas tillbaka) ------------------
     console.log('\nConstraints');
