@@ -343,6 +343,25 @@ Varje delad komponent har uttryckligen: **variant** (visuell avsikt), **size** (
 
 *Ersätter 2026-11-18: "Filtrering görs med text-flikar … Pillar byter innehåll".*
 
+## 12. Portalen (portal.kroona.com) 🔵 (beslut Daniel 2026-12-04)
+Appen och portalen är två produkter som används på olika sätt: appen är mobile-first, portalen desktop-first. De behöver inte linjera till 100 %, men varumärket ska kännas igen på så många sätt som möjligt. Referens för känslan: macro.com (monokromt, tätt, ljust och mörkt läge).
+
+**Samma som appen (hämtas från `theme/`, inga egna värden):**
+- Logotyp (`assets/logos/kroona.svg`, `currentColor`) överst i menyn.
+- Färgroller i ljust och mörkt tema (`theme/colors.ts`), ingen märkesfärg. Primärknapp = `textPrimary` som bakgrund och `bg` som text, så att den inverteras med temat.
+- Typsnitt och regeln i §4: Familjen Grotesk bara för sidrubriken (h1, `display` 34/38), allt annat Google Sans Flex.
+- Linjeikonerna i `assets/svg/icons/` (linje 1,5, `currentColor`).
+- Tonen i texterna och prisformatet (§4).
+
+**Portalens egna:**
+- Sidomeny 220–248 bred med logotyp, menyrader 36 höga (ikon 18 + text 14), avdelare i `sep`. Temaväxlare och inloggad användare längst ner.
+- Tätare text: bröd 15/22 i tabeller och formulär, menyer och små etiketter 13–14.
+- Tabeller i kort (`surface`, kant `border`, radie 12), rubrikrad i `label` och `textSecondary`, rader avdelade med `sep`, siffror högerställda med tabellsiffror. Breda tabeller skrollar i sidled i sin ruta.
+- Hovring och synligt tangentbordsfokus på allt klickbart. Tryckytor minst 44 för knappar, 36 för menyrader.
+- Ljust, mörkt eller system; valet sparas i webbläsaren.
+
+Wireframes: Claude Design, "Kroona portal – Inläsningar och Kategorimappning" (2026-12-04).
+
 ## 🟡 Öppet
 0. ~~UI-typsnitt~~ ✅ Google Sans Flex vald 2026-11-18
 1. ~~`danger`-färg~~ ✅ 2026-12-02 (brief 91), se tabellen
