@@ -49,7 +49,11 @@ export async function checkHomeAndFeed(pg: Client, report: Report) {
     queries.fetchAreas(),
     queries.fetchRetailers(),
   ]);
-  const products = set.products;
+  // Bara produkter med ett aktivt erbjudande (de som försvunnit ur en källas
+  // fil har bara utgångna och visas inte i listorna).
+  const activeIn = (s: { products: Product[]; offers: { productId: string }[] }) =>
+    s.products.filter((p) => s.offers.some((o) => o.productId === p.id));
+  const products = activeIn(set);
   // Korten och sammanfattningarna visar tumnageln (brief 97), originalet om den saknas.
   const firstImages = (list: readonly Product[], n = 4) => list.slice(0, n).map((p) => p.thumbUrl ?? p.imageUrl);
 
@@ -80,7 +84,7 @@ export async function checkHomeAndFeed(pg: Client, report: Report) {
   const wrongAreas: string[] = [];
   const changed: string[] = [];
   for (const a of areas) {
-    const want = (await queries.fetchProducts({ area: a.id })).products;
+    const want = activeIn(await queries.fetchProducts({ area: a.id }));
     const got = areaById.get(a.id);
     if (!got || got.count !== want.length || !same(got.images, firstImages(want))) wrongAreas.push(a.id);
     const old = getProductsForArea(a, products).length;

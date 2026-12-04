@@ -13,6 +13,7 @@ import { checkListEngine } from './verify-list';
 import { checkHomeAndFeed } from './verify-home';
 import { checkThumbnails } from './verify-images';
 import { checkMatchQueue } from './verify-match';
+import { checkFieldSources } from './verify-fields';
 import { resetTestGuest, testGuest } from './lib/test-guest';
 
 /**
@@ -22,7 +23,8 @@ import { resetTestGuest, testGuest } from './lib/test-guest';
  */
 const FACIT: Record<string, number> = {
   organizations: 9,
-  brands: 9,
+  // + Testmärket, som Testmärkets organisation äger (brief 101).
+  brands: 10,
   certifications: 5,
   organization_certifications: 2,
   memberships: 2,
@@ -536,6 +538,10 @@ async function main() {
     // --- Modeller och matchningskön (brief 99) ------------------------------------
     console.log('\nMatchningskön (brief 99)');
     await checkMatchQueue(pg, report);
+
+    // --- Fältkällor och lås (brief 101) ---------------------------------------------
+    console.log('\nFältkällor och lås (brief 101)');
+    await checkFieldSources(pg, report);
 
     // --- Constraints (i en transaktion som rullas tillbaka) ------------------
     console.log('\nConstraints');

@@ -5,7 +5,8 @@
 // Kör: npm run feed:verify
 // Förutsätter: HomeRoom inläst två gånger (npm run feed:import -- homeroom-awin)
 // och Testbutiken med v1, v2 och sedan v3 (fixtures i supabase/fixtures/feeds/;
-// v3 = v2 plus raderna för modeller och matchningskön, brief 99).
+// v3 = v2 plus raderna för modeller och matchningskön, brief 99), och sist
+// Testmärket med v1 och sedan v2 (varumärkesägarens fil, brief 101).
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { Client } from 'pg';
@@ -37,12 +38,23 @@ async function main() {
     console.log('HomeRoom (homeroom-awin)');
     const hr = (await q<{ id: string }>(`select id from public.sources where slug = 'homeroom-awin'`))[0]?.id;
     const products = `(select product_id from public.product_sources where source_id = '${hr}')`;
+    // Urvalet gäller det som finns i filen nu: produkter som försvunnit ur
+    // HomeRooms fil har bara utgångna erbjudanden och räknas inte (filen ändras
+    // från dag till dag).
+    const current = `(select o.product_id from public.offers o where o.source_id = '${hr}' and o.status = 'active')`;
     const perCategory = await q<{ slug: string; n: number }>(
       `select c.slug, count(*)::int as n from public.products p join public.categories c on c.id = p.category_id
-       where p.id in ${products} group by c.slug order by n desc`,
+       where p.id in ${current} group by c.slug order by n desc`,
     );
     const total = perCategory.reduce((s, r) => s + r.n, 0);
-    report(total > 0 && perCategory.every((r) => r.n <= 25), 'högst 25 produkter per Kroona-kategori', `${total} produkter i ${perCategory.length} kategorier, flest ${perCategory[0]?.n ?? 0}`);
+    const dropped = await one(
+      `select count(*) from public.products p where p.id in ${products} and p.id not in ${current}`,
+    );
+    report(
+      total > 0 && perCategory.every((r) => r.n <= 25),
+      'högst 25 produkter per Kroona-kategori (i filen nu)',
+      `${total} produkter i ${perCategory.length} kategorier, flest ${perCategory[0]?.n ?? 0}; ${dropped} har försvunnit ur filen`,
+    );
     report(
       (await one(`select count(*) from public.products p where p.id in ${products} and not exists (select 1 from public.variants v where v.product_id = p.id)`)) === 0,
       'varje produkt har minst en variant',
@@ -50,9 +62,9 @@ async function main() {
     report(
       (await one(
         `select count(*) from public.products p where p.id in ${products}
-         and not exists (select 1 from public.offers o where o.product_id = p.id and o.status = 'active')`,
+         and not exists (select 1 from public.offers o where o.product_id = p.id and o.status in ('active', 'expired'))`,
       )) === 0,
-      'varje produkt har ett aktivt erbjudande',
+      'varje produkt har ett erbjudande (aktivt, eller utgånget om den försvunnit ur filen)',
     );
     const storage = `${env.url}/storage/v1/object/public/catalog/`;
     report(
@@ -192,6 +204,63 @@ async function main() {
       [hr],
     );
     report(hrModels >= 60 && hrSuggestions === 0, 'HomeRooms färgsyskon har modeller och inga förslag (samma källa)', `${hrModels} modeller`);
+
+    // --- Fältkällor och rangordning (brief 101) -----------------------------------
+    console.log('\nFältkällor och rangordning (brief 101)');
+    const tm = (await q<{ id: string }>(`select id from public.sources where slug = 'testmarket'`))[0]?.id;
+    const tmRuns = await one(`select count(*) from public.import_runs where source_id = $1 and status = 'succeeded'`, [tm]);
+    const owner = fixture('testmarket-v1.csv')[0];
+    const retailer = v3.find((r) => r.kroona_test === 'falt-aterforsaljare');
+    const plaid = (
+      await q<{ id: string; name: string; description: string; material: string; score: string | null }>(
+        `select p.id, p.name, p.description, p.material, p.sustainability_score::text as score
+         from public.products p join public.variants v on v.product_id = p.id where v.ean = $1`,
+        [owner?.product_GTIN ?? ''],
+      )
+    )[0];
+    const rows = await q<{ field: string; kind: string; source: string }>(
+      `select f.field, f.kind, s.slug as source from public.product_field_sources f join public.sources s on s.id = f.source_id
+       where f.product_id = $1`,
+      [plaid?.id ?? '00000000-0000-0000-0000-000000000000'],
+    );
+    const has = (field: string, kind: string) => rows.some((r) => r.field === field && r.kind === kind);
+    report(tmRuns >= 2 && !!plaid, 'Testmärket inläst två gånger (v1 och v2) på samma produkt som Testbutiken (samma EAN)', `${tmRuns} körningar`);
+    report(
+      plaid?.name === 'Plaid Ullmix' && plaid.score === '4.2' && has('name', 'owner') && has('name', 'retailer'),
+      'varumärkesägarens namn och hållbarhetsindex vinner över återförsäljarens',
+      `${plaid?.name}, ${plaid?.score}`,
+    );
+    report(
+      plaid?.material === retailer?.['Fashion:material'] && !has('material', 'owner'),
+      'en återförsäljare fyller ett tomt fält (material)',
+      plaid?.material,
+    );
+    report(
+      plaid?.description === retailer?.description && !has('description', 'owner') && has('description', 'retailer'),
+      'när ägaren slutar leverera beskrivningen tar återförsäljaren över',
+    );
+    report(
+      !rows.some((r) => r.field === 'sustainability_score' && r.kind === 'retailer') &&
+        (await one(`select count(*) from public.product_field_sources where field = 'sustainability_score' and kind = 'retailer'`)) === 0,
+      'en återförsäljare kan aldrig sätta hållbarhetsindex',
+    );
+    // Två återförsäljare: den som levererade först (HomeRoom) vinner på den delade produkten.
+    const sharedRow = v1.find((r) => r.kroona_test === 'regel2');
+    const sharedProduct = (
+      await q<{ description: string; homeroom: string; testbutiken: string }>(
+        `select p.description,
+           (select f.value #>> '{}' from public.product_field_sources f join public.sources s on s.id = f.source_id
+             where f.product_id = p.id and f.field = 'description' and s.slug = 'homeroom-awin') as homeroom,
+           (select f.value #>> '{}' from public.product_field_sources f join public.sources s on s.id = f.source_id
+             where f.product_id = p.id and f.field = 'description' and s.slug = 'testbutiken') as testbutiken
+         from public.products p join public.variants v on v.product_id = p.id where v.ean = $1`,
+        [sharedRow?.product_GTIN ?? ''],
+      )
+    )[0];
+    report(
+      !!sharedProduct?.homeroom && !!sharedProduct.testbutiken && sharedProduct.description === sharedProduct.homeroom,
+      'två återförsäljare: den som levererade först vinner, den andra skriver inte över',
+    );
   } finally {
     await pg.end();
   }

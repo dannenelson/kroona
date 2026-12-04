@@ -143,14 +143,24 @@ export async function checkListEngine(pg: Client, report: Report) {
   report(!!privateCall.error && !!privateSchema.error, 'anon når inte förberäkningen eller dess uppdatering');
 
   // --- Nyhet: inte för källans första inläsning -------------------------------------
+  // Produkter från HomeRooms första körning är aldrig Nyhet; de som kommit in i
+  // senare körningar (filen ändras) är det.
   const firstImport = await pg.query<{ n: number }>(
     `select count(*)::int as n from public.products p join public.product_sources ps on ps.product_id = p.id
-     join public.sources s on s.id = ps.source_id and s.slug = 'homeroom-awin' where not p.initial_load`,
+     join public.sources s on s.id = ps.source_id and s.slug = 'homeroom-awin'
+     where not p.initial_load
+       and p.first_seen_at <= (select min(r.finished_at) from public.import_runs r where r.source_id = s.id and r.status = 'succeeded')`,
   );
-  const newest = await rpc<ListPage>(anon, 'list_products', { params: { seller: 'homeroom', sort: 'newest' } });
+  const firstSlugs = (
+    await pg.query<{ slug: string }>(
+      `select p.slug from public.products p join public.product_sources ps on ps.product_id = p.id
+       join public.sources s on s.id = ps.source_id and s.slug = 'homeroom-awin' where p.initial_load`,
+    )
+  ).rows.map((r) => r.slug);
+  const newest = await rpc<ListPage>(anon, 'list_products', { params: { seller: 'homeroom', sort: 'newest', limit: 100 } });
   report(
-    firstImport.rows[0].n === 0 && !newest.items.some((i) => i.isNew),
+    firstImport.rows[0].n === 0 && !newest.items.some((i) => i.isNew && firstSlugs.includes(i.id)),
     'ingen Nyhet på HomeRoom-produkter från första inläsningen',
-    `${firstImport.rows[0].n} utan märkning`,
+    `${firstImport.rows[0].n} utan märkning; ${newest.items.filter((i) => i.isNew).length} nya från senare körningar`,
   );
 }

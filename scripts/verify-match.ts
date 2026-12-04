@@ -60,10 +60,12 @@ export async function checkMatchQueue(pg: Client, report: Report) {
     await pg.query(`insert into public.saved_products (user_id, product_id) values ($1, $2) on conflict do nothing`, [guest.id, gone]);
     await pg.query(`insert into public.collection_items (collection_id, product_id) values ($1, $2) on conflict do nothing`, [collection, gone]);
     const goneSlug = (await pg.query<{ slug: string }>(`select slug from public.products where id = $1`, [gone])).rows[0].slug;
+    const goneFields = await one(`select count(*) from public.product_field_sources where product_id = $1`, [gone]);
     const beforeGone = await counts(gone);
     const beforeKeep = await counts(keep);
 
     await pg.query(`select public.match_merge($1)`, [same.id]);
+    const fieldsMoved = await one(`select count(*) from public.product_field_sources where product_id = $1`, [gone]);
     const afterGone = await counts(gone);
     const afterKeep = await counts(keep);
     const merged = (await pg.query<{ status: string; merged_into_id: string }>(`select status, merged_into_id from public.products where id = $1`, [gone])).rows[0];
@@ -82,8 +84,10 @@ export async function checkMatchQueue(pg: Client, report: Report) {
         merged.status === 'merged' &&
         merged.merged_into_id === keep &&
         redirect === 1 &&
-        userData === 2,
-      'match_merge flyttar erbjudanden, varianter, bilder, källor och användardata, och den gamla slugen leder vidare',
+        userData === 2 &&
+        goneFields > 0 &&
+        fieldsMoved === 0,
+      'match_merge flyttar erbjudanden, varianter, bilder, källor, fältkällor och användardata, och den gamla slugen leder vidare',
       `erbjudanden ${beforeKeep.offers}+${beforeGone.offers} → ${afterKeep.offers}, bilder ${beforeKeep.images} → ${afterKeep.images}`,
     );
 
@@ -104,8 +108,9 @@ export async function checkMatchQueue(pg: Client, report: Report) {
         JSON.stringify(splitKeep) === JSON.stringify(beforeKeep) &&
         redirectLeft === 0 &&
         userBack === 2 &&
-        splitStatus === 'split',
-      'match_split återställer båda produkterna, användardatan och slugen',
+        splitStatus === 'split' &&
+        (await one(`select count(*) from public.product_field_sources where product_id = $1`, [gone])) === goneFields,
+      'match_split återställer båda produkterna, fältkällorna, användardatan och slugen',
       `${JSON.stringify(splitGone)} / ${JSON.stringify(beforeGone)}`,
     );
 

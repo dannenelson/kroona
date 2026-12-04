@@ -320,11 +320,15 @@ En lägre källa skriver aldrig över en högre. Om en högre källa slutar leve
 
 ### Spårbarhet och överstyrning
 
-**Fältkälla** — *0.5*
-För varje produktfält sparas: vilken källa värdet kom från, när, och om det är låst. Det är detta som gör rangordningen möjlig. Förslag på enklaste lösning: en tabell med en rad per produkt och fält (produkt, fält, källa, tidpunkt, låst ja/nej). Själva värdet ligger kvar på produkten.
+**Fältkälla** — *0.5 (byggt i brief 101)*
+För varje produktfält sparas **varje källas senaste värde**, inte bara vilken källa som vann: en rad per produkt, fält och källa i `product_field_sources` (värde, sort `lock`/`owner`/`retailer`/`seed`, rang 1–5, när källan först levererade och senast ändrade, och vem och varför för ett lås). Produktens synliga värde ligger kvar på produkten men räknas fram ur raderna: lägst rang vinner, vid lika rang den som levererade först. Att varje källas värde sparas är det som gör fallback möjlig: slutar en högre källa leverera ett fält (tomt värde i raden, eller produkten försvinner ur filen) tas dess rad bort och nästa källas sparade värde tar över, i stället för att fältet blir tomt.
 
-**Överstyrning** — *0.5 (via Supabase Studio)*
-Kroona-admin ändrar ett fält och låser det. Låset sparas med vem, när och varför. Nästa inläsning hoppar över låsta fält men loggar om källan nu säger något annat, så att admin kan se om låset fortfarande behövs. Låset kan tas bort. Gränssnittet för det är Fas 1.
+Fält med fältkälla: namn, beskrivning, material, tillverkningsland, kategori, stil, kön, hållbarhetsindex och bilderna (som en lista per källa; den vinnande källans lista visas, ingen blandning). Utvald, status, sammanslagning, modell och slug sätts bara av Kroona. Hållbarhetsindex sparas bara från varumärkets ägare. Varumärkets ägare känns igen på att källans organisation äger produktens varumärke (`brands.owner_organization_id`).
+
+*Hållbarhetsindex i filen:* kolumnen `kroona_sustainability` är bara en överenskommelse för testdatan (Testmärket, brief 101). Ett riktigt format bestäms när en ägare levererar index, eller via DPP.
+
+**Överstyrning** — *0.5 (via Supabase Studio, byggt i brief 101)*
+Kroona-admin ändrar ett fält och låser det (`field_lock`, rang 1). Låset sparas med vem, när och varför. Nästa inläsning sparar källans värde men hoppar över låsta fält, och loggar i `field_lock_deviations` (vyn `field_lock_report`) om källan nu säger något annat, så att admin kan se om låset fortfarande behövs. Låset kan tas bort (`field_unlock`), och då gäller rangordningen igen. Gränssnittet för det är Fas 1.
 
 ### Inläsning av en fil (steg D)
 
