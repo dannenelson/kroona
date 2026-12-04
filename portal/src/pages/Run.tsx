@@ -68,13 +68,18 @@ export function RunPage() {
             {done && <> · Tog {fmtDuration(r.started_at, r.finished_at)}</>}
           </p>
           {st?.error && st.runId === id && <p className="danger" role="alert">{st.error}</p>}
+          {!done && !runningHere && serverBusy && (
+            <p className="note">Körningen ändrades nyss. Drivs den från en annan flik, vänta tills den är klar där.</p>
+          )}
         </div>
         <div className="actions">
-          {!done && !runningHere && !serverBusy && (
-            <button className="btn primary" onClick={() => start(r.source, r.id)}>Fortsätt körningen</button>
-          )}
-          {(runningHere || (serverBusy && !runningHere)) && (
+          {runningHere && (
             <span className="progress" aria-live="polite"><span className="spinner" aria-hidden="true" /> {PHASES[st?.phase ?? r.phase] ?? 'Pågår'}</span>
+          )}
+          {/* En körning som inte drivs från den här fliken kan alltid fortsättas
+              (fliken kan ha stängts). 15 minuter-regeln spärrar bara en ny körning. */}
+          {!done && !runningHere && (
+            <button className="btn primary" onClick={() => start(r.source, r.id)}>Fortsätt körningen</button>
           )}
           <button className={done ? 'btn primary' : 'btn'} disabled={!!st?.running || serverBusy} onClick={() => start(r.source)}>Läs in igen</button>
         </div>

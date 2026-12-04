@@ -500,6 +500,8 @@ Princip i `spec-forslag.md` F1–F2. Nivå 1 är kort på Hitta, nivå 2 text-fl
 
 **Så mappas en rad:** filens `google_product_category` jämförs med id:na nedan. Ett id gäller även alla dess underkategorier hos Google. Finns flera träffar vinner det mest specifika id:t (Throw Pillows 4454 ligger under Decor hos Google men går till Textil › Kuddar & plädar). Delar flera Kroona-kategorier samma id, eller har Google ingen underkategori (Skor), avgör butikens `product_type` via mappningstabellen per källa. Det som inte går att avgöra hamnar i kön (kategorimappningen).
 
+**Mappningstabellen per källa (`category_mappings`, brief 102):** databasen är master. Reglerna (butikens kategoriprefix → Kroona-kategori, eller "hoppa över") ändras i portalen (portal.kroona.com › Kategorimappning), med vem och när på varje regel. Längsta prefix vinner, och en ändring gäller från nästa inläsning. Filerna i `supabase/mappings/` är bara startvärden för en ny miljö: `db:seed` skriver dem bara för en källa som saknar regler helt, så att en regel som ändrats eller tagits bort i portalen aldrig kommer tillbaka. Bara bladkategorier kan väljas i portalen.
+
 | Nivå 1 | Nivå 2 | Nivå 3 | Google-id |
 |---|---|---|---|
 | **Mode** | | | 166, 5181 |
