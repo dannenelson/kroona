@@ -69,7 +69,7 @@ export function SourcesPage() {
                   <th>Status</th>
                   <th className="num">Rader</th>
                   <th className="num">Nya</th>
-                  <th className="num">Uppdaterade</th>
+                  <th className="num">Ändrade erbjudanden</th>
                   <th className="num">Utgångna</th>
                   <th className="num">Överhoppade</th>
                   <th className="num">Fel</th>

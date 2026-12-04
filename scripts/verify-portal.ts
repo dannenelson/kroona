@@ -124,6 +124,62 @@ async function main() {
     );
     report(bricka === 1 && ljus === 1 && matta === 1, 'v4: Bricka är ny, Ljuslyktan utgången och Mattans beskrivning ändrad');
 
+    // --- Ändrade erbjudanden (uppföljning) -----------------------------------------
+    // Två körningar med import_apply för Testbutikens Pall Test (Svart), i en
+    // transaktion som rullas tillbaka: först med ändrat pris, sedan samma rad igen.
+    console.log('\nÄndrade erbjudanden');
+    const offer = (await q<{
+      id: string; seller_item_id: string; group_id: string; price_minor: number; original_price_minor: number | null;
+      shipping: string | null; url: string; name: string; brand: string; category_id: string; color: string | null;
+    }>(
+      `select o.id, o.seller_item_id, ps.source_group_id as group_id, o.price_minor, o.original_price_minor, o.shipping, o.url,
+              p.name, b.name as brand, p.category_id, v.color
+       from public.offers o join public.products p on p.id = o.product_id join public.brands b on b.id = p.brand_id
+       join public.variants v on v.id = o.variant_id
+       join public.product_sources ps on ps.product_id = p.id and ps.source_id = o.source_id
+       where o.source_id = $1 and o.seller_item_id = 'TB-7001' and o.status = 'active'`, [tb],
+    ))[0];
+    const offerRow = (price: number) => ({
+      seller_item_id: offer.seller_item_id, group_id: offer.group_id, gtin: '', mpn: '', name: offer.name, brand: offer.brand,
+      brand_slug: 'testbutikens-egna', slug_base: 'kontroll-erbjudande', description: '', material: '', category_id: offer.category_id,
+      price_minor: price, original_price_minor: offer.original_price_minor ?? '', currency: 'SEK', shipping: offer.shipping ?? '',
+      url: offer.url, merchant_url: '', color: offer.color ?? '', size: '', images: [], sustainability_score: '',
+    });
+    const applyRun = async (price: number) => {
+      const run = (await q<{ id: string }>(`insert into public.import_runs (source_id) values ($1) returning id`, [tb]))[0].id;
+      await pg.query(`select public.import_apply($1, $2::jsonb)`, [run, JSON.stringify([offerRow(price)])]);
+      const r = (await q<{ updated_offers: number; seen_offers: number }>(`select updated_offers, seen_offers from public.import_runs where id = $1`, [run]))[0];
+      const ev = await q<{ field: string; old_value: number; new_value: number }>(
+        `select field, old_value, new_value from public.import_run_events where run_id = $1 and kind = 'offer_changed'`, [run],
+      );
+      return { ...r, ev };
+    };
+    if (!offer) {
+      report(false, 'ändrade erbjudanden: Testbutikens Pall Test (TB-7001) finns');
+    } else {
+      await pg.query('begin');
+      try {
+        const changedRun = await applyRun(offer.price_minor + 1000);
+        report(
+          changedRun.updated_offers === 1 && changedRun.seen_offers === 0 && changedRun.ev.length === 1 &&
+            changedRun.ev[0].field === 'price_minor' && Number(changedRun.ev[0].old_value) === offer.price_minor &&
+            Number(changedRun.ev[0].new_value) === offer.price_minor + 1000,
+          'ett ändrat pris ger 1 offer_changed och updated_offers = 1',
+          `${changedRun.updated_offers} ändrade, ${changedRun.ev.map((e) => `${e.field} ${e.old_value}→${e.new_value}`).join(', ')}`,
+        );
+        const sameRun = await applyRun(offer.price_minor + 1000);
+        report(
+          sameRun.updated_offers === 0 && sameRun.seen_offers === 1 && sameRun.ev.length === 0,
+          'en körning utan ändringar ger 0 ändrade erbjudanden (seen_offers = 1)',
+          `${sameRun.updated_offers} ändrade, ${sameRun.seen_offers} sedda igen`,
+        )
+      } finally {
+        await pg.query('rollback');
+      }
+    }
+    const adminRun = (await q<{ v: { seen_offers?: number; events?: { offer_changed?: number } } }>(`select public.admin_run($1) as v`, [lastRun]))[0].v;
+    report(adminRun.seen_offers !== undefined && adminRun.events?.offer_changed !== undefined, 'admin_run returnerar seen_offers och offer_changed');
+
     // --- Mappningen används i nästa körning --------------------------------------
     console.log('\nKategorimappningen');
     const leaf = (await q<{ slug: string }>(`select slug from public.categories where slug = 'kuddar-plader'`))[0].slug;

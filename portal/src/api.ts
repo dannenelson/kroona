@@ -42,6 +42,7 @@ export type Run = {
   new_products: number;
   new_offers: number;
   updated_offers: number;
+  seen_offers: number;
   expired_offers: number;
   changed_values: number;
   skipped: number;
@@ -49,7 +50,7 @@ export type Run = {
   would_queue: number;
   images_downloaded: number;
   has_events?: boolean;
-  events?: { new_product: number; changed: number; expired: number };
+  events?: { new_product: number; changed: number; expired: number; offer_changed: number; offer_changed_offers: number };
 };
 
 export type NewProduct = {
@@ -70,6 +71,15 @@ export type ChangedValue = {
   old_value: unknown;
   new_value: unknown;
   source: string | null;
+};
+export type OfferChange = {
+  product_id: string;
+  slug: string;
+  name: string;
+  seller_item_id: string;
+  field: string;
+  old_value: unknown;
+  new_value: unknown;
 };
 export type ExpiredOffer = { product_id: string; slug: string; name: string; seller_item_id: string; saved_by: number };
 
@@ -106,6 +116,7 @@ export const api = {
   run: (id: string) => rpc<Run | null>('admin_run', { p_run: id }),
   newProducts: (id: string) => rpc<NewProduct[]>('admin_run_events', { p_run: id, p_kind: 'new_product' }),
   changed: (id: string) => rpc<ChangedValue[]>('admin_run_events', { p_run: id, p_kind: 'changed' }),
+  offerChanges: (id: string) => rpc<OfferChange[]>('admin_run_events', { p_run: id, p_kind: 'offer_changed' }),
   expired: (id: string) => rpc<ExpiredOffer[]>('admin_run_events', { p_run: id, p_kind: 'expired' }),
   errors: (id: string) => rpc<ErrorGroup[]>('admin_run_errors', { p_run: id }),
   unmapped: (source: string) => rpc<Unmapped[]>('admin_unmapped', { p_source: source }),

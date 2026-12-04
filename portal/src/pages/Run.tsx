@@ -4,6 +4,21 @@ import { Link, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { api, type ErrorGroup } from '../api';
 import { FORMATS, PHASES, fmtDateTime, fmtDuration, fmtNumber, fmtPrice, isStale } from '../format';
+
+const OFFER_FIELDS: Record<string, string> = {
+  price_minor: 'Pris', original_price_minor: 'Ordinarie pris', stock: 'Lager', shipping: 'Frakt', url: 'Länk', status: 'Status',
+};
+const OFFER_VALUES: Record<string, string> = {
+  in_stock: 'I lager', low: 'Få kvar', out: 'Slut i lager', active: 'Aktivt', expired: 'Utgånget', error: 'Fel',
+};
+
+/** Erbjudandets värde: priser i kr (design.md §4), lager och status i klartext. */
+function showOffer(v: unknown, field: string): string {
+  if (v == null) return '–';
+  if (field === 'price_minor' || field === 'original_price_minor') return fmtPrice(Number(v));
+  const s = String(v);
+  return OFFER_VALUES[s] ?? s;
+}
 import { useImportRunner } from '../importRunner';
 import { Icon } from '../Icon';
 import { Empty, QueryState, StatusBadge, TableCard } from '../ui';
@@ -46,6 +61,7 @@ export function RunPage() {
   const newProducts = useQuery({ queryKey: ['run', id, 'new'], queryFn: () => api.newProducts(id), enabled });
   const changed = useQuery({ queryKey: ['run', id, 'changed'], queryFn: () => api.changed(id), enabled });
   const expired = useQuery({ queryKey: ['run', id, 'expired'], queryFn: () => api.expired(id), enabled });
+  const offerChanges = useQuery({ queryKey: ['run', id, 'offers'], queryFn: () => api.offerChanges(id), enabled });
   const errors = useQuery({ queryKey: ['run', id, 'errors'], queryFn: () => api.errors(id), enabled });
 
   if (run.isPending || run.error) return <div className="page"><QueryState isPending={run.isPending} error={run.error} /></div>;
@@ -91,7 +107,8 @@ export function RunPage() {
       <div className="counters">
         <Counter label="Rader i filen" value={r.rows_total} />
         <Counter label="Nya produkter" value={r.new_products} />
-        <Counter label="Uppdaterade erbjudanden" value={r.updated_offers} />
+        <Counter label="Ändrade erbjudanden" value={r.updated_offers} />
+        <Counter label="Sedda igen" value={r.seen_offers} />
         <Counter label="Utgångna" value={r.expired_offers} />
         <Counter label="Ändrade produktvärden" value={r.changed_values} />
         <Counter label="Överhoppade" value={r.skipped} />
@@ -143,6 +160,34 @@ export function RunPage() {
               </table>
             </TableCard>
             {capped(r.changed_values, changed.data.length)}
+          </>
+        )}
+      </Section>
+
+      <Section title="Ändrade erbjudanden" count={r.updated_offers}>
+        <QueryState isPending={offerChanges.isPending} error={offerChanges.error} />
+        {offerChanges.data?.length === 0 && (
+          <Empty>{r.updated_offers > 0 ? 'Den här körningen sparade inte vilka erbjudanden som ändrades (äldre än uppföljningen).' : 'Inga ändrade erbjudanden i den här körningen.'}</Empty>
+        )}
+        {!!offerChanges.data?.length && (
+          <>
+            <TableCard label="Ändrade erbjudanden">
+              <table>
+                <thead><tr><th>Produkt</th><th>Säljarens id</th><th>Fält</th><th className="num">Förut</th><th className="num">Nu</th></tr></thead>
+                <tbody>
+                  {offerChanges.data.map((c, i) => (
+                    <tr key={`${c.seller_item_id}-${c.field}-${i}`}>
+                      <td>{c.name}</td>
+                      <td className="mono small">{c.seller_item_id}</td>
+                      <td>{OFFER_FIELDS[c.field] ?? c.field}</td>
+                      <td className="num value">{showOffer(c.old_value, c.field)}</td>
+                      <td className="num value">{showOffer(c.new_value, c.field)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </TableCard>
+            {capped(r.events?.offer_changed ?? 0, offerChanges.data.length)}
           </>
         )}
       </Section>

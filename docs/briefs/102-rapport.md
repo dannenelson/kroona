@@ -150,3 +150,26 @@ Klar 2026-12-04. Commiten `4a7872e` (brief 102 och design.md §12) pushades för
 - **Mappningsregeln "Kläder" pekar på Mode › Kläder**, som inte är ett blad (Testbutikens startvärden från tidigare). Portalen låter bara blad väljas för nya regler, men gamla regler som inte är blad ligger kvar.
 - **Kategorisökningen matchar inuti ord:** "lek" hittar Elektronik › Teknik. Sökning från ordets början vore tydligare.
 - **Bundeln är cirka 620 kB** (180 kB gzip), mest supabase-js och React. Det går bra för ett adminverktyg, men kan delas upp per sida senare.
+
+## Uppföljning 2026-12-04: erbjudanden som faktiskt ändrats
+
+- **Migration `20261204122012_offer_changes.sql`:**
+  - `import_apply` läser erbjudandet före uppdateringen och jämför pris, ordinarie pris, lager, frakt, länk och status.
+  - **`updated_offers`** räknar bara erbjudanden där något ändrats.
+  - **`seen_offers`** (ny räknare) räknar dem som fanns kvar oförändrade. Rader i filen minus fel och överhoppade = nya + ändrade + sedda igen.
+  - **Händelsen `offer_changed`:** en per ändrat fält (erbjudande, produkt, fält, förut och nu), högst 500 per körning.
+  - `admin_run` returnerar `seen_offers` och antal `offer_changed`. `admin_run_events` har sorten `offer_changed`.
+  - Gamla körningar ändras inte.
+- **En inläsning:**
+  - Räknarkorten heter "Ändrade erbjudanden" och "Sedda igen".
+  - Ny lista "Ändrade erbjudanden" med produkt, säljarens id, fält, förut och nu. Priserna visas i kr (`1 599 kr`), och lager och status i klartext.
+  - För en äldre körning står att den inte sparade vilka erbjudanden som ändrades.
+- **Källor och inläsningar:** kolumnen i Senaste körningar heter "Ändrade erbjudanden". För körningar före uppföljningen visar den fortfarande alla omskrivna.
+- **Mitt beslut:** ett utgånget erbjudande som kommer tillbaka räknas som ändrat (fältet Status, Utgånget → Aktivt). Valutan och butikens egen länk (`merchant_url`) jämförs inte, eftersom de inte fanns i listan.
+- **Prov:**
+  - **`portal:verify`** kör `import_apply` för Testbutikens Pall Test (Svart) i en transaktion som rullas tillbaka:
+    - Ett ändrat pris ger 1 `offer_changed` (349 → 359 kr) och `updated_offers` = 1.
+    - Samma rad igen ger 0 ändrade och `seen_offers` = 1.
+  - **En riktig Testbutiken-körning via `import-feed`** (filen oförändrad) gav 0 ändrade och 10 sedda igen.
+  - **Kontrollerna:** `db:verify`, `feed:verify` och `portal:verify` visar bara ✅.
+  - **Bygget:** tsc är rent i appen och i `portal/`, och `npm run build` går utan fel.
