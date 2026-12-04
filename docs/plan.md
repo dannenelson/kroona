@@ -83,7 +83,7 @@ Fas 0-demot (nuvarande app) räcker för att visa en pilotpartner. Fas 0.5 är i
 - **`AWIN_API_TOKEN` går ut** senast 2026-12-04 + 365 dagar, utan larm. Påminnelse i kalendern, och larm när en körning får felet om token (t.ex. i portalen, E4).
 - `pg_net` håller den delade hemligheten för `awin-sync` i klartext i sin kö tills anropet skickats. Den kan bara starta en hämtning. Godtaget i 0.5.
 - Konverteringen i portalen (köp med Kroona-klick / klick i perioden) kan bli över 100 %, eftersom ett köp i perioden kan komma från ett klick före den. Ta ställning till definitionen innan siffran visas för en butik (fynd brief 106).
-- `supabase db advisors` kördes inte efter brief 106 (CLI:n stod still). Kör Advisors i Studio.
+- **Security Advisor genomgången 2026-12-04** (efter brief 106): inga nya problem. Varningarna gäller avsiktliga `security definer`-funktioner (listmotorn öppen för anon, `admin_*` med adminkontroll först), policyer som även omfattar anonyma konton (avsiktligt för sparat och följningar, admin-policyer kräver adminflaggan), lösenordsskydd (vi har inga lösenord) och tabeller med RLS utan policyer (avsiktligt stängda). Gå igenom igen före publik release.
 - `go` via GET har ingen spärr mot många anrop: vem som helst med ett erbjudande-id kan skapa klickrader. Spärr (t.ex. per IP-hash eller tak per erbjudande och minut) före publik release (fynd brief 103).
 
 ## Senare — Fas 1 och framåt (byggs inte i Fas 0)
