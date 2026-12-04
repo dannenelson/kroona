@@ -13,7 +13,8 @@
     "feed:import": "tsx scripts/feed-import.ts",
     "feed:verify": "tsx scripts/feed-verify.ts",
     "images:thumbs": "tsx scripts/images-thumbs.ts",
-    "dialog:verify": "tsx scripts/dialog-verify.ts"
+    "dialog:verify": "tsx scripts/dialog-verify.ts",
+    "ai:verify": "tsx scripts/ai-settings-verify.ts"
   },
   "dependencies": {
     "@expo-google-fonts/familjen-grotesk": "^0.4.2",

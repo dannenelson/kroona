@@ -8,28 +8,36 @@
 // Sedan brief 98 söker dialogen själv i katalogen. Modellen har två verktyg:
 // - search_products: körs HÄR, mot listmotorn (list_products) med användarens
 //   JWT, alltså samma synlighet som appen. Resultatet går tillbaka till
-//   modellen som tool_result, och modellen anropas igen. Högst MAX_SEARCHES
-//   sökningar och MAX_MODEL_CALLS anrop till modellen per svar.
+//   modellen som tool_result, och modellen anropas igen. Högst max_searches
+//   sökningar och max_searches + 2 anrop till modellen per svar.
 // - show_products: produktkorten som appen visar, med en obligatorisk kort
 //   förklaring (message) som blir svarets text när modellen inte skrivit egen.
-//   Slugs som inte finns eller inte syns för användaren tas bort här, högst MAX_SHOWN.
+//   Slugs som inte finns eller inte syns för användaren tas bort här, högst max_shown.
+//
+// Sedan brief 100 ligger modellen och gränserna i databasen (private.ai_settings,
+// en rad som Daniel ändrar i Studio), lästa via ai_settings() med service role
+// och cachade i en minut per instans. Ett byte slår igenom utan deploy. Varje
+// värde kontrolleras mot ALLOWED_MODELS och LIMITS nedan; ett ogiltigt värde
+// eller en saknad rad ger reserven (DEFAULTS, Haiku) och en varning i loggen,
+// aldrig ett fel för användaren.
 // Appen får ett svar i samma form som Anthropics (content med text och
 // show_products), med texten från alla steg ihopslagen.
 //
 // Vad som skyddar:
 // - Nyckeln ligger server-side och lämnar aldrig funktionen.
-// - Servern bestämmer modellen (MODEL nedan) och taket för max_tokens.
+// - Servern bestämmer modellen och taket för max_tokens (inställningarna i
+//   databasen, inom ALLOWED_MODELS och LIMITS); klienten kan inte välja.
 // - Bara verktygen search_products och show_products släpps igenom;
 //   storleksgränser på meddelanden och system-prompt (400 vid brott).
 // - Användar-JWT krävs (brief 88): anonym eller inloggad. Användaren läses ur
 //   token med auth.getUser; bara den publika nyckeln ger 401.
 // - Sökningen körs med användarens JWT och listmotorn läser bara synliga
 //   produkter: modellen ser aldrig dolda produkter eller organisationer.
-// - Tak per användare och dygn (DAILY_LIMIT, brief 88), räknat i databasen
+// - Tak per användare och dygn (daily_limit, brief 88/100), räknat i databasen
 //   (private.ai_usage via consume_ai_call, som bara service role får anropa).
 //   Ett användarmeddelande räknas en gång, hur många steg svaret än tar.
 //   Över taket: 429 med { error: 'daily_limit' }.
-// - Tak per svar: MAX_SEARCHES sökningar, MAX_MODEL_CALLS anrop till modellen.
+// - Tak per svar: max_searches sökningar, max_searches + 2 anrop till modellen.
 //   Blir modellen inte klar: 502 med { error: 'tool_limit' }.
 // - Innehållet i meddelandena loggas aldrig, bara status, antal steg och fel.
 //
@@ -49,26 +57,84 @@ const ANTHROPIC_API_KEY = Deno.env.get("ANTHROPIC_API_KEY");
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY");
-/**
- * Anrop per användare och dygn (UTC). Kan skrivas över med secret AI_DAILY_LIMIT
- * (t.ex. tillfälligt lågt för test) utan att koden ändras.
- */
-const DAILY_LIMIT = Number(Deno.env.get("AI_DAILY_LIMIT")) || 100;
 const ANTHROPIC_VERSION = "2023-06-01";
-/** Modellen bestäms här, aldrig av klienten. Verifierad med testanrop 2026-11-30. */
-const MODEL = "claude-sonnet-5-5";
-const MAX_TOKENS = 1024;
 const SEARCH_TOOL = "search_products";
 const SHOW_TOOL = "show_products";
 const ALLOWED_TOOLS = [SEARCH_TOOL, SHOW_TOOL];
-/** Sökningar per svar (brief 98). */
-const MAX_SEARCHES = 3;
-/** Anrop till modellen per svar: sökningarna plus svaret och en sista runda. */
-const MAX_MODEL_CALLS = MAX_SEARCHES + 2;
-/** Träffar per sökning. */
-const MAX_HITS = 12;
-/** Produktkort per svar. */
-const MAX_SHOWN = 6;
+
+// ---------------------------------------------------------------------------
+// Inställningar (brief 100): private.ai_settings, läst via ai_settings() och
+// cachad SETTINGS_TTL_MS per instans. Modellen bestäms här, aldrig av klienten.
+// ---------------------------------------------------------------------------
+
+/** Modeller som får väljas i tabellen (Anthropics id:n). */
+const ALLOWED_MODELS = ["claude-haiku-5-5", "claude-sonnet-5-5"];
+
+type Settings = {
+  model: string;
+  max_tokens: number;
+  /** Sökningar per svar. */
+  max_searches: number;
+  /** Träffar per sökning. */
+  max_hits: number;
+  /** Produktkort per svar. */
+  max_shown: number;
+  /** Användarmeddelanden per användare och dygn (UTC). */
+  daily_limit: number;
+};
+
+/**
+ * Reserven när raden saknas eller ett värde är ogiltigt. Haiku, så att ett
+ * felskrivet värde aldrig ger högre kostnad (Daniel, brief 100). Taket per
+ * dygn kan även sättas med secret AI_DAILY_LIMIT.
+ */
+const DEFAULTS: Settings = {
+  model: "claude-haiku-5-5",
+  max_tokens: 1024,
+  max_searches: 3,
+  max_hits: 12,
+  max_shown: 6,
+  daily_limit: Number(Deno.env.get("AI_DAILY_LIMIT")) || 100,
+};
+
+/** Säkerhetsräcken: tal utanför gränserna ger reserven för just det värdet. */
+const LIMITS: Record<Exclude<keyof Settings, "model">, [number, number]> = {
+  max_tokens: [256, 2048],
+  max_searches: [1, 5],
+  max_hits: [1, 20],
+  max_shown: [1, 6],
+  daily_limit: [1, 1000],
+};
+
+const SETTINGS_TTL_MS = 60_000;
+let cachedSettings: { value: Settings; at: number } | null = null;
+
+/** Kontrollerar raden värde för värde; ogiltigt ger reserven och en varning. */
+function checkSettings(row: Record<string, unknown> | null): Settings {
+  if (!row) {
+    console.warn("ai_settings saknas, reserven används");
+    return DEFAULTS;
+  }
+  const out: Settings = { ...DEFAULTS };
+  if (typeof row.model === "string" && ALLOWED_MODELS.includes(row.model)) out.model = row.model;
+  else console.warn("ai_settings: ogiltig modell, reserven används", String(row.model).slice(0, 40));
+  for (const key of Object.keys(LIMITS) as (keyof typeof LIMITS)[]) {
+    const v = row[key];
+    const [min, max] = LIMITS[key];
+    if (typeof v === "number" && Number.isInteger(v) && v >= min && v <= max) out[key] = v;
+    else console.warn(`ai_settings: ogiltigt ${key}, reserven används`);
+  }
+  return out;
+}
+
+async function getSettings(admin: SupabaseClient): Promise<Settings> {
+  if (cachedSettings && Date.now() - cachedSettings.at < SETTINGS_TTL_MS) return cachedSettings.value;
+  const { data, error } = await admin.rpc("ai_settings");
+  if (error) console.warn("ai_settings kunde inte läsas, reserven används", error.code ?? "unknown");
+  const value = error ? DEFAULTS : checkSettings((data as Record<string, unknown> | null) ?? null);
+  cachedSettings = { value, at: Date.now() };
+  return value;
+}
 const MAX_MESSAGES = 40;
 const MAX_MESSAGES_CHARS = 60_000;
 const MAX_SYSTEM_CHARS = 20_000;
@@ -147,7 +213,7 @@ const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : unde
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : undefined);
 
 /** Verktygets input → listmotorns parametrar (samma filter som appens listor). */
-function searchParams(input: Record<string, unknown>): Record<string, unknown> {
+function searchParams(input: Record<string, unknown>, maxHits: number): Record<string, unknown> {
   const state: Record<string, unknown> = {};
   const style = str(input.style);
   if (style) state.styles = [style];
@@ -166,7 +232,7 @@ function searchParams(input: Record<string, unknown>): Record<string, unknown> {
   if (input.on_sale === true) state.onSale = true;
   if (input.in_stock === true) state.inStock = true;
   const query = str(input.query);
-  const limit = Math.min(Math.max(Math.floor(num(input.limit) ?? MAX_HITS), 1), MAX_HITS);
+  const limit = Math.min(Math.max(Math.floor(num(input.limit) ?? maxHits), 1), maxHits);
   return {
     ...(query ? { q: query } : {}),
     ...(str(input.category) ? { category: str(input.category) } : {}),
@@ -212,8 +278,8 @@ function formatHits(total: number, items: Hit[]): string {
   return `${total} träffar, visar ${items.length}.\nslug | varumärke | namn | pris | kategori | stil | färger | material | skick | hållbarhet\n${lines.join("\n")}`;
 }
 
-async function runSearch(db: SupabaseClient, input: Record<string, unknown>): Promise<string> {
-  const { data, error } = await db.rpc("list_products", { params: searchParams(input) });
+async function runSearch(db: SupabaseClient, input: Record<string, unknown>, maxHits: number): Promise<string> {
+  const { data, error } = await db.rpc("list_products", { params: searchParams(input, maxHits) });
   if (error) {
     console.error("search_products failed", error.code ?? "unknown");
     return "Sökningen misslyckades. Svara utan nya produkter.";
@@ -222,8 +288,8 @@ async function runSearch(db: SupabaseClient, input: Record<string, unknown>): Pr
   return formatHits(page.total, page.items);
 }
 
-/** Bara slugs som finns och syns för användaren, i modellens ordning, högst MAX_SHOWN. */
-async function visibleSlugs(db: SupabaseClient, ids: unknown): Promise<string[]> {
+/** Bara slugs som finns och syns för användaren, i modellens ordning, högst maxShown. */
+async function visibleSlugs(db: SupabaseClient, ids: unknown, maxShown: number): Promise<string[]> {
   const wanted = Array.isArray(ids) ? [...new Set(ids.filter((x): x is string => typeof x === "string"))] : [];
   if (wanted.length === 0) return [];
   const { data, error } = await db.from("products").select("slug").in("slug", wanted.slice(0, 24));
@@ -232,12 +298,12 @@ async function visibleSlugs(db: SupabaseClient, ids: unknown): Promise<string[]>
     return [];
   }
   const found = new Set((data as { slug: string }[]).map((r) => r.slug));
-  return wanted.filter((s) => found.has(s)).slice(0, MAX_SHOWN);
+  return wanted.filter((s) => found.has(s)).slice(0, maxShown);
 }
 
 // ---------------------------------------------------------------------------
 
-async function callModel(payload: Record<string, unknown>) {
+async function callModel(model: string, payload: Record<string, unknown>) {
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
@@ -245,10 +311,10 @@ async function callModel(payload: Record<string, unknown>) {
       "anthropic-version": ANTHROPIC_VERSION,
       "content-type": "application/json",
     },
-    body: JSON.stringify({ model: MODEL, ...payload }),
+    body: JSON.stringify({ model, ...payload }),
   });
   const data = await res.json().catch(() => null);
-  return { res, data: data as { content?: Block[]; stop_reason?: string; error?: { type?: string } } | null };
+  return { res, data: data as { content?: Block[]; stop_reason?: string; model?: string; error?: { type?: string } } | null };
 }
 
 Deno.serve(async (req: Request) => {
@@ -293,6 +359,9 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ error: invalid }, 400);
   }
 
+  // Inställningarna (modell och gränser) ur databasen, cachade i en minut.
+  const settings = await getSettings(admin);
+
   // Taket räknas först när begäran är giltig, så att felaktiga anrop inte kostar.
   // En gång per användarmeddelande, oavsett hur många steg svaret tar.
   const { data: used, error: usageError } = await admin.rpc("consume_ai_call", { p_user: userId });
@@ -300,13 +369,16 @@ Deno.serve(async (req: Request) => {
     console.error("consume_ai_call failed", usageError.code ?? "unknown");
     return jsonResponse({ error: "Could not check usage" }, 500);
   }
-  if (Number(used) > DAILY_LIMIT) {
+  if (Number(used) > settings.daily_limit) {
     return jsonResponse({ error: "daily_limit" }, 429);
   }
 
   // Klientens max_tokens klipps till taket; saknas det används taket.
   const requested = Number(body.max_tokens);
-  const maxTokens = Number.isFinite(requested) && requested > 0 ? Math.min(Math.floor(requested), MAX_TOKENS) : MAX_TOKENS;
+  const maxTokens =
+    Number.isFinite(requested) && requested > 0 ? Math.min(Math.floor(requested), settings.max_tokens) : settings.max_tokens;
+  // Anrop till modellen per svar: sökningarna plus svaret och en sista runda.
+  const maxModelCalls = settings.max_searches + 2;
 
   // Databasen som användaren: sökningen och kontrollen av korten ser bara det synliga.
   const userDb = createClient(SUPABASE_URL, ANON_KEY, {
@@ -321,8 +393,8 @@ Deno.serve(async (req: Request) => {
   let searches = 0;
 
   try {
-    for (let call = 1; call <= MAX_MODEL_CALLS; call++) {
-      const { res, data } = await callModel({
+    for (let call = 1; call <= maxModelCalls; call++) {
+      const { res, data } = await callModel(settings.model, {
         max_tokens: maxTokens,
         ...(body.system !== undefined ? { system: body.system } : {}),
         messages,
@@ -343,13 +415,13 @@ Deno.serve(async (req: Request) => {
       const searchCalls = content.filter((b) => b.type === "tool_use" && b.name === SEARCH_TOOL);
 
       if (searchCalls.length === 0) {
-        const productIds = shown === undefined ? undefined : await visibleSlugs(userDb, shown);
+        const productIds = shown === undefined ? undefined : await visibleSlugs(userDb, shown, settings.max_shown);
         // show_products har en obligatorisk förklaring (message): den blir svarets
         // text när modellen inte har skrivit någon egen (ingen extra runda).
         if (texts.length === 0 && productIds?.length && typeof shownMessage === "string" && shownMessage.trim()) {
           texts.push(shownMessage.trim());
         }
-        console.log("claude-proxy ok", { calls: call, searches });
+        console.log("claude-proxy ok", { model: settings.model, calls: call, searches });
         return jsonResponse(
           {
             content: [
@@ -359,6 +431,8 @@ Deno.serve(async (req: Request) => {
                 : []),
             ],
             stop_reason: data.stop_reason ?? "end_turn",
+            // Modellen som svarade (för kontroll; appen läser den inte).
+            model: data.model ?? settings.model,
           },
           200,
         );
@@ -371,8 +445,8 @@ Deno.serve(async (req: Request) => {
         if (b.name === SEARCH_TOOL) {
           searches++;
           const result =
-            searches <= MAX_SEARCHES
-              ? await runSearch(userDb, b.input ?? {})
+            searches <= settings.max_searches
+              ? await runSearch(userDb, b.input ?? {}, settings.max_hits)
               : "Gränsen för sökningar i det här svaret är nådd. Svara nu med det du redan har hittat.";
           results.push({ type: "tool_result", tool_use_id: b.id, content: result });
         } else {

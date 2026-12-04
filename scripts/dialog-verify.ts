@@ -16,9 +16,9 @@ function report(ok: boolean, label: string, detail = '') {
   console.log(`${ok ? '✅' : '❌'} ${label}${detail ? ` (${detail})` : ''}`);
 }
 
-type Reply = { status: number; text: string; productIds: string[]; ms: number };
+export type Reply = { status: number; text: string; productIds: string[]; ms: number; model?: string };
 
-async function ask(token: string, question: string, scope?: string, tools: unknown[] = DIALOG_TOOLS): Promise<Reply> {
+export async function ask(token: string, question: string, scope?: string, tools: unknown[] = DIALOG_TOOLS): Promise<Reply> {
   const started = Date.now();
   const res = await fetch(`${env.url}/functions/v1/claude-proxy`, {
     method: 'POST',
@@ -31,17 +31,21 @@ async function ask(token: string, question: string, scope?: string, tools: unkno
     }),
   });
   const ms = Date.now() - started;
-  const data = (await res.json().catch(() => null)) as { content?: { type: string; text?: string; name?: string; input?: { productIds?: string[] } }[] } | null;
+  const data = (await res.json().catch(() => null)) as {
+    content?: { type: string; text?: string; name?: string; input?: { productIds?: string[] } }[];
+    model?: string;
+  } | null;
   const content = data?.content ?? [];
   return {
     status: res.status,
     ms,
+    model: data?.model,
     text: content.filter((b) => b.type === 'text').map((b) => b.text).join('\n'),
     productIds: content.find((b) => b.type === 'tool_use' && b.name === 'show_products')?.input?.productIds ?? [],
   };
 }
 
-const QUESTIONS = [
+export const QUESTIONS = [
   { q: 'Jag letar efter en grå ullmatta under 3 000 kr till vardagsrummet.', expect: 'some' },
   { q: 'Visa vaser i glas.', expect: 'some' },
   // Dummyns blazer är röd, och kategori + färg räcker inte för matchningsläget
@@ -79,7 +83,7 @@ async function main() {
                 ? reply.productIds.includes('lindex-double-breasted-blazer-i-ullblandning')
                 : true),
         `"${q}"`,
-        `${(reply.ms / 1000).toFixed(1)} s, ${reply.productIds.length} produkter: ${reply.productIds.join(', ') || '–'}`,
+        `${reply.model ?? '?'}, ${(reply.ms / 1000).toFixed(1)} s, ${reply.productIds.length} produkter: ${reply.productIds.join(', ') || '–'}`,
       );
     }
     const after = await usage();
@@ -114,7 +118,9 @@ async function main() {
   process.exit(failures === 0 ? 0 : 1);
 }
 
-main().catch((e) => {
-  console.error(e instanceof Error ? e.message : e);
-  process.exit(1);
-});
+if (require.main === module) {
+  main().catch((e) => {
+    console.error(e instanceof Error ? e.message : e);
+    process.exit(1);
+  });
+}

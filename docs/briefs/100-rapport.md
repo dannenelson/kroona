@@ -1,0 +1,76 @@
+# Rapport brief 100: AI-inställningar i databasen och Haiku
+
+Klar 2026-12-04.
+
+## Vad som gjordes
+- **Migration `20261204063402_ai_settings.sql`:**
+  - `private.ai_settings`, en rad med en kolumn per inställning: `model`, `max_tokens`, `max_searches`, `max_hits`, `max_shown`, `daily_limit` och `updated_at` (sätts av en trigger).
+  - Raden har **`claude-haiku-5-5`** och i övrigt dagens värden: 1024, 3, 12, 6 och 100.
+  - RLS är på och utan policyer. Anon och authenticated har inga rättigheter, och `private` nås inte via REST.
+  - **`public.ai_settings()`:** proxyn läser raden här. Bara `service_role` får köra funktionen.
+- **Proxyn** (`claude-proxy`, deployad):
+  - Inställningarna läses via `ai_settings()` och cachas i 60 s per instans.
+  - **Kontroll värde för värde:**
+    - Modellen måste finnas i `ALLOWED_MODELS` (`claude-haiku-5-5`, `claude-sonnet-5-5`).
+    - Talen har tak i `LIMITS`: `max_tokens` 256–2 048, `max_searches` 1–5, `max_hits` 1–20, `max_shown` 1–6 och `daily_limit` 1–1 000.
+  - **Ett ogiltigt värde** ger reserven för just det värdet och en varning i loggen. Saknas raden, eller går den inte att läsa, gäller reserven för allt.
+  - **Reserven (`DEFAULTS`) är Haiku 5.5** (din ändring), plus 1024, 3, 12, 6 och `AI_DAILY_LIMIT` eller 100.
+  - **Svaret** har fältet `model` (den modell som svarade). Appen läser det inte, men kontrollerna använder det.
+  - Kommentaren högst upp är uppdaterad: inställningarna, reserven och vad som skyddar.
+- **`dialog:verify`** visar modellen per svar.
+- **Nytt skript, `npm run ai:verify`** (`scripts/ai-settings-verify.ts`):
+  - Kör testfrågorna med Haiku, byter raden till Sonnet, väntar tills proxyn svarar med Sonnet och kör frågorna igen.
+  - Provar ett ogiltigt modell-id.
+  - Återställer raden och kontrollerar behörigheten.
+
+## Mina beslut
+- **En rad med typade kolumner**, inte nyckel–värde. Varje värde får rätt typ, en grov `check` i databasen och en kommentar, och raden är lätt att ändra i Studio. De exakta taken ligger i proxyn, så att ett värde som klarar databasens kontroll men är orimligt ändå inte används.
+- **Cache 60 s per instans**, som briefen föreslog. Varje instans hämtar om efter en minut, så ett byte slår igenom överallt inom cirka en minut.
+- **Kontrollen görs per värde**, inte för hela raden. Ett felskrivet `max_hits` påverkar då inte modellen.
+- **`daily_limit` ligger i tabellen.** `AI_DAILY_LIMIT` används bara i reserven.
+
+## Prov
+- **Byte utan deploy:** raden ändrades till Sonnet med SQL, och skriptet frågade proxyn var tionde sekund. Den svarade med `claude-sonnet-5-5` efter **59 s**.
+- **Ogiltigt modell-id:** `claude-finns-inte` gav **200 med `claude-haiku-5-5`** (reserven), inget fel.
+- **Behörighet:** anon och en vanlig användare får fel både på `ai_settings()` och på tabellen (42501, PGRST106), alltså varken läsa eller ändra.
+- `ai:verify`: bara ✅. `migration list` stämmer, och tsc är rent.
+
+## Haiku mot Sonnet
+**Tider** (samma fem frågor, `ai:verify`):
+
+| Fråga | Haiku 5.5 | Sonnet 5.5 |
+|---|---|---|
+| Grå ullmatta under 3 000 kr | 6,7 s, 2 kort | 9,2 s, 2 kort |
+| Vaser i glas | 3,3 s, 6 kort | 6,1 s, 6 kort |
+| Svart blazer (motfråga) | 1,9 s | 5,2 s |
+| Blazrar i ullblandning under 1 500 kr | 5,4 s, 1 kort | 4,7 s, 1 kort |
+| Röd motorcykel | 3,2 s | 5,2 s |
+| **Totalt** | **20,5 s** | **30,4 s** |
+
+Haiku är cirka en tredjedel snabbare.
+
+**Kvalitet:** båda klarade kontrollerna i `ai:verify`, men Haiku är ojämnare på sökningen. Frågan "Visa blazrar i ullblandning under 1 500 kr" provades sex gånger med varje modell:
+- **Sonnet hittade blazern 6 av 6 gånger.**
+- **Haiku 3 av 6.** De andra gångerna filtrerade Haiku på kategorin "Kostym & kavaj". Dummyns blazer ligger i rotkategorin "Kläder", så sökningen gav noll träffar, och Haiku svarade ärligt att inget fanns. `dialog:verify` föll därför på den frågan en av två körningar med Haiku.
+
+**Två svar sida vid sida:**
+
+| | Haiku | Sonnet |
+|---|---|---|
+| Grå ullmatta | "Jag hittade ingen grå ullmatta under 3 000 kr just nu. Den närmaste är Ullmatta Ganga, som är av ull och bomull men i naturfärg, och den kostar 2 624 kr. Ryamattan Shiva är grå men av bomull och polyester, för 1 679 kr." | "Jag hittade ingen matta som är både grå och av ull under 3 000 kr. Den här ullmattan i naturfärg ligger inom budget, och den gråa är en mjuk matta där materialet inte framgår, så den är troligen inte ull." |
+| Röd motorcykel | "En röd motorcykel har jag tyvärr inget att erbjuda. Kroona handlar om kläder, skor, väskor, accessoarer, hem och inredning samt en del elektronik …" | "Tyvärr säljs det inga motorcyklar hos oss. Vi har kläder, skor, väskor och accessoarer, möbler och inredning samt en del elektronik …" |
+
+Tonen är densamma. Haiku är ofta mer konkret (namn och priser i texten), och Sonnet mer försiktig i sina slutsatser. Den tydliga skillnaden är att Haiku ibland avgränsar sökningen för snävt och då missar en produkt som finns.
+
+**Förslag (inte gjort, ditt beslut):**
+1. Lägg dummyprodukterna i sina bladkategorier. Blazern ligger i "Kläder" i stället för "Kostym & kavaj" sedan seeden i brief 94, så kategorifilter missar dem. Det är en dataändring i seed.
+2. Eller lägg en mening i systemprompten: "ger ett kategorifilter inga träffar, sök igen med bara fritext". Briefen sa att prompten inte fick ändras här.
+
+## Så ändrar du inställningarna i Studio
+Öppna Supabase Studio › SQL Editor och kör till exempel:
+```sql
+select * from private.ai_settings;                              -- se värdena
+update private.ai_settings set model = 'claude-sonnet-5-5';     -- eller 'claude-haiku-5-5'
+update private.ai_settings set daily_limit = 200, max_searches = 2;  -- gränser
+```
+Ändringen slår igenom inom cirka en minut. Ett värde utanför proxyns tak, eller en modell som inte finns i listan, ger reserven (Haiku och dagens värden) och en varning i funktionsloggen.
