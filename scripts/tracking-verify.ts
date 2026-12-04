@@ -1,5 +1,6 @@
 /// <reference types="node" />
-// Kontroll av klicket (brief 103, steg E1). Skriver ✅ eller ❌ per kontroll och
+// Kontroll av klicket (brief 103, steg E1) och av köp, retur och provision
+// (brief 104, steg E2, se scripts/lib/conversion-checks.ts). Skriver ✅ eller ❌ per kontroll och
 // avslutas med felkod om något fallerar.
 //
 // Kör: npm run tracking:verify
@@ -11,6 +12,7 @@ import { createClient } from '@supabase/supabase-js';
 import { Client } from 'pg';
 import { dbConfig, env } from './lib/env';
 import { testGuest } from './lib/test-guest';
+import { cleanupConversions, conversionChecks } from './lib/conversion-checks';
 import { awinTarget, buildTarget, directTarget, newClickId } from '../supabase/functions/go/link';
 
 let failures = 0;
@@ -212,7 +214,11 @@ async function main() {
     report(hidden.status === 404, 'dold säljare via POST som icke-admin ger 404', `${hidden.status}`);
     const after = Number((await q<{ n: string }>(`select count(*) as n from public.clicks`))[0].n);
     report(after === before, 'avvisade anrop sparar inget klick');
+
+    // --- E2: köp, retur och provision ------------------------------------------------
+    await conversionChecks({ pg, report, guest, testshop, homeroom, created, get });
   } finally {
+    report(await cleanupConversions(pg), 'skriptets köp och avvisningar är borttagna');
     if (created.length) await pg.query(`delete from public.clicks where click_id = any($1)`, [created]);
     const left = created.length
       ? Number((await q<{ n: string }>(`select count(*) as n from public.clicks where click_id = any($1)`, [created]))[0].n)
