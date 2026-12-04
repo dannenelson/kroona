@@ -21,7 +21,7 @@ function showOffer(v: unknown, field: string): string {
 }
 import { useImportRunner } from '../importRunner';
 import { Icon } from '../Icon';
-import { Empty, QueryState, StatusBadge, TableCard } from '../ui';
+import { Counter, Empty, QueryState, StatusBadge, TableCard } from '../ui';
 
 const FIELD_LABELS: Record<string, string> = {
   name: 'Namn', description: 'Beskrivning', material: 'Material', country_of_origin: 'Tillverkningsland',
@@ -221,15 +221,6 @@ export function RunPage() {
         {errors.data?.length === 0 && <Empty>Inga fel i den här körningen.</Empty>}
         {errors.data?.map((g) => <ErrorGroupCard key={g.reason} group={g} source={r.source} />)}
       </Section>
-    </div>
-  );
-}
-
-function Counter({ label, value, danger }: { label: string; value: number; danger?: boolean }) {
-  return (
-    <div className="counter">
-      <div className={danger ? 'counter-value danger' : 'counter-value'}>{fmtNumber(value)}</div>
-      <div className="counter-label">{label}</div>
     </div>
   );
 }

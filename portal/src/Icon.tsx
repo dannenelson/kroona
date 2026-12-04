@@ -3,11 +3,11 @@ import logo from '../../assets/logos/kroona.svg?raw';
 
 // Bara ikonerna portalen använder (globben tar annars med hela uppsättningen).
 const icons = import.meta.glob(
-  '../../assets/svg/icons/{document-1,tag,home,layers,shopping-bag,folder,moon,sun,log-out,search,chevron-down,chevron-left,refresh-1,close}.svg',
+  '../../assets/svg/icons/{document-1,tag,home,layers,shopping-bag,folder,moon,sun,log-out,search,chevron-down,chevron-left,refresh-1,close,trending-up,check}.svg',
   { query: '?raw', import: 'default', eager: true },
 ) as Record<string, string>;
 
-export type IconName = 'document-1' | 'tag' | 'home' | 'layers' | 'shopping-bag' | 'folder' | 'moon' | 'sun' | 'log-out' | 'search' | 'chevron-down' | 'chevron-left' | 'refresh-1' | 'close';
+export type IconName = 'document-1' | 'tag' | 'home' | 'layers' | 'shopping-bag' | 'folder' | 'moon' | 'sun' | 'log-out' | 'search' | 'chevron-down' | 'chevron-left' | 'refresh-1' | 'close' | 'trending-up' | 'check';
 
 function svg(name: string): string {
   return icons[`../../assets/svg/icons/${name}.svg`] ?? '';

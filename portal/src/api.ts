@@ -103,6 +103,132 @@ export type Mapping = {
 
 export type CategoryNode = { slug: string; name: string; path: string; is_leaf: boolean; depth: number };
 
+// --- Köp och provision (brief 106) ------------------------------------------
+export type ConversionStatus = 'pending' | 'confirmed' | 'cancelled' | 'paid';
+export type Channel = 'direct' | 'network';
+export type Filters = { days: number; organization: string | null; channel: Channel | null };
+
+export type Summary = {
+  days: number;
+  clicks: number;
+  with_click: number;
+  without_click: number;
+  conversion_rate: number | null;
+  value: { currency: string; minor: number }[];
+  commission: { status: ConversionStatus; currency: string; count: number; minor: number }[];
+  currencies: string[];
+};
+
+export type ConversionRow = {
+  id: string;
+  purchased_at: string;
+  order_id: string;
+  seller_name: string;
+  seller_organization_id: string;
+  channel: Channel;
+  has_click: boolean;
+  match_status: string | null;
+  value_minor: number;
+  returned_minor: number;
+  commission_minor: number;
+  currency: string;
+  status: ConversionStatus;
+};
+
+export type Conversion = {
+  id: string;
+  order_id: string;
+  click_id: string | null;
+  seller_organization_id: string;
+  seller_name: string;
+  is_test: boolean;
+  value_minor: number;
+  shipping_minor: number;
+  returned_minor: number;
+  currency: string;
+  commission_rate: number | null;
+  commission_minor: number;
+  status: ConversionStatus;
+  return_period_ends_at: string | null;
+  channel: Channel;
+  match_status: string | null;
+  purchased_at: string;
+  created_at: string;
+  logged_in: boolean;
+  history: { from: ConversionStatus | null; to: ConversionStatus; reason: string; actor: string; at: string }[];
+  returns: { return_id: string; amount_minor: number; at: string }[];
+  click: {
+    click_id: string; origin: string; channel: string; target_url: string; created_at: string; valid_until: string;
+    product_name: string | null; product_slug: string | null; logged_in: boolean;
+  } | null;
+  network: {
+    network: string; transaction_id: string; advertiser_id: string | null; click_ref: string | null; status: string | null;
+    paid_to_publisher: boolean | null; transaction_date: string | null; validation_date: string | null;
+    amended: boolean | null; format_error: string | null; last_synced_at: string; raw: unknown;
+  } | null;
+};
+
+export type Rejection = {
+  id: string;
+  created_at: string;
+  organization_id: string | null;
+  organization_name: string | null;
+  endpoint: 'conversion' | 'return';
+  reason: string;
+  payload: unknown;
+};
+
+export type ClickRow = {
+  click_id: string;
+  created_at: string;
+  seller_name: string;
+  product_name: string | null;
+  product_slug: string | null;
+  channel: string;
+  origin: string;
+  logged_in: boolean;
+  converted: boolean;
+};
+
+export type SyncRun = {
+  id: string;
+  network: string;
+  started_at: string;
+  finished_at: string | null;
+  fetched_count: number;
+  new_count: number;
+  changed_count: number;
+  unchanged_count: number;
+  unknown_advertiser_count: number;
+  failed_count: number;
+  error: string | null;
+  errors: { transaction_id: string; error: string }[];
+};
+
+export type NetworkTransaction = {
+  id: string;
+  network: string;
+  transaction_id: string;
+  advertiser_id: string | null;
+  seller_name: string | null;
+  network_status: string | null;
+  paid_to_publisher: boolean | null;
+  sale_amount_minor: number | null;
+  commission_minor: number | null;
+  currency: string | null;
+  click_ref: string | null;
+  transaction_date: string | null;
+  last_synced_at: string;
+  format_error: string | null;
+  conversion_id: string | null;
+  conversion_order_id: string | null;
+  conversion_status: ConversionStatus | null;
+  problem: 'format' | 'unknown_advertiser' | 'invalid_amount' | 'paid_conflict' | null;
+  raw: unknown;
+};
+
+export type FilterOrganization = { id: string; slug: string; name: string; channel: string; is_test: boolean };
+
 async function rpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.rpc(fn, args);
   if (error) throw new Error(error.message);
@@ -125,6 +251,25 @@ export const api = {
   setMapping: (source: string, prefix: string, category: string | null) =>
     rpc<string>('admin_mapping_set', { p_source: source, p_prefix: prefix, p_category: category }),
   deleteMapping: (id: string) => rpc<null>('admin_mapping_delete', { p_id: id }),
+
+  summary: (f: Filters) =>
+    rpc<Summary>('admin_conversion_summary', { p_days: f.days, p_organization: f.organization, p_channel: f.channel }),
+  conversions: (f: Filters, status: ConversionStatus | null, limit: number, offset: number) =>
+    rpc<{ total: number; rows: ConversionRow[] }>('admin_conversions_list', {
+      p_days: f.days, p_organization: f.organization, p_channel: f.channel, p_status: status, p_click: null, p_limit: limit, p_offset: offset,
+    }),
+  conversion: (id: string) => rpc<Conversion | null>('admin_conversion', { p_id: id }),
+  rejections: (organization: string | null) => rpc<Rejection[]>('admin_rejections', { p_limit: 200, p_organization: organization }),
+  clicks: (f: Filters) =>
+    rpc<ClickRow[]>('admin_clicks', { p_days: f.days, p_organization: f.organization, p_channel: f.channel, p_limit: 200 }),
+  syncRuns: (limit = 20) => rpc<SyncRun[]>('admin_network_sync_runs', { p_limit: limit }),
+  networkTransactions: (problemsOnly: boolean) =>
+    rpc<NetworkTransaction[]>('admin_network_transactions', { p_limit: 200, p_problems_only: problemsOnly }),
+  filterOrganizations: () => rpc<FilterOrganization[]>('admin_conversion_organizations'),
+  markPaid: (ids: string[]) => rpc<number>('admin_conversions_mark_paid', { p_ids: ids }),
+  confirmDue: () => rpc<number>('admin_conversions_confirm_due'),
+  endReturnPeriod: (id: string) => rpc<string>('admin_conversion_end_return_period', { p_id: id }),
+  syncNow: () => rpc<number>('admin_network_sync_now'),
 };
 
 /** Ett steg i inläsningen (samma stegloop som scripts/feed-import.ts). */

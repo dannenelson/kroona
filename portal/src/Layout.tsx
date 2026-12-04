@@ -9,6 +9,7 @@ import { applyThemeChoice, readThemeChoice, type ThemeChoice } from './theme';
 const MENU: { to: string; label: string; icon: IconName; end?: boolean }[] = [
   { to: '/', label: 'Källor och inläsningar', icon: 'document-1', end: true },
   { to: '/kategorier', label: 'Kategorimappning', icon: 'tag' },
+  { to: '/kop', label: 'Köp och provision', icon: 'trending-up' },
 ];
 const LATER: { label: string; icon: IconName }[] = [
   { label: 'Översikt', icon: 'home' },

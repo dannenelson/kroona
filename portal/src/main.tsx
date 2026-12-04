@@ -10,6 +10,8 @@ import { SourcesPage } from './pages/Sources';
 import { RunPage } from './pages/Run';
 import { CategoriesPage } from './pages/Categories';
 import { NotFound } from './pages/NotFound';
+import { PurchasesPage } from './pages/Purchases';
+import { PurchasePage } from './pages/Purchase';
 import './styles.css';
 
 injectTheme();
@@ -24,6 +26,8 @@ const router = createBrowserRouter([
       { path: '/', element: <SourcesPage /> },
       { path: '/korning/:id', element: <RunPage /> },
       { path: '/kategorier', element: <CategoriesPage /> },
+      { path: '/kop', element: <PurchasesPage /> },
+      { path: '/kop/:id', element: <PurchasePage /> },
       { path: '*', element: <NotFound /> },
     ],
   },
