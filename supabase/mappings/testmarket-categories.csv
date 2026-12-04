@@ -1,2 +1,5 @@
+# Startvärden för en ny miljö (brief 102). Databasen är master: ändra mappningen i portalen
+# (portal.kroona.com › Kategorimappning). db:seed skriver bara de här reglerna för en källa
+# som saknar mappningar helt.
 merchant_category_prefix|kroona_category
 Textil|kuddar-plader

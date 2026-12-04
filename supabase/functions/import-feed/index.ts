@@ -42,14 +42,26 @@ const IMAGE_BATCH_RESIZE = 3;
 const THUMB_WIDTH = 540;
 const THUMB_QUALITY = 78;
 
-const corsHeaders: Record<string, string> = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
+// CORS (brief 102): bara portalen och dess lokala utvecklingsserver. Skripten
+// (Node) skickar inget Origin och berörs inte.
+const ALLOWED_ORIGINS = new Set(["https://portal.kroona.com", "http://localhost:5173", "http://127.0.0.1:5173"]);
+
+function corsHeaders(req: Request): Record<string, string> {
+  const origin = req.headers.get("Origin") ?? "";
+  const headers: Record<string, string> = {
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    Vary: "Origin",
+  };
+  if (ALLOWED_ORIGINS.has(origin)) headers["Access-Control-Allow-Origin"] = origin;
+  return headers;
+}
+
+/** En körning som ändrats de senaste 15 minuterna räknas som pågående (brief 102). */
+const RUN_STALE_MS = 15 * 60 * 1000;
 
 function json(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+  return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 }
 
 function must<T>(result: { data: T; error: { message: string } | null }, label: string): T {
@@ -558,7 +570,14 @@ async function downloadImages(db: SupabaseClient, source: Source, run: Run) {
 }
 
 Deno.serve(async (req: Request) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  const cors = corsHeaders(req);
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  const res = await handle(req);
+  for (const [k, v] of Object.entries(cors)) res.headers.set(k, v);
+  return res;
+});
+
+async function handle(req: Request): Promise<Response> {
   if (req.method !== "POST") return json({ error: "Only POST is supported" }, 405);
   const db = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
   if (!(await authorized(req, db))) return json({ error: "Service role or Kroona admin required" }, 401);
@@ -580,6 +599,17 @@ Deno.serve(async (req: Request) => {
 
     let run: Run;
     if (!body.run_id) {
+      // Bara en körning per källa åt gången (brief 102). En körning som inte
+      // ändrats på 15 minuter räknas som avbruten och spärrar inte.
+      const { data: busy } = await db
+        .from("import_runs")
+        .select("id, updated_at")
+        .eq("source_id", source.id)
+        .eq("status", "running")
+        .neq("phase", "done")
+        .gte("updated_at", new Date(Date.now() - RUN_STALE_MS).toISOString())
+        .limit(1);
+      if (busy && busy.length > 0) return json({ error: "En körning pågår redan för källan", run_id: busy[0].id }, 409);
       run = await start(db, source);
     } else {
       run = must(
@@ -587,6 +617,8 @@ Deno.serve(async (req: Request) => {
         "läs körningen",
       ) as Run;
       if (run.source_id !== source.id) return json({ error: "Run does not belong to source" }, 400);
+      // En körning som fallerat kan fortsättas där den stannade (brief 102).
+      if (run.status === "failed" && run.phase !== "done") await setRun(db, run.id, { status: "running" });
       switch (run.phase) {
         case "scan":
           await scan(db, source, run);
@@ -618,4 +650,4 @@ Deno.serve(async (req: Request) => {
     if (body.run_id) await db.from("import_runs").update({ status: "failed" }).eq("id", body.run_id);
     return json({ error: message }, 500);
   }
-});
+}

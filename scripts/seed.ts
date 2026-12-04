@@ -25,6 +25,7 @@ import { CATEGORIES } from '../data/categories';
 import { CATEGORY_TREE, RENAMED_CATEGORIES, categorySlug as treeSlug, type CategoryNode } from '../data/categoryTree';
 import { ALL_COLLECTIONS } from '../data/collections';
 import { FEED_ORGANIZATIONS, FEED_SOURCES } from '../data/feedSources';
+import { seedCategoryMappings } from './lib/seed-mappings';
 import { CATEGORY_TYPE } from '../data/categoryTypes';
 import { PRODUCT_SLUGS } from '../data/productSlugs';
 import { SEARCH_STOPWORDS, SEARCH_SYNONYMS } from '../data/searchSynonyms';
@@ -585,19 +586,10 @@ async function main() {
       is_active: true,
     })),
   );
-  for (const src of FEED_SOURCES) {
-    const rows = readFileSync(path.join(__dirname, '..', src.mappingFile), 'utf8')
-      .split('\n')
-      .slice(1)
-      .map((l) => l.trim())
-      .filter(Boolean)
-      .map((l) => {
-        const [prefix, target] = l.split('|');
-        if (target !== '-' && !categoryId.has(target)) throw new Error(`${src.mappingFile}: okänd kategori ${target}`);
-        return { source_id: sourceId.get(src.slug), prefix, category_id: target === '-' ? null : categoryId.get(target) };
-      });
-    await replace('category_mappings', 'source_id', [sourceId.get(src.slug)!], rows);
-  }
+  // Kategorimappningen (brief 102): databasen är master. Filernas regler är
+  // startvärden och skrivs bara för en källa som saknar mappningar helt.
+  const seededMappings = await seedCategoryMappings(db, sourceId);
+  console.log(`  kategorimappning: ${seededMappings.length ? `startvärden för ${seededMappings.join(', ')}` : 'oförändrad (databasen är master)'}`);
 
   // Ägda varumärken för organisationer med fil (brief 101): ägarens fil har rang 2.
   // Dolda som organisationen.
