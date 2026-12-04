@@ -5,7 +5,7 @@
 // Kör: npm run portal:verify
 // Förutsätter: Testbutiken inläst med v4 (supabase/fixtures/feeds/testbutiken-v4.csv),
 // helst startad från portalen. Händelserna prövas på Testbutikens senaste körning
-// som har händelser (en omkörning utan ändringar har inga).
+// med en ny produkt, alltså v4 (v5 i brief 103 byter bara länkar).
 // Provet av mappningen startar en egen körning som bara går igenom scan och
 // sedan tas bort, så att inga produkter ändras.
 import { createClient } from '@supabase/supabase-js';
@@ -42,7 +42,7 @@ async function main() {
     const tb = (await q<{ id: string }>(`select id from public.sources where slug = 'testbutiken'`))[0].id;
     const lastRun = (await q<{ id: string }>(
       `select r.id from public.import_runs r where r.source_id = $1 and r.phase = 'done'
-         and exists (select 1 from public.import_run_events e where e.run_id = r.id)
+         and exists (select 1 from public.import_run_events e where e.run_id = r.id and e.kind = 'new_product')
        order by r.started_at desc limit 1`, [tb],
     ))[0]?.id;
 

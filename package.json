@@ -15,7 +15,8 @@
     "images:thumbs": "tsx scripts/images-thumbs.ts",
     "dialog:verify": "tsx scripts/dialog-verify.ts",
     "ai:verify": "tsx scripts/ai-settings-verify.ts",
-    "portal:verify": "tsx scripts/verify-portal.ts"
+    "portal:verify": "tsx scripts/verify-portal.ts",
+    "tracking:verify": "tsx scripts/tracking-verify.ts"
   },
   "dependencies": {
     "@expo-google-fonts/familjen-grotesk": "^0.4.2",

@@ -6,7 +6,7 @@ import { View, Text, ScrollView, ImageBackground, Image } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, useTheme, overlay, typography, letterSpacing, spacing, radius, touchTarget, iconSize, logo } from '../theme';
-import { useCollections, useRetailers } from '../lib/db/hooks';
+import { useCollections, useProducts, useRetailers } from '../lib/db/hooks';
 import { useProductList, type CardItem } from '../lib/db/list';
 import { EMPTY_FILTER_STATE } from '../lib/productFilters';
 import type { Collection, Retailer } from '../types/catalog';
@@ -125,6 +125,8 @@ function ComponentsGallery({ catalog }: { catalog: DevCatalog }) {
   const [demoLiked, setDemoLiked] = useState(false);
   const [fadeBlur, setFadeBlur] = useState(true);
   const gestureDebug = useGestureDebug(); // TEMP-DEBUG-GEST
+  // Testbutikens produkter (brief 103): synliga bara för Kroona-admin (RLS).
+  const testShop = useProducts({ seller: 'testbutiken' });
   // Test av toppkantens nedre gräns (brief 10). Standard rak.
   const [fadeWave, setFadeWave] = useState(false);
   // iOS 26:s egen scroll-edge-effekt överst. Av som standard, så att bara vår
@@ -159,6 +161,26 @@ function ComponentsGallery({ catalog }: { catalog: DevCatalog }) {
             <Pill selected={gestureDebug} onPress={() => setGestureDebug(!gestureDebug)}>
               {gestureDebug ? 'Gestdiagnos på' : 'Gestdiagnos av'}
             </Pill>
+          </View>
+        </Section>
+
+        <Section title="Testbutiken (brief 103)">
+          <Caption>
+            Testbutikens produkter, för att prova klicket (köp går till testbutik.kroona.com med cid). Syns bara för
+            Kroona-admin; säljaren är dold för alla andra.
+          </Caption>
+          <View style={styles.detailLinks}>
+            {testShop.isLoading ? (
+              <Caption>Hämtar …</Caption>
+            ) : (testShop.data?.products ?? []).length === 0 ? (
+              <Caption>Bara för Kroona-admin.</Caption>
+            ) : (
+              (testShop.data?.products ?? []).map((p) => (
+                <Pill key={p.id} onPress={() => router.push(`/product/${p.id}`)}>
+                  {p.name}
+                </Pill>
+              ))
+            )}
           </View>
         </Section>
 

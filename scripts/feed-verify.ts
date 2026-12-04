@@ -8,7 +8,8 @@
 // v3 = v2 plus raderna för modeller och matchningskön, brief 99), sedan
 // Testmärket med v1 och v2 (varumärkesägarens fil, brief 101), och sist
 // Testbutiken v4 (portalprovet, brief 102: en ny rad, en borttagen och en ändrad
-// beskrivning; kontrollerna för v1–v3 gäller fortfarande).
+// beskrivning; kontrollerna för v1–v3 gäller fortfarande) och sist v5 (brief 103:
+// bara länkarna bytta till testbutik.kroona.com).
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { Client } from 'pg';
@@ -262,6 +263,36 @@ async function main() {
     report(
       !!sharedProduct?.homeroom && !!sharedProduct.testbutiken && sharedProduct.description === sharedProduct.homeroom,
       'två återförsäljare: den som levererade först vinner, den andra skriver inte över',
+    );
+
+    // --- Testbutiken v5 (brief 103) ---------------------------------------------------
+    console.log('\nTestbutiken v5 (nya länkar)');
+    const v5 = fixture('testbutiken-v5.csv');
+    report(
+      v5.every((r) => !r.aw_deep_link || r.aw_deep_link === `https://testbutik.kroona.com/p/${r.merchant_product_id}`) &&
+        v5.every((r) => !r.merchant_deep_link || r.merchant_deep_link === r.aw_deep_link),
+      'v5-filen har testbutik.kroona.com/p/<id> i båda länkfälten',
+    );
+    const tbOffers = await q<{ seller_item_id: string; url: string }>(
+      `select seller_item_id, url from public.offers where source_id = $1 and status = 'active'`, [tb.id],
+    );
+    report(
+      tbOffers.length > 0 && tbOffers.every((o) => o.url === `https://testbutik.kroona.com/p/${o.seller_item_id}`),
+      'Testbutikens aktiva erbjudanden har de nya länkarna',
+      `${tbOffers.length} erbjudanden`,
+    );
+    const v5Run = (await q<{ id: string }>(
+      `select id from public.import_runs where source_id = $1 and phase = 'done' order by started_at desc limit 1`, [tb.id],
+    ))[0]?.id;
+    const linkEvents = await q<{ old: string; new: string }>(
+      `select old_value #>> '{}' as old, new_value #>> '{}' as new from public.import_run_events
+       where run_id = $1 and kind = 'offer_changed' and field = 'url'`, [v5Run],
+    );
+    report(
+      linkEvents.length === tbOffers.length &&
+        linkEvents.every((e) => e.old.startsWith('https://testbutiken.example/') && e.new.startsWith('https://testbutik.kroona.com/')),
+      'senaste körningen gav offer_changed för länken på varje erbjudande',
+      `${linkEvents.length} händelser`,
     );
   } finally {
     await pg.end();

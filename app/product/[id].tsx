@@ -52,6 +52,7 @@ import { useProduct, useRetailers } from '../../lib/db/hooks';
 import { useProductList } from '../../lib/db/list';
 import { EMPTY_FILTER_STATE } from '../../lib/productFilters';
 import { categorySlugOf } from '../../lib/db/map';
+import { clickOffer } from '../../lib/db/clicks';
 import type { Offer } from '../../types/catalog';
 
 // Lokala layoutmått: hero 4:5 (referensen 390 × 500), liknande-kort 140 × 176.
@@ -88,6 +89,8 @@ export default function ProductScreen() {
   const styles = useStyles();
   const { colors } = useTheme();
   const snackbar = useSnackbar();
+  // Ett klick i taget mot go (brief 103).
+  const clicking = useRef(false);
 
   // Katalogdata från Supabase (brief 87): produkten med erbjudanden, liknande
   // produkter i samma kategori (listmotorn, brief 95) och återförsäljarnas namn.
@@ -200,10 +203,19 @@ export default function ProductScreen() {
   const onOffer = (offer: Offer) => {
     const name = getRetailer(offer.retailerId, retailers ?? [])?.name ?? 'återförsäljaren';
     haptic.light();
-    // TEMP steg E: inlästa erbjudanden öppnar butikens länk direkt (Awins
-    // spårningslänk för HomeRoom). Ersätts av omdirigering och klicklogg i steg E.
-    if (offer.external && offer.url) {
-      void Linking.openURL(offer.url);
+    // Inlästa erbjudanden går via Edge Function go (brief 103): klicket loggas
+    // server-side och svaret är butikens länk med click_id. Ingen spinner (svaret
+    // kommer normalt inom ett par hundra ms); ett andra tryck under tiden ignoreras.
+    // Vid fel öppnas inte erbjudandets egen länk, då försvinner spårningen.
+    if (offer.external && offer.offerId) {
+      if (clicking.current) return;
+      clicking.current = true;
+      clickOffer(offer.offerId, 'product_detail')
+        .then((url) => Linking.openURL(url))
+        .catch(() => snackbar.show({ icon: 'error', text: 'Det gick inte att öppna butiken. Försök igen.' }))
+        .finally(() => {
+          clicking.current = false;
+        });
       return;
     }
     // Seedens dummyerbjudanden: ingen utlänk, bara en bekräftelse.

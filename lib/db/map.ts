@@ -49,6 +49,8 @@ function rootSlugOf(ref: CategoryRef): string {
 }
 
 export type OfferRow = {
+  /** Erbjudandets id i databasen; klicket går via det (brief 103). */
+  id: string;
   seller_item_id: string;
   /** Källan (inlästa erbjudanden, brief 94); null för seedens. */
   source_id: string | null;
@@ -60,7 +62,6 @@ export type OfferRow = {
   original_price_minor: number | null;
   stock: 'in_stock' | 'low' | 'out';
   shipping: string | null;
-  url: string | null;
   status: 'active' | 'expired' | 'error';
   seller: { slug: string } | null;
 };
@@ -88,8 +89,9 @@ export type ProductRow = {
   offers: OfferRow[];
 };
 
-export const OFFER_SELECT = `seller_item_id, source_id, condition_type, condition_grade, condition_text, price_mode,
-  price_minor, original_price_minor, stock, shipping, url, status, seller:organizations(slug)`;
+// Länken hämtas inte: köp-knappen går via Edge Function go (brief 103).
+export const OFFER_SELECT = `id, seller_item_id, source_id, condition_type, condition_grade, condition_text, price_mode,
+  price_minor, original_price_minor, stock, shipping, status, seller:organizations(slug)`;
 
 /** Allt en produkt behöver (kort, detalj, filter): bilder, varianter, certifikat och erbjudanden. */
 export const PRODUCT_SELECT = `slug, name, first_seen_at, initial_load, is_featured, sustainability_score, rating, review_count,
@@ -286,9 +288,12 @@ export function toOffers(productSlug: string, rows: OfferRow[]): Offer[] {
         condition: cheapest.condition_type,
         stock,
         shipping: cheapest.shipping ?? '',
-        url: cheapest.url ?? '',
       };
-      if (cheapest.source_id) offer.external = true;
+      // Inläst erbjudande: klicket går via det billigaste erbjudandets id (brief 103).
+      if (cheapest.source_id) {
+        offer.external = true;
+        offer.offerId = cheapest.id;
+      }
       if (cheapest.original_price_minor != null) offer.originalPrice = cheapest.original_price_minor / 100;
       if (cheapest.condition_type === 'used') {
         if (cheapest.condition_text) offer.conditionNote = cheapest.condition_text;

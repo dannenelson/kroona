@@ -128,10 +128,12 @@ export interface Offer {
   conditionGrade?: OfferConditionGrade;
   /** Geografi och frakt, som text. */
   shipping: string;
-  /** Länk ut (dummy i Fas 0). */
-  url: string;
-  /** Erbjudandet kommer från en inläst produktfil (brief 94): länken går till butiken. */
+  /** Länk ut, bara i seedens dummydata (data/offers.ts). Appen öppnar den inte. */
+  url?: string;
+  /** Erbjudandet kommer från en inläst produktfil (brief 94): köp går till butiken. */
   external?: boolean;
+  /** Erbjudandets id i databasen (inlästa): klicket går via Edge Function go (brief 103). */
+  offerId?: string;
 }
 
 /** Område: kategori eller stil med kurerat innehåll (t.ex. Hemmakontor). */

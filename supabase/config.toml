@@ -22,3 +22,8 @@ verify_jwt = true
 # av en Kroona-admin; funktionen kontrollerar själv. JWT-kontrollen i Supabase
 # är av eftersom de nya hemliga nycklarna (sb_secret_) inte är JWT:er.
 verify_jwt = false
+
+[functions.go]
+# Brief 103: klicket. GET (/go/<offer_id>) har ingen JWT, så kontrollen i
+# Supabase är av. POST läser själv användaren ur JWT:n med auth.getUser.
+verify_jwt = false
