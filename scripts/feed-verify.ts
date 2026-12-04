@@ -5,8 +5,10 @@
 // Kör: npm run feed:verify
 // Förutsätter: HomeRoom inläst två gånger (npm run feed:import -- homeroom-awin)
 // och Testbutiken med v1, v2 och sedan v3 (fixtures i supabase/fixtures/feeds/;
-// v3 = v2 plus raderna för modeller och matchningskön, brief 99), och sist
-// Testmärket med v1 och sedan v2 (varumärkesägarens fil, brief 101).
+// v3 = v2 plus raderna för modeller och matchningskön, brief 99), sedan
+// Testmärket med v1 och v2 (varumärkesägarens fil, brief 101), och sist
+// Testbutiken v4 (portalprovet, brief 102: en ny rad, en borttagen och en ändrad
+// beskrivning; kontrollerna för v1–v3 gäller fortfarande).
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { Client } from 'pg';

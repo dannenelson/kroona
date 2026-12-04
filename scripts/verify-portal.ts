@@ -1,0 +1,191 @@
+/// <reference types="node" />
+// Kontroll av portalens databas- och funktionsdel (brief 102). Skriver ✅ eller
+// ❌ per kontroll och avslutas med felkod om något fallerar.
+//
+// Kör: npm run portal:verify
+// Förutsätter: Testbutiken inläst med v4 (supabase/fixtures/feeds/testbutiken-v4.csv),
+// helst startad från portalen, så att den senaste körningen har händelser.
+// Provet av mappningen startar en egen körning som bara går igenom scan och
+// sedan tas bort, så att inga produkter ändras.
+import { createClient } from '@supabase/supabase-js';
+import { Client } from 'pg';
+import { dbConfig, env } from './lib/env';
+import { testGuest } from './lib/test-guest';
+import { seedCategoryMappings } from './lib/seed-mappings';
+
+let failures = 0;
+function report(ok: boolean, label: string, detail = '') {
+  if (!ok) failures++;
+  console.log(`${ok ? '✅' : '❌'} ${label}${detail ? ` (${detail})` : ''}`);
+}
+
+const service = createClient(env.url, env.secretKey, { auth: { persistSession: false, autoRefreshToken: false } });
+
+async function step(source: string, runId?: string) {
+  const res = await fetch(`${env.url}/functions/v1/import-feed`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${env.secretKey}`, apikey: env.secretKey, 'content-type': 'application/json' },
+    body: JSON.stringify({ source, run_id: runId }),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(`import-feed ${res.status}: ${body.error ?? ''}`);
+  return body as { run_id: string; phase: string; done: boolean };
+}
+
+async function main() {
+  const pg = new Client(dbConfig);
+  await pg.connect();
+  const q = async <T>(sql: string, params: unknown[] = []) => (await pg.query(sql, params)).rows as T[];
+  const one = async (sql: string, params: unknown[] = []) => Number(Object.values((await pg.query(sql, params)).rows[0] ?? { n: 0 })[0]);
+  try {
+    const tb = (await q<{ id: string }>(`select id from public.sources where slug = 'testbutiken'`))[0].id;
+    const lastRun = (await q<{ id: string }>(
+      `select id from public.import_runs where source_id = $1 and phase = 'done' order by started_at desc limit 1`, [tb],
+    ))[0]?.id;
+
+    // --- Behörighet ---------------------------------------------------------------
+    console.log('Behörighet');
+    const anon = createClient(env.url, env.anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    const guest = await testGuest();
+    const calls: [string, Record<string, unknown>][] = [
+      ['admin_sources', {}],
+      ['admin_runs', { p_source: null, p_limit: 5 }],
+      ['admin_run', { p_run: lastRun }],
+      ['admin_run_events', { p_run: lastRun, p_kind: 'new_product' }],
+      ['admin_run_errors', { p_run: lastRun }],
+      ['admin_unmapped', { p_source: 'testbutiken' }],
+      ['admin_mappings', { p_source: 'testbutiken' }],
+      ['admin_category_tree', {}],
+      ['admin_mapping_set', { p_source: 'testbutiken', p_prefix: 'Kontroll', p_category: null }],
+      ['admin_mapping_delete', { p_id: '00000000-0000-0000-0000-000000000000' }],
+    ];
+    const leaks: string[] = [];
+    for (const [fn, args] of calls) {
+      const a = await anon.rpc(fn, args);
+      const g = await guest.client.rpc(fn, args);
+      if (!a.error || !g.error || a.data != null || g.data != null) leaks.push(fn);
+      if (g.error && g.error.code !== '42501') leaks.push(`${fn} (gäst ${g.error.code})`);
+    }
+    report(leaks.length === 0, 'anon och vanliga användare får inget ur admin-funktionerna', leaks.join(', ') || `${calls.length} funktioner`);
+    const who = await guest.client.rpc('admin_whoami');
+    report(who.data?.is_admin === false, 'admin_whoami säger nej till en vanlig användare');
+    const tables = await Promise.all(
+      ['import_run_events', 'import_runs', 'sources', 'category_mappings'].map(async (t) => (await guest.client.from(t).select('*').limit(1)).data ?? []),
+    );
+    report(tables.every((d) => d.length === 0), 'vanliga användare läser inga av inläsningens tabeller direkt');
+
+    // --- Inga hemligheter ---------------------------------------------------------
+    console.log('\nInga hemligheter');
+    const secrets = (await q<{ s: string }>(`select url_secret as s from public.sources where url_secret is not null`)).map((r) => r.s);
+    const outputs = await q<{ v: unknown }>(
+      `select public.admin_sources() as v union all select public.admin_runs(null, 200)
+       union all select public.admin_run($1) union all select public.admin_run_errors($1)
+       union all select public.admin_mappings('homeroom-awin') union all select public.admin_mappings('testbutiken')
+       union all select public.admin_unmapped('homeroom-awin')
+       union all select public.admin_run_events($1, 'new_product') union all select public.admin_run_events($1, 'changed')
+       union all select public.admin_run_events($1, 'expired')`,
+      [lastRun],
+    );
+    const text = JSON.stringify(outputs);
+    const found = ['url_secret', ...secrets].filter((s) => text.includes(s));
+    report(secrets.length > 0 && found.length === 0, 'ingen admin-funktion returnerar url_secret eller hemlighetens namn', found.join(', '));
+
+    // --- Händelser -------------------------------------------------------------------
+    console.log('\nKörningens händelser');
+    const kinds = await q<{ kind: string; n: number }>(
+      `select kind, count(*)::int as n from public.import_run_events where run_id = $1 group by kind order by kind`, [lastRun],
+    );
+    const n = (k: string) => kinds.find((x) => x.kind === k)?.n ?? 0;
+    report(
+      n('new_product') > 0 && n('changed') > 0 && n('expired') > 0,
+      'Testbutikens senaste körning skrev nya, ändrade och utgångna',
+      kinds.map((k) => `${k.kind} ${k.n}`).join(', ') || 'inga',
+    );
+    const run = (await q<{ v: { new_products: number; expired_offers: number; changed_values: number } }>(`select public.admin_run($1) as v`, [lastRun]))[0].v;
+    report(
+      run.new_products === n('new_product') && run.expired_offers === n('expired') && run.changed_values === n('changed'),
+      'räknarna stämmer med händelserna (under gränsen 500)',
+      `${run.new_products}/${run.expired_offers}/${run.changed_values}`,
+    );
+    const bricka = await one(
+      `select count(*) from public.import_run_events e join public.products p on p.id = e.product_id
+       where e.run_id = $1 and e.kind = 'new_product' and p.name ilike 'Bricka Test%'`, [lastRun],
+    );
+    const ljus = await one(
+      `select count(*) from public.import_run_events e join public.offers o on o.id = e.offer_id
+       where e.run_id = $1 and e.kind = 'expired' and o.seller_item_id = 'TB-2001'`, [lastRun],
+    );
+    const matta = await one(
+      `select count(*) from public.import_run_events e join public.products p on p.id = e.product_id
+       where e.run_id = $1 and e.kind = 'changed' and e.field = 'description' and p.name ilike 'Matta Test%'`, [lastRun],
+    );
+    report(bricka === 1 && ljus === 1 && matta === 1, 'v4: Bricka är ny, Ljuslyktan utgången och Mattans beskrivning ändrad');
+
+    // --- Mappningen används i nästa körning --------------------------------------
+    console.log('\nKategorimappningen');
+    const leaf = (await q<{ slug: string }>(`select slug from public.categories where slug = 'kuddar-plader'`))[0].slug;
+    const id = (await q<{ id: string }>(`select public.admin_mapping_set('testbutiken', 'Leksaker', $1) as id`, [leaf]))[0].id;
+    let scanRun: string | null = null;
+    try {
+      // Ingen annan körning får pågå (409); vänta inte, fallera tydligt.
+      let s = await step('testbutiken');
+      scanRun = s.run_id;
+      while (s.phase === 'scan') s = await step('testbutiken', scanRun);
+      const staged = await q<{ slug: string }>(
+        `select c.slug from public.import_staging st join public.categories c on c.id = st.category_id
+         where st.run_id = $1 and st.seller_item_id = 'TB-6001'`, [scanRun],
+      );
+      const unknown = await one(`select count(*) from public.import_errors where run_id = $1 and seller_item_id = 'TB-6001'`, [scanRun]);
+      report(staged[0]?.slug === leaf && unknown === 0, 'en mappning satt med admin_mapping_set används i nästa körning', staged[0]?.slug ?? 'inte mellanlagrad');
+    } finally {
+      // Körningen avbryts efter scan och tas bort (staging, fel och händelser följer med).
+      if (scanRun) await pg.query(`delete from public.import_runs where id = $1`, [scanRun]);
+      await pg.query(`select public.admin_mapping_delete($1)`, [id]);
+    }
+    const who2 = (await q<{ by: string | null }>(`select updated_by::text as by from public.category_mappings where id = $1`, [id]))[0];
+    report(!who2, 'admin_mapping_delete tar bort regeln');
+
+    // --- db:seed skriver inte över -------------------------------------------------
+    const sourceIds = new Map((await q<{ slug: string; id: string }>(`select slug, id from public.sources`)).map((r) => [r.slug, r.id]));
+    const textil = (await q<{ id: string; slug: string | null }>(
+      `select m.id, c.slug from public.category_mappings m left join public.categories c on c.id = m.category_id
+       where m.source_id = $1 and m.prefix = 'Textil'`, [tb],
+    ))[0];
+    const mattor = (await q<{ slug: string | null }>(
+      `select c.slug from public.category_mappings m left join public.categories c on c.id = m.category_id
+       where m.source_id = $1 and m.prefix = 'Mattor'`, [tb],
+    ))[0];
+    try {
+      // En borttagen regel (Textil) och en ändrad (Mattor → hoppa över).
+      await pg.query(`select public.admin_mapping_delete($1)`, [textil.id]);
+      await pg.query(`select public.admin_mapping_set('testbutiken', 'Mattor', null)`);
+      const seeded = await seedCategoryMappings(service, sourceIds);
+      const textilBack = await one(`select count(*) from public.category_mappings where source_id = $1 and prefix = 'Textil'`, [tb]);
+      const mattorNow = await one(`select count(*) from public.category_mappings where source_id = $1 and prefix = 'Mattor' and category_id is null`, [tb]);
+      report(!seeded.includes('testbutiken') && textilBack === 0, 'en regel som tagits bort i portalen kommer inte tillbaka efter seedens mappningssteg');
+      report(mattorNow === 1, 'db:seed skriver inte över en ändrad mappning');
+    } finally {
+      await pg.query(`select public.admin_mapping_set('testbutiken', 'Textil', $1)`, [textil.slug]);
+      await pg.query(`select public.admin_mapping_set('testbutiken', 'Mattor', $1)`, [mattor.slug]);
+    }
+
+    // --- CORS -------------------------------------------------------------------------
+    console.log('\nCORS i import-feed');
+    const pre = async (origin: string) =>
+      (await fetch(`${env.url}/functions/v1/import-feed`, { method: 'OPTIONS', headers: { Origin: origin, 'Access-Control-Request-Method': 'POST' } }))
+        .headers.get('access-control-allow-origin');
+    const portal = await pre('https://portal.kroona.com');
+    const local = await pre('http://localhost:5173');
+    const other = await pre('https://example.com');
+    report(portal === 'https://portal.kroona.com' && local === 'http://localhost:5173' && !other, 'bara portalen och localhost:5173 får svar', `${other ?? 'inget'} för andra`);
+  } finally {
+    await pg.end();
+  }
+  console.log(failures ? `\n${failures} kontroll(er) fallerade.` : '\nAlla kontroller gick igenom.');
+  process.exit(failures ? 1 : 0);
+}
+
+main().catch((e) => {
+  console.error(e instanceof Error ? e.message : e);
+  process.exit(1);
+});
