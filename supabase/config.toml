@@ -28,6 +28,12 @@ verify_jwt = false
 # Supabase är av. POST läser själv användaren ur JWT:n med auth.getUser.
 verify_jwt = false
 
+[functions.awin-sync]
+# Brief 105: startas av pg_cron/pg_net med den delade hemligheten i rubriken
+# x-kroona-sync-secret (AWIN_SYNC_SECRET, samma värde i Vault). Funktionen
+# kontrollerar den själv, så JWT-kontrollen i Supabase är av.
+verify_jwt = false
+
 [functions.conversion]
 # Brief 104: konverterings-API:t. Butikens egen nyckel (Bearer) är behörigheten
 # och kontrolleras i databasen som hash, så JWT-kontrollen i Supabase är av.

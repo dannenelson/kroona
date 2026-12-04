@@ -1,6 +1,7 @@
 /// <reference types="node" />
 // Kontroll av klicket (brief 103, steg E1) och av köp, retur och provision
-// (brief 104, steg E2, se scripts/lib/conversion-checks.ts). Skriver ✅ eller ❌ per kontroll och
+// (brief 104, steg E2, se scripts/lib/conversion-checks.ts) och köpen från Awin
+// (brief 105, steg E3, se scripts/lib/network-checks.ts). Skriver ✅ eller ❌ per kontroll och
 // avslutas med felkod om något fallerar.
 //
 // Kör: npm run tracking:verify
@@ -13,6 +14,7 @@ import { Client } from 'pg';
 import { dbConfig, env } from './lib/env';
 import { testGuest } from './lib/test-guest';
 import { cleanupConversions, conversionChecks } from './lib/conversion-checks';
+import { cleanupNetwork, networkChecks, networkUnitTests } from './lib/network-checks';
 import { awinTarget, buildTarget, directTarget, newClickId } from '../supabase/functions/go/link';
 
 let failures = 0;
@@ -90,6 +92,7 @@ function unitTests() {
 
 async function main() {
   unitTests();
+  await networkUnitTests(report);
 
   const pg = new Client(dbConfig);
   await pg.connect();
@@ -217,7 +220,11 @@ async function main() {
 
     // --- E2: köp, retur och provision ------------------------------------------------
     await conversionChecks({ pg, report, guest, testshop, homeroom, created, get });
+
+    // --- E3: köpen från Awin -------------------------------------------------------------
+    await networkChecks({ pg, report, guest, homeroom, testshop, created, get });
   } finally {
+    report(await cleanupNetwork(pg), 'skriptets påhittade Awin-transaktioner och deras köp är borttagna');
     report(await cleanupConversions(pg), 'skriptets köp och avvisningar är borttagna');
     if (created.length) await pg.query(`delete from public.clicks where click_id = any($1)`, [created]);
     const left = created.length
