@@ -2,7 +2,7 @@
 
 Klar 2026-12-04. Commiten `4a7872e` (brief 102 och design.md §12) pushades först.
 
-**Två saker återstår för dig:** publiceringen på Loopia (se nedan) och adminflaggan. **Det finns inget konto med daniel@kroona.com i `auth.users`.** Logga in i appen med den adressen en gång, så sätter jag `is_kroona_admin` med en SQL-sats (ingen migration). Portalen skapar aldrig konton själv.
+**Kvar för dig:** publiceringen på Loopia (se nedan). Adminflaggan sattes 2026-12-04 med en SQL-sats (ingen migration) på kontot daniel@kroona.com, när kontot fanns. Det är nu den enda Kroona-admin.
 
 ## Vad som gjordes
 
@@ -146,7 +146,6 @@ Klar 2026-12-04. Commiten `4a7872e` (brief 102 och design.md §12) pushades för
 **Lokalt:** `cd portal && npm install && npm run dev` öppnar portalen på http://localhost:5173 med samma Supabase-projekt.
 
 ## Fynd utanför uppgiften (inte åtgärdade)
-- **Inget adminkonto finns.** daniel@kroona.com finns inte i `auth.users`. Logga in i appen först, så sätter jag flaggan.
 - **Testkontots kod skickades till en adress som inte finns** (`kroona-test.invalid`) via projektets SMTP, och Supabase begränsar utskick till en kod per minut och adress. Det gör inget, men det syns som studsade mejl i SMTP-loggen.
 - **Mappningsregeln "Kläder" pekar på Mode › Kläder**, som inte är ett blad (Testbutikens startvärden från tidigare). Portalen låter bara blad väljas för nya regler, men gamla regler som inte är blad ligger kvar.
 - **Kategorisökningen matchar inuti ord:** "lek" hittar Elektronik › Teknik. Sökning från ordets början vore tydligare.
