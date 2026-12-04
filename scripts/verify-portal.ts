@@ -13,6 +13,7 @@ import { Client } from 'pg';
 import { dbConfig, env } from './lib/env';
 import { testGuest } from './lib/test-guest';
 import { seedCategoryMappings } from './lib/seed-mappings';
+import { conversionAccessChecks, conversionChecks } from './lib/portal-conversion-checks';
 
 let failures = 0;
 function report(ok: boolean, label: string, detail = '') {
@@ -76,6 +77,7 @@ async function main() {
       ['import_run_events', 'import_runs', 'sources', 'category_mappings'].map(async (t) => (await guest.client.from(t).select('*').limit(1)).data ?? []),
     );
     report(tables.every((d) => d.length === 0), 'vanliga användare läser inga av inläsningens tabeller direkt');
+    await conversionAccessChecks(report, anon, guest.client);
 
     // --- Inga hemligheter ---------------------------------------------------------
     console.log('\nInga hemligheter');
@@ -227,6 +229,9 @@ async function main() {
       await pg.query(`select public.admin_mapping_set('testbutiken', 'Textil', $1)`, [textil.slug]);
       await pg.query(`select public.admin_mapping_set('testbutiken', 'Mattor', $1)`, [mattor.slug]);
     }
+
+    // --- Köp och provision (brief 106) ----------------------------------------------
+    await conversionChecks(report, pg);
 
     // --- CORS -------------------------------------------------------------------------
     console.log('\nCORS i import-feed');
