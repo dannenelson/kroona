@@ -16,7 +16,9 @@
     "dialog:verify": "tsx scripts/dialog-verify.ts",
     "ai:verify": "tsx scripts/ai-settings-verify.ts",
     "portal:verify": "tsx scripts/verify-portal.ts",
-    "tracking:verify": "tsx scripts/tracking-verify.ts"
+    "tracking:verify": "tsx scripts/tracking-verify.ts",
+    "testbutik:build": "tsx scripts/testbutik-build.ts",
+    "testbutik:dev": "tsx scripts/testbutik-dev.ts"
   },
   "dependencies": {
     "@expo-google-fonts/familjen-grotesk": "^0.4.2",

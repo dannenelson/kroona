@@ -12,3 +12,6 @@ supabase/feeds/
 
 # Återanvänd testgäst för db:verify (brief 98), refresh-token
 scripts/.verify-guest.json
+
+# Testbutiken (brief 104): bygget
+testbutik/dist/
