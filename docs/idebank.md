@@ -19,3 +19,7 @@ Idéer som inte är prioriterade än. Flytta till `plan.md` när de ska byggas.
 - **Certifikat och initiativ per produkt** (2026-11-27): hur de ska visas på företag och produkt är öppet. Hållbarhetsindexet får en sheet "Så räknar vi" (brief 70).
 - **Önskelistor med delning och reservation** (2026-11-27, Fas 1+): delas med andra användare, visas hos mottagaren under "Delas med dig", mottagare reserverar produkter, andra inbjudna ser reservationer, ägaren ser dem inte. Lik GoWish. Se spec-forslag.md B5.
 - **Hälsningsfraserna på Hem med och utan namn** (Daniel, 2026-12-02): se över alla fraser i `lib/greetings.ts` så att varje fras har en variant som fungerar utan namn (gäst, konto utan namn). I dag tas namnet bara bort, och "Nattugglan" ensamt blir konstigt.
+
+## Webbplatsen (kroona.com)
+
+- **Animerad gradient med brus på logotypen** (Daniel, 2026-12-04, pausad): effekten i https://codepen.io/LukyVj/pen/poOjqBv (en konisk gradient och två radiella ljusfläckar som rör sig långsamt, med kornigt brus ovanpå). Bara aktuell för webbplatsen, inte för appen. Görs enklast med samma CSS-bakgrund på ett element och logotypen som mask (`mask-image: url(logo.svg)`). Stilla med Minska rörelse.
