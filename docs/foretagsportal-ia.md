@@ -117,4 +117,4 @@ Om något av detta blir för krångligt i Studio är Kroona-admins **Matchningsk
 ## Att notera
 
 - **Varumärkesalias** lades till i datamodellen (1a, Varumärke) under arbetet med Kroona-admin. Utan dem blir "J. Lindeberg" och "J.Lindeberg" två varumärken.
-- Portalens teknik (egen webbapp, adress t.ex. `foretag.kroona.com`) bestäms när Fas 1 börjar. Den delar databas och inloggning med appen.
+- **Teknik och adress (beslut Daniel 2026-12-04):** statisk webbapp i React (Vite) i repots mapp `portal/`, publicerad som filer på Loopia under **`portal.kroona.com`**. Ingen egen server: inloggning, åtkomstregler och adminfunktioner ligger i Supabase (RLS, funktioner för Kroona-admin, Edge Functions). Delar databas och inloggning med appen. När tjänsten växer ur Loopia flyttas den (t.ex. till Next.js på en betald värd); koden är skriven så att det går. Första delen (D4) är Kroona-admin › Källor och inläsningar och Kategorimappning, bara för Daniel.
