@@ -224,3 +224,14 @@ Hela trädet, med Googles kategori-id per kategori, ligger i `fas05-datamodell.m
 1. **§4 Konto:** Varje installation får ett anonymt konto från start. Ett riktigt konto (Apple eller e-post) behövs för att data ska finnas kvar mellan enheter och för att göra något publikt, inte för att använda appen. Detaljer i `fas05-datamodell.md` Del 2.
 2. **§4 Onboarding steg 4:** Man väljer **områden** att följa, inte företag eller samlingar, och inget följs förvalt utan att användaren valt det, eftersom vi ännu inte vet vad användaren är intresserad av. Avviker från dagens steg 4 ("Visa 6–8 samlingar … följ minst en").
 3. **Privat och publik profil (riktning för Fas 1+, Daniel 2026-12-02).** Som Instagram: en privat profil är sökbar, men innehållet (publika samlingar) visas bara för godkända följare. Andra kan be om att få följa, och ägaren godkänner eller nekar. Blir en publik profil privat behåller de som redan följer sin åtkomst. Ägaren kan ta bort följare under "Följare". **I 0.5 (brief 91):** profilen kan vara publik eller privat. Är den privat döljs samlingarna som är märkta Publik för alla utom ägaren, men inställningen ligger kvar, eftersom det ännu inte finns förfrågningar eller godkända följare. Att göra en samling publik med en privat profil gör profilen publik, efter en bekräftelse.
+
+## I. Tracking och provision i Fas 0.5 (Daniel, 2026-12-04, ej infört)
+
+*Underlag: `fas05-datamodell.md` 1c, beslut 2026-12-04, och Awins programvillkor för HomeRoom (lästa 2026-12-02). Fas 0.5, steg E.*
+
+1. **§5 Attributionsmodell, Provisionens scope:** "hela ordervärdet vid ett köptillfälle" preciseras till "hela ordervärdet exkl. moms och frakt vid ett köptillfälle", samma grund som nätverken använder.
+2. **§6 API-endpoint:** anropet får fälten `value` (exkl. moms) och `shipping` (exkl. moms) i stället för bara `value`, och belopp anges i ören. Retur (hel eller del) blir ett eget anrop.
+3. **§6 Principen:** i Fas 0.5 ligger redirecten och konverterings-API:t som Edge Functions i Supabase. `kroona.com/go/…` och `api.kroona.com` kommer i Fas 1.
+4. **§5 Provisions-livscykel:** via nätverk följer statusen nätverkets (pending, approved, declined, utbetald), inte Kroonas returperiod. Provisionen är nätverkets belopp.
+5. **§2 Fas 0.5, steg E:** både direktspåret (testbutiken) och nätverksspåret (Awin) byggs i 0.5, plus en sida Klick och köp för Kroona-admin i portalen.
+

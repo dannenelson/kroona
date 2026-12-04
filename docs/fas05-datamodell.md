@@ -414,7 +414,7 @@ Den påhittade testbutikens fil bör innehålla minst:
 - **När någon köper** rapporterar butiken köpet tillbaka med samma id. Då vet Kroona att köpet kom via Kroona och kan räkna provision.
 - **Provisionen** går igenom statusarna Pending → Confirmed → Paid, eller Cancelled vid retur (spec §5).
 - **I 0.5** görs allt mot en påhittad testbutik. Hela kedjan ska gå att visa i telefonen: klick i appen, köp i testbutiken, köpet syns hos Kroona.
-- **Nätverk** (Adtraction m.fl.) använder samma klick, men köpet rapporteras av nätverket i stället för av butiken. Det är Fas 1.
+- **Nätverk** (Awin, Adtraction m.fl.) använder samma klick, men köpet rapporteras av nätverket i stället för av butiken. ~~Det är Fas 1.~~ **Ändrat 2026-12-04:** byggs i 0.5 mot Awin (HomeRoom), se beslut nedan.
 
 ### Flödet steg för steg
 
@@ -474,7 +474,7 @@ Då går hela kedjan att visa i telefonen.
 ### Inte i 0.5
 
 - **Kroonas attributionslager** (spec §7): att läsa av andra nätverks parametrar och redovisa vem som "vann". Fas 1+.
-- **Statistik och provisionsöversikt för butiken** (spec §8). Det hör till portalen, Fas 1. I 0.5 syns allt i Supabase Studio.
+- **Statistik och provisionsöversikt för butiken** (spec §8). Det hör till portalen, Fas 1. I 0.5 syns allt i Supabase Studio. **Ändrat 2026-12-04:** Kroona-admin får sidan Klick och köp i portalen redan i 0.5 (E4). Butikens egen vy är fortfarande Fas 1.
 - **Fakturering.**
 - **Tillägg för Shopify och WooCommerce** (spec §6). Fas 1, när en riktig butik ska anslutas.
 
@@ -491,6 +491,17 @@ Då går hela kedjan att visa i telefonen.
 
 1. **Testbutiken blir en enkel webbsida på Loopia**, på en underdomän till kroona.com (t.ex. `testbutik.kroona.com`). Statisk HTML och JavaScript räcker: sidan läser `cid` ur adressen och anropar Kroonas konverterings-API i Supabase. API:t måste tillåta anrop från den domänen (CORS).
 2. **Man kan klicka vidare utan att vara inloggad**, och köpet räknas ändå. Kontot behövs bara för att knyta ihop köp mellan enheter. Preciserar spec §4 (tas med i Del 3).
+
+### Beslut (Daniel, 2026-12-04)
+
+1. **Båda spåren byggs i 0.5**, i ordningen klicket (E1), direkt (E2), nätverk (E3) och portalsidan Klick och köp (E4). Nätverksspåret flyttar en del av Fas 1 hit, som en följd av att HomeRoom via Awin lästes in i steg D.
+2. **Redirecten** är Edge Function `go`: POST från appen med användarens JWT (svarar med adressen, appen öppnar den) och GET `/go/<erbjudande_id>` med 302 för webben och test. `kroona.com/go/…` och `api.kroona.com` kommer i Fas 1.
+3. **Klicket** sparar click_id (`kr_` + 12 tecken), erbjudande, produkt, variant, säljare, källa, kanal (direkt eller nätverk), användare eller null, var i appen, mål-adress, tid och giltigt till (+30 dagar). Inget IP och ingen user agent.
+4. **Klick-id ut:** `cid` för direktbutiker, Awins `clickref` (före destinationsadressen) för Awin.
+5. **Ordervärdet räknas exkl. moms och frakt** även för direktbutiker, som i Awins villkor. Konverterings-API:t tar emot frakten som ett eget fält (spec-forslag I).
+6. **Nätverksspåret:** Awin avgör attributionen. Kroona avvisar inte ett köp från nätverket, men markerar det om klicket är äldre än 30 dagar. Statusarna följer Awins: pending → Pending, approved → Confirmed, declined eller deleted → Cancelled, utbetald → Paid. Provisionen är Awins belopp, Kroona räknar den inte själv.
+7. **Testbutikens produkter** nås av Kroona-admin i appen. Vanliga användare ser dem inte.
+8. **Inga riktiga köp** hos HomeRoom i 0.5. Det provas senare.
 
 ---
 
