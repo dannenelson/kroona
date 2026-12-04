@@ -502,6 +502,7 @@ Då går hela kedjan att visa i telefonen.
 6. **Nätverksspåret:** Awin avgör attributionen. Kroona avvisar inte ett köp från nätverket, men markerar det om klicket är äldre än 30 dagar. Statusarna följer Awins: pending → Pending, approved → Confirmed, declined eller deleted → Cancelled, utbetald → Paid. Provisionen är Awins belopp, Kroona räknar den inte själv.
 7. **Testbutikens produkter** nås av Kroona-admin i appen. Vanliga användare ser dem inte.
 8. **Inga riktiga köp** hos HomeRoom i 0.5. Det provas senare.
+9. **Köp via nätverk utan Kroona-klick** (ingen clickref, eller en okänd) sparas ändå som köp, märkta "utan Kroona-klick". Pengarna kommer från nätverket oavsett. Kroonas klickstatistik räknar dem inte (brief 105).
 
 ---
 
