@@ -139,8 +139,36 @@ const CATEGORY_TO_SLUG: Record<CatalogProduct['category'], string> = {
   elektronik: 'elektronik',
 };
 
-/** category + type → en kategori i trädet (slug). Kläder saknar typ i dag. */
+/**
+ * Dummyprodukternas bladkategori i trädet (uppföljning brief 100), så att
+ * sökningens kategorifilter hittar dem (t.ex. blazern i Kostym & kavaj).
+ * Nyckeln är id:t i data/products.ts. Möbler och teknik får sin kategori ur typen.
+ */
+const DUMMY_LEAF: Record<string, string> = {
+  '1': 'trojor-stickat', // Fringe Knit Poncho
+  '3': 'sneakers', // Black Studio Sneaker i återvunnen mesh
+  '5': 'sneakers', // Red Runner Sneaker
+  '6': 'sneakers', // Black Low Sneaker
+  '8': 'ryggsackar', // Navy Daypack
+  '10': 'solglasogon', // Classic Sunglasses
+  '11': 'handvaskor', // Woven Leather Tote
+  '12': 'sneakers', // Orange Air Sneaker
+  '13': 'kangor-boots', // Suede Ankle Boots
+  '15': 'ryggsackar', // Leather Backpack
+  '18': 'handvaskor', // Saddle Shoulder Bag
+  '19': 'kostym-kavaj', // Double-breasted Blazer i ullblandning
+};
+
+/** Rotkategorin för appens kategori (områden med en kategori, t.ex. Vardagsuniform). */
+const CATEGORY_TO_ROOT: Record<CatalogProduct['category'], string> = {
+  kläder: 'mode',
+  möbler: 'hem-inredning',
+  elektronik: 'elektronik',
+};
+
+/** category + type → en kategori i trädet (slug): bladet för kläder, typen för möbler och teknik. */
 function categorySlug(p: Pick<CatalogProduct, 'category' | 'type' | 'id'>): string {
+  if (DUMMY_LEAF[p.id]) return DUMMY_LEAF[p.id];
   if (p.type) return TYPE_TO_CATEGORY[p.type];
   return CATEGORY_TO_SLUG[p.category];
 }
@@ -440,7 +468,8 @@ async function main() {
       const slugs = a.filter.types?.length
         ? a.filter.types.map((t) => TYPE_TO_CATEGORY[t])
         : a.filter.category
-          ? [CATEGORY_TO_SLUG[a.filter.category]]
+          ? // Roten (Mode), så att skor och väskor i sina blad är med (uppföljning brief 100).
+            [CATEGORY_TO_ROOT[a.filter.category]]
           : [];
       return slugs.map((s) => ({ area_id: areaId.get(a.id), category_id: categoryId.get(s) }));
     }),

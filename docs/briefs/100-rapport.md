@@ -74,3 +74,33 @@ update private.ai_settings set model = 'claude-sonnet-5-5';     -- eller 'claude
 update private.ai_settings set daily_limit = 200, max_searches = 2;  -- gränser
 ```
 Ändringen slår igenom inom cirka en minut. Ett värde utanför proxyns tak, eller en modell som inte finns i listan, ger reserven (Haiku och dagens värden) och en varning i funktionsloggen.
+
+## Uppföljning 2026-12-04: bladkategorier och sökning utan kategori
+
+**1. Dummyprodukterna i sina bladkategorier** (`scripts/seed.ts`, `DUMMY_LEAF`):
+
+| Produkt | Kategori (slug) |
+|---|---|
+| Fringe Knit Poncho | Mode › Kläder › Tröjor & stickat (`trojor-stickat`) |
+| Double-breasted Blazer i ullblandning | Mode › Kläder › Kostym & kavaj (`kostym-kavaj`) |
+| Black Low Sneaker, Black Studio Sneaker, Orange Air Sneaker, Red Runner Sneaker | Mode › Skor › Sneakers (`sneakers`) |
+| Suede Ankle Boots | Mode › Skor › Kängor & boots (`kangor-boots`) |
+| Saddle Shoulder Bag, Woven Leather Tote | Mode › Väskor › Handväskor (`handvaskor`) |
+| Leather Backpack, Navy Daypack | Mode › Väskor › Ryggsäckar (`ryggsackar`) |
+| Classic Sunglasses | Mode › Accessoarer › Solglasögon (`solglasogon`) |
+| Bentwood Lounge Chair, Rattan Lounge Chair, White Armchair | Hem & inredning › Möbler › Stolar (`stolar`), oförändrat |
+| Oak Coffee Table | … › Möbler › Bord (`bord`), oförändrat |
+| Brass Pendant Set | Hem & inredning › Belysning (`belysning`), oförändrat |
+| Over-ear Headphones, Retro Headphones, Smart Speaker | Elektronik › Teknik (`teknik`), oförändrat |
+
+**Ändrat på köpet:** områdena med en kategori (Vardagsuniform, Utomhusklart) pekar nu på roten Mode i stället för Mode › Kläder. Annars hade skor och väskor i sina blad fallit ur dem. Det motsvarar hur appen tolkar "kläder".
+
+**Mitt beslut:** de tre fåtöljerna ligger kvar i Stolar, som också är ett blad. Fåtöljer hade passat bättre, men då faller de ur områdena Hemmakontor och Mjukt hem, som bara har Stolar. Säg till om du vill flytta dem.
+
+**2. Sökning utan kategori i proxyn:** ger `search_products` med ett kategorifilter 0 träffar körs samma sökning utan kategori (övriga filter kvar). Modellen får det resultatet med noteringen *Inga träffar i kategorin "…". Sökte i stället utan kategori (övriga filter kvar)*. Det räknas som samma sökning mot taket. Proxyn är deployad.
+
+**Resultat:**
+- **`dialog:verify` med Haiku, tre körningar:** blazerfrågan klarade alla tre (3,3 s, 3,3 s och 4,2 s, varje gång med Lindex-blazern).
+  - Körning 2 och 3 gick helt igenom.
+  - **I körning 1 föll "grå ullmatta under 3 000 kr"**: Haiku visade inga kort (9,9 s). Katalogen har ingen grå ullmatta, så ett svar utan kort är ärligt, men kontrollen kräver kort. I körning 2 och 3 visade Haiku de närmaste alternativen (3 respektive 1 kort). Sonnet visar alltid alternativ här. Ska svaret utan kort räknas som godkänt kan frågans krav ändras till "får visa kort", men det har jag inte gjort.
+- **`db:verify` och `feed:verify`:** bara ✅ efter ny seed. tsc är rent.

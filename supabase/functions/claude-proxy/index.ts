@@ -7,7 +7,8 @@
 //
 // Sedan brief 98 söker dialogen själv i katalogen. Modellen har två verktyg:
 // - search_products: körs HÄR, mot listmotorn (list_products) med användarens
-//   JWT, alltså samma synlighet som appen. Resultatet går tillbaka till
+//   JWT, alltså samma synlighet som appen. Ger ett kategorifilter inga träffar
+//   körs samma sökning utan kategori (samma sökning mot taket). Resultatet går tillbaka till
 //   modellen som tool_result, och modellen anropas igen. Högst max_searches
 //   sökningar och max_searches + 2 anrop till modellen per svar.
 // - show_products: produktkorten som appen visar, med en obligatorisk kort
@@ -279,12 +280,25 @@ function formatHits(total: number, items: Hit[]): string {
 }
 
 async function runSearch(db: SupabaseClient, input: Record<string, unknown>, maxHits: number): Promise<string> {
-  const { data, error } = await db.rpc("list_products", { params: searchParams(input, maxHits) });
+  const params = searchParams(input, maxHits);
+  const { data, error } = await db.rpc("list_products", { params });
   if (error) {
     console.error("search_products failed", error.code ?? "unknown");
     return "Sökningen misslyckades. Svara utan nya produkter.";
   }
   const page = data as { total: number; items: Hit[] };
+  // Inga träffar med ett kategorifilter: samma sökning utan kategori (övriga
+  // filter kvar), med en notering till modellen. Räknas som samma sökning.
+  if (page.total === 0 && "category" in params) {
+    const { category: _dropped, ...withoutCategory } = params;
+    const retry = await db.rpc("list_products", { params: withoutCategory });
+    if (!retry.error) {
+      const broad = retry.data as { total: number; items: Hit[] };
+      if (broad.total > 0) {
+        return `Inga träffar i kategorin "${String(_dropped)}". Sökte i stället utan kategori (övriga filter kvar):\n${formatHits(broad.total, broad.items)}`;
+      }
+    }
+  }
   return formatHits(page.total, page.items);
 }
 
