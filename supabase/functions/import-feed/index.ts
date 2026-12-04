@@ -317,6 +317,10 @@ function normalize(row: Row, categoryId: string, useSuffix: boolean) {
     url: row.aw_deep_link,
     merchant_url: row.merchant_deep_link ?? "",
     color: row.colour ?? "",
+    // Hållbarhetsindex: bara en överenskommelse för testdatan (kolumnen
+    // kroona_sustainability, brief 101) tills ett riktigt format eller DPP
+    // finns. Används bara när källan är varumärkets ägare.
+    sustainability_score: row.kroona_sustainability ?? "",
     size: row["Fashion:size"] || (useSuffix ? suffix : ""),
     images: images(row),
   };

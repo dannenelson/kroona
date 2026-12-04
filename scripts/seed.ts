@@ -599,6 +599,23 @@ async function main() {
     await replace('category_mappings', 'source_id', [sourceId.get(src.slug)!], rows);
   }
 
+  // Ägda varumärken för organisationer med fil (brief 101): ägarens fil har rang 2.
+  // Dolda som organisationen.
+  for (const o of FEED_ORGANIZATIONS.filter((x) => x.ownsBrand)) {
+    check(
+      `varumärket ${o.ownsBrand!.slug}`,
+      await db.from('brands').upsert(
+        {
+          slug: o.ownsBrand!.slug,
+          name: o.ownsBrand!.name,
+          owner_organization_id: feedOrgId.get(o.slug),
+          status: o.hidden ? 'hidden' : 'active',
+        },
+        { onConflict: 'slug' },
+      ),
+    );
+  }
+
   // Testbutikens eget varumärke skapas av inläsningen; det döljs som butiken (brief 95).
   check(
     'dölj Testbutikens varumärken',
@@ -623,6 +640,10 @@ async function main() {
     'ta bort gamla kategorier',
     await db.from('categories').delete().in('slug', Object.keys(RENAMED_CATEGORIES)),
   );
+
+  // Fältkällor (brief 101): seedens värden är rang 5. Lås och högre källor
+  // gäller igen efter omräkningen, så att ett lås överlever en ny seed.
+  check('recompute_product_fields', await db.rpc('recompute_product_fields', { p_products: [...productId.values()] }));
 
   // Listmotorns förberäkning (brief 95).
   check('refresh_product_list', await db.rpc('refresh_product_list'));

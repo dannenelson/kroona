@@ -6,7 +6,7 @@
 export type FeedOrganization = {
   slug: string;
   name: string;
-  profileType: 'store';
+  profileType: 'store' | 'brand';
   commercialMode: 'network' | 'direct';
   initial: string;
   description: string;
@@ -14,6 +14,8 @@ export type FeedOrganization = {
   hidden?: boolean;
   /** Varumärken (slug) som inläsningen skapar och som ska döljas med butiken. */
   hiddenBrands?: string[];
+  /** Varumärket organisationen äger (brief 101): dess fil är ägarens (rang 2). */
+  ownsBrand?: { slug: string; name: string };
 };
 
 export type FeedSource = {
@@ -50,6 +52,17 @@ export const FEED_ORGANIZATIONS: FeedOrganization[] = [
     hidden: true,
     hiddenBrands: ['testbutikens-egna'],
   },
+  {
+    // Påhittat varumärke med egen fil, för rangordningen mellan källor (brief 101).
+    slug: 'testmarket',
+    name: 'Testmärket',
+    profileType: 'brand',
+    commercialMode: 'direct',
+    initial: 'T',
+    description: 'Påhittat varumärke för test av fältkällor (demo).',
+    hidden: true,
+    ownsBrand: { slug: 'testmarket', name: 'Testmärket' },
+  },
 ];
 
 export const FEED_SOURCES: FeedSource[] = [
@@ -72,5 +85,14 @@ export const FEED_SOURCES: FeedSource[] = [
     format: 'awin_csv',
     storagePath: 'testbutiken/latest.csv',
     mappingFile: 'supabase/mappings/testbutiken-categories.csv',
+  },
+  {
+    // Varumärkesägarens fil (brief 101), dold som organisationen.
+    slug: 'testmarket',
+    organization: 'testmarket',
+    type: 'direct',
+    format: 'awin_csv',
+    storagePath: 'testmarket/latest.csv',
+    mappingFile: 'supabase/mappings/testmarket-categories.csv',
   },
 ];
