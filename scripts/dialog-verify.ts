@@ -46,7 +46,8 @@ export async function ask(token: string, question: string, scope?: string, tools
 }
 
 export const QUESTIONS = [
-  { q: 'Jag letar efter en grå ullmatta under 3 000 kr till vardagsrummet.', expect: 'some' },
+  // Det finns ingen grå ullmatta: närmaste alternativ eller ett ärligt "finns inte" är båda rätt.
+  { q: 'Jag letar efter en grå ullmatta under 3 000 kr till vardagsrummet.', expect: 'any' },
   { q: 'Visa vaser i glas.', expect: 'some' },
   // Dummyns blazer är röd, och kategori + färg räcker inte för matchningsläget
   // (oförändrad regel): svaret får vara en motfråga, men visar bara synligt.

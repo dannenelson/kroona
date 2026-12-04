@@ -157,6 +157,9 @@ const DUMMY_LEAF: Record<string, string> = {
   '15': 'ryggsackar', // Leather Backpack
   '18': 'handvaskor', // Saddle Shoulder Bag
   '19': 'kostym-kavaj', // Double-breasted Blazer i ullblandning
+  '14': 'fatoljer', // Bentwood Lounge Chair
+  '16': 'fatoljer', // Rattan Lounge Chair
+  '20': 'fatoljer', // White Armchair
 };
 
 /** Rotkategorin för appens kategori (områden med en kategori, t.ex. Vardagsuniform). */
@@ -465,8 +468,9 @@ async function main() {
     'area_id',
     [...areaId.values()],
     AREAS.flatMap((a) => {
+      // Typen stol omfattar både Stolar och Fåtöljer (uppföljning brief 100).
       const slugs = a.filter.types?.length
-        ? a.filter.types.map((t) => TYPE_TO_CATEGORY[t])
+        ? a.filter.types.flatMap((t) => (t === 'stol' ? ['stolar', 'fatoljer'] : [TYPE_TO_CATEGORY[t]]))
         : a.filter.category
           ? // Roten (Mode), så att skor och väskor i sina blad är med (uppföljning brief 100).
             [CATEGORY_TO_ROOT[a.filter.category]]

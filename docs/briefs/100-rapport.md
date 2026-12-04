@@ -104,3 +104,20 @@ update private.ai_settings set daily_limit = 200, max_searches = 2;  -- gränser
   - Körning 2 och 3 gick helt igenom.
   - **I körning 1 föll "grå ullmatta under 3 000 kr"**: Haiku visade inga kort (9,9 s). Katalogen har ingen grå ullmatta, så ett svar utan kort är ärligt, men kontrollen kräver kort. I körning 2 och 3 visade Haiku de närmaste alternativen (3 respektive 1 kort). Sonnet visar alltid alternativ här. Ska svaret utan kort räknas som godkänt kan frågans krav ändras till "får visa kort", men det har jag inte gjort.
 - **`db:verify` och `feed:verify`:** bara ✅ efter ny seed. tsc är rent.
+
+## Justering 2026-12-04: ullmattsfrågan och fåtöljerna
+
+- **`dialog:verify`:** ullmattsfrågan får visa kort men måste inte. Katalogen har ingen grå ullmatta, så ett ärligt "finns inte" är rätt. Visade kort måste vara synliga produkter, och ett svar med kort måste ha text, som för övriga frågor.
+- **Fåtöljerna:** Bentwood Lounge Chair, Rattan Lounge Chair och White Armchair ligger i Hem & inredning › Möbler › **Fåtöljer** (`fatoljer`).
+- **Områdena:** Hemmakontor och Mjukt hem har Fåtöljer i `area_categories`. I seeden omfattar typen "stol" nu både Stolar och Fåtöljer.
+- **`area_categories`:** 11 → 13. Facit i `db:verify` är uppdaterat.
+
+| Område | Före | Efter |
+|---|---|---|
+| Hemmakontor | 108 | 133 |
+| Mjukt hem | 278 | 303 |
+| Övriga (Skandinavisk stil, Vardagsuniform, Utomhusklart, Vintage) | oförändrade | oförändrade |
+
+Ökningen är HomeRooms 25 fåtöljer. Dummyfåtöljerna fanns redan med via Stolar. Antalen är nu desamma som Hems gamla räkning i telefonen (133 och 303, rapport 96).
+
+**Verifiering:** `db:verify`, `feed:verify` och `dialog:verify` (Haiku) visar bara ✅.

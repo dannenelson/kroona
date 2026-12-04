@@ -35,7 +35,7 @@ const FACIT: Record<string, number> = {
   variants: 75,
   offers: 90,
   areas: 6,
-  area_categories: 11,
+  area_categories: 13,
   area_styles: 4,
   profiles: 7,
   collections: 21,
