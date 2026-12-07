@@ -37,9 +37,18 @@ export function offerTotal(offer: Pick<Offer, 'shipping' | 'price'>, includeShip
   return cost === undefined ? { price: offer.price, known: false } : { price: offer.price + cost, known: true };
 }
 
-/** Jämförelse: lägsta pris först; med frakt sorteras okänd frakt efter de kända. */
+type Sortable = Pick<Offer, 'shipping' | 'price' | 'stock'>;
+
+/**
+ * Jämförelse: lägsta pris först; med frakt sorteras okänd frakt efter de kända.
+ * Slut i lager sist oavsett pris (brief 116), inom slut-gruppen samma ordning.
+ * Okänt lager räknas inte som slut.
+ */
 export function compareOffers(includeShipping: boolean) {
-  return (a: Pick<Offer, 'shipping' | 'price'>, b: Pick<Offer, 'shipping' | 'price'>) => {
+  return (a: Sortable, b: Sortable) => {
+    const outA = a.stock === 'out_of_stock';
+    const outB = b.stock === 'out_of_stock';
+    if (outA !== outB) return outA ? 1 : -1;
     const x = offerTotal(a, includeShipping);
     const y = offerTotal(b, includeShipping);
     if (x.known !== y.known) return x.known ? -1 : 1;
@@ -48,11 +57,11 @@ export function compareOffers(includeShipping: boolean) {
 }
 
 /** Erbjudanden i neutral ordning; begagnat grupperat per tjänst sorteras inom och mellan grupperna. */
-export function sortOffers<T extends Pick<Offer, 'shipping' | 'price'>>(offers: readonly T[], includeShipping: boolean): T[] {
+export function sortOffers<T extends Sortable>(offers: readonly T[], includeShipping: boolean): T[] {
   return [...offers].sort(compareOffers(includeShipping));
 }
 
-export function sortOfferGroups<T extends Pick<Offer, 'shipping' | 'price'>, G extends { offers: T[] }>(
+export function sortOfferGroups<T extends Sortable, G extends { offers: T[] }>(
   groups: readonly G[],
   includeShipping: boolean,
 ): G[] {

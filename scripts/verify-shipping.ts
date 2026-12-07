@@ -43,6 +43,17 @@ export async function checkShipping(pg: Client, report: Report) {
   );
   report(groups.map((g) => g.name).join('') === 'yx' && groups[1].offers[0].id === 'a', 'Inkl. frakt: begagnat per tjänst sorteras inom och mellan grupperna');
 
+  // Slut i lager sist (brief 116), oavsett pris och Inkl. frakt; okänt lager räknas inte som slut.
+  const stocked = [
+    { id: 'o', price: 100, shipping: 'Fri frakt', stock: 'out_of_stock' as const },
+    { id: 'n', price: 300, shipping: 'Frakt 49 kr', stock: undefined },
+    { id: 'i', price: 200, shipping: 'Frakt 49 kr', stock: 'in_stock' as const },
+    { id: 'p', price: 50, shipping: 'Frakt 49 kr', stock: 'out_of_stock' as const },
+  ];
+  const stockOff = sortOffers(stocked, false).map((o) => o.id).join('');
+  const stockOn = sortOffers(stocked, true).map((o) => o.id).join('');
+  report(stockOff === 'inpo' && stockOn === 'inpo', 'slut i lager sist, med Inkl. frakt av och på, okänt lager inte som slut', `av ${stockOff}, på ${stockOn}`);
+
   // Inläsningens texter ("Frakt N kr", "Fri frakt") ska alla ge ett belopp.
   const imported = (
     await pg.query<{ shipping: string; price: number }>(

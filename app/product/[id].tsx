@@ -311,7 +311,7 @@ export default function ProductScreen() {
 
   // Erbjudanderaden (brief 115). I raden: logotypen, signalerna (butiksbetyg
   // när det finns, hållbarhetsindex, Begagnat och skick) och under priset
-  // frakten, annars lagret när det inte är I lager. Utfällt bara det som har
+  // lagervarningen först och frakten efter när den ryms (brief 116). Utfällt bara det som har
   // data och inte syns i raden: leverans, lager, skick, hållbarhet och Visa
   // butikens sida. Retur, betalsätt, omdömen, hämta i butik och pristrend
   // saknar data i dag och visas inte.
@@ -323,7 +323,9 @@ export default function ProductScreen() {
     const shortShipping = shippingLabel(offer);
     const collapsedStock = offer.stock ? COLLAPSED_STOCK[offer.stock] : undefined;
     const total = offerTotal(offer, includeShipping);
-    const priceNote = total.known ? (shortShipping ?? collapsedStock) : '+ frakt';
+    // Under priset (brief 116): lagervarningen först, frakten efter när den ryms.
+    const stockNote = collapsedStock;
+    const shippingNote = total.known ? shortShipping : '+ frakt';
 
     const signals: OfferSignal[] = [];
     if (retailer) {
@@ -345,13 +347,16 @@ export default function ProductScreen() {
     // Leverans: fritexten när den säger mer än raden ("Fri frakt över 500 kr …").
     if (offer.shipping && offer.shipping !== shortShipping) facts.push({ label: 'Leverans', value: offer.shipping });
     // Känt lager som inte syns i raden (brief 114: I lager bara utfällt).
-    const stockInRow = priceNote === collapsedStock && collapsedStock !== undefined;
-    if (offer.stock && !stockInRow) facts.push({ label: 'Lager', value: STOCK_LABEL[offer.stock] });
+    // Lagervarningen står alltid i raden; I lager bara här (brief 114).
+    if (offer.stock && !collapsedStock) facts.push({ label: 'Lager', value: STOCK_LABEL[offer.stock] });
+    // Kort fraktext som raden kan behöva lämna åt lagret: OfferRow visar den här då.
+    const shippingFact: Fact | undefined =
+      offer.shipping && offer.shipping === shortShipping ? { label: 'Leverans', value: offer.shipping } : undefined;
     // Tjänstens egen skicktext när raden visar skickgraden.
     if (grade && offer.conditionNote) facts.push({ label: 'Skick', value: offer.conditionNote });
     const name = retailer?.name ?? '';
     const price = total.price;
-    if (!retailer) return { retailerId: undefined, name, signals, price, priceNote, facts, menuItems: [] };
+    if (!retailer) return { retailerId: undefined, name, signals, price, stockNote, shippingNote, shippingFact, facts, menuItems: [] };
     const index = indexFact(
       retailer.sustainabilityIndex,
       service
@@ -374,7 +379,7 @@ export default function ProductScreen() {
       });
     }
     menuItems.push({ label: pageLabel, icon: 'chevron-right', navigation: true, onPress: openPage });
-    return { retailerId: retailer.id, name, signals, price, priceNote, facts, menuItems };
+    return { retailerId: retailer.id, name, signals, price, stockNote, shippingNote, shippingFact, facts, menuItems };
   };
 
   // Ordningen visas öppet (brief 115): ingen kan betala för att hamna överst.

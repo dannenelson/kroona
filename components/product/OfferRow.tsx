@@ -24,8 +24,12 @@ type Props = {
   signals: readonly OfferSignal[];
   /** Priset som visas (med frakt när "Inkl. frakt" är på, brief 115 del 2). */
   price: number;
-  /** Under priset: frakten ("Fri frakt", "Frakt 49 kr", "+ frakt") eller lagret ("Slut i lager"). */
-  priceNote?: string;
+  /** Lagervarning under priset ("Slut i lager", "Få kvar"): står först och vinner (brief 116). */
+  stockNote?: string;
+  /** Frakten under priset ("Fri frakt", "Frakt 49 kr", "+ frakt"), efter lagret när den ryms. */
+  shippingNote?: string;
+  /** Faktaraden för frakten, först i den utfällda delen när frakten inte ryms under priset. */
+  shippingFact?: Fact;
   /** Hårlinje ovanför (alla rader utom den första i gruppen). */
   divider?: boolean;
   /** Köp: hela raden och knappen "Till <butik>" (go-flödet, webbläsare i appen). */
@@ -47,7 +51,19 @@ const HIT = (touchTarget - offerRow.expand) / 2;
  * frakten eller lagret under. Den utfällda delen har bara det som har data,
  * sist knappen "Till <butik>". Höjden animeras (Minska rörelse: direkt).
  */
-export default function OfferRow({ retailerId, name, signals, price, priceNote, divider, onBuy, facts, menuItems = [] }: Props) {
+export default function OfferRow({
+  retailerId,
+  name,
+  signals,
+  price,
+  stockNote,
+  shippingNote,
+  shippingFact,
+  divider,
+  onBuy,
+  facts: rowFacts,
+  menuItems = [],
+}: Props) {
   const { colors } = useTheme();
   const styles = useStyles();
   const rowPress = usePressAnimation(1);
@@ -55,6 +71,14 @@ export default function OfferRow({ retailerId, name, signals, price, priceNote, 
   const reduceMotion = useReduceMotion();
   const hasLogo = !!useBrandLogoUrl(retailerId);
   const [open, setOpen] = useState(false);
+  // Lager före frakt (brief 116): båda på en rad när de ryms inom
+  // `offerRow.noteMaxWidth` (mäts med en dold rad), annars bara lagret och
+  // frakten i den utfällda delen. Tills mätningen är klar: bara lagret.
+  const bothNote = stockNote && shippingNote ? `${stockNote} · ${shippingNote}` : undefined;
+  const [bothFit, setBothFit] = useState(false);
+  const shippingShown = !!shippingNote && (!stockNote || bothFit);
+  const priceNote = bothNote && bothFit ? bothNote : (stockNote ?? shippingNote);
+  const facts = shippingFact && !shippingShown ? [shippingFact, ...rowFacts] : rowFacts;
   const progress = useSharedValue(0);
   const contentHeight = useSharedValue(0);
 
@@ -84,7 +108,7 @@ export default function OfferRow({ retailerId, name, signals, price, priceNote, 
       <GestureDetector gesture={menu.gesture}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Köp hos ${name}, ${priceText}${priceNote ? `, ${priceNote}` : ''}`}
+          accessibilityLabel={`Köp hos ${name}, ${priceText}${[stockNote, shippingNote].filter(Boolean).map((n) => `, ${n}`).join('')}`}
           accessibilityHint={['Öppnar butiken i appen', menuItems.length ? 'Håll in för fler val' : ''].filter(Boolean).join('. ')}
           onPress={onBuy}
           onPressIn={rowPress.onPressIn}
@@ -133,6 +157,13 @@ export default function OfferRow({ retailerId, name, signals, price, priceNote, 
               </Text>
               <Icon name="link-external" color={colors.textSecondary} size={offerRow.linkIcon} />
             </View>
+            {bothNote ? (
+              <View style={styles.measure} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                <Text style={styles.priceNote} onTextLayout={(e) => setBothFit(e.nativeEvent.lines.length === 1)}>
+                  {bothNote}
+                </Text>
+              </View>
+            ) : null}
             {priceNote ? (
               <Text style={styles.priceNote} numberOfLines={1}>
                 {priceNote}
@@ -241,6 +272,14 @@ const useStyles = makeStyles((t) => ({
   },
   currency: {
     fontSize: typography.caption.fontSize,
+  },
+  // Dold mätrad: lika bred som det högsta som får stå under priset.
+  measure: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    width: offerRow.noteMaxWidth,
+    opacity: 0,
   },
   priceNote: {
     ...typography.caption,
