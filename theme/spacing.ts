@@ -26,6 +26,15 @@ export const productCard = {
 } as const;
 /** "Finns i N färger" på Produktdetalj (brief 114): runda miniatyrer 44 (en
  *  tryckyta), vald med en ring på 2 och 2 luft mellan ring och bild. */
+/** Erbjudanderaden (brief 115): expandera-knappen 32 (träffyta 44), butikens
+ *  logotypplatta 64 bred (2:1), signalikoner 12 och link-external 14. */
+export const offerRow = {
+  expand: 32,
+  logoWidth: 64,
+  signalIcon: 12,
+  linkIcon: 14,
+} as const;
+
 export const colorSiblings = { size: 44, ring: 2, ringGap: 2, edge: 1 } as const;
 
 /** Ikonrutor. `chevron` 16: chevron i rader, banner och erbjudanden (brief 58). */

@@ -2,55 +2,61 @@ import { useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import Reanimated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { GestureDetector } from 'react-native-gesture-handler';
-import { makeStyles, useTheme, typography, fonts, spacing, radius, touchTarget, iconSize, motion } from '../../theme';
+import { makeStyles, useTheme, typography, fonts, spacing, radius, touchTarget, iconSize, motion, offerRow } from '../../theme';
 import { usePressAnimation } from '../../hooks/usePressAnimation';
 import { useLongPressMenu } from '../../hooks/useLongPressMenu';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
 import { formatPrice } from '../../utils/format';
-import Icon from '../Icon';
+import Icon, { type IconName } from '../Icon';
+import BrandLogo, { useBrandLogoUrl } from '../BrandLogo';
+import Button from '../Button';
 import { FactList, type Fact } from './FactList';
 import type { ContextMenuItem } from '../ProductContextMenu';
 
+/** En signal under logotypen: butiksbetyg, hållbarhetsindex, Begagnat, skick. */
+export type OfferSignal = { icon?: IconName; text: string };
+
 type Props = {
-  initial: string;
+  retailerId?: string;
+  /** Butikens eller tjänstens namn: i texten när logotyp saknas, i etiketter och knappen. */
   name: string;
-  /** Under namnet: "skick · prisläge" för begagnat, "Ny · frakt" för nytt. */
-  detail: string;
+  /** Små signaler under logotypen, i samma ordning på alla rader. Tomt: ingen rad. */
+  signals: readonly OfferSignal[];
+  /** Priset som visas (med frakt när "Inkl. frakt" är på, brief 115 del 2). */
   price: number;
+  /** Under priset: frakten ("Fri frakt", "Frakt 49 kr", "+ frakt") eller lagret ("Slut i lager"). */
+  priceNote?: string;
   /** Hårlinje ovanför (alla rader utom den första i gruppen). */
   divider?: boolean;
-  /** Köp (höger del): samma go-flöde som förut, öppnas i appen (brief 113). */
+  /** Köp: hela raden och knappen "Till <butik>" (go-flödet, webbläsare i appen). */
   onBuy: () => void;
-  /** Den expanderade delen: bara uppgifter som finns, i briefens ordning (sista kan vara "Visa butikens sida"). */
+  /** Den utfällda delen: bara uppgifter som finns och inte syns i raden. */
   facts: readonly Fact[];
   /** Långt tryck: Följ/Sluta följa och Visa butikens sida. Tomt = ingen meny. */
   menuItems?: ContextMenuItem[];
 };
 
-// Lokala mått enligt referensen: rad minst 64 hög, initialcirkel 36.
-const ROW_MIN_HEIGHT = touchTarget + spacing.lg + spacing.xs;
-const INITIAL_SIZE = touchTarget - spacing.sm;
-/** Köpytan (pris och ikon) är minst två tryckytor bred (brief 113). */
-const BUY_MIN_WIDTH = touchTarget * 2;
+const HIT = (touchTarget - offerRow.expand) / 2;
 
 /**
- * Erbjudanderad på Produktdetalj (brief 13, två tryckytor sedan brief 113, som
- * Prisjakt). Vänster del (initialcirkel, namn med chevron, detaljrad) fäller ut
- * och ihop raden med mer om butiken; höger del (pris och link-external) köper.
- * Ytorna har var sin pressed-färg och ingen synlig skiljelinje. Långt tryck på
- * raden öppnar kontextmenyn (Följ, Visa butikens sida). Flera rader kan vara
- * öppna samtidigt; höjden animeras (Minska rörelse: direkt).
+ * Erbjudanderad på Produktdetalj (brief 115, ersätter uppbyggnaden från 113).
+ * Det primära är att gå till butiken: hela raden köper. Den lilla runda
+ * knappen till vänster fäller ut och ihop raden (chevronen vrids 180°).
+ * Butiken visas med logotypen på en platta (namnet i text när logotyp saknas),
+ * under den små neutrala signaler. Till höger priset med link-external och
+ * frakten eller lagret under. Den utfällda delen har bara det som har data,
+ * sist knappen "Till <butik>". Höjden animeras (Minska rörelse: direkt).
  */
-export default function OfferRow({ initial, name, detail, price, divider, onBuy, facts, menuItems = [] }: Props) {
+export default function OfferRow({ retailerId, name, signals, price, priceNote, divider, onBuy, facts, menuItems = [] }: Props) {
   const { colors } = useTheme();
   const styles = useStyles();
+  const rowPress = usePressAnimation(1);
   const expandPress = usePressAnimation(1);
-  const buyPress = usePressAnimation(1);
   const reduceMotion = useReduceMotion();
+  const hasLogo = !!useBrandLogoUrl(retailerId);
   const [open, setOpen] = useState(false);
   const progress = useSharedValue(0);
   const contentHeight = useSharedValue(0);
-  const canExpand = facts.length > 0;
 
   const toggle = () => {
     const next = !open;
@@ -63,95 +69,109 @@ export default function OfferRow({ initial, name, detail, price, divider, onBuy,
   const bodyStyle = useAnimatedStyle(() => ({ height: contentHeight.value * progress.value }));
   const chevronStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${progress.value * 180}deg` }] }));
 
-  const initialCircle = (
-    <View style={styles.initial}>
-      <Text style={styles.initialText}>{initial}</Text>
-    </View>
+  const identity = hasLogo ? (
+    <BrandLogo retailerId={retailerId} size={offerRow.logoWidth} shape="plate" />
+  ) : (
+    <Text style={styles.name} numberOfLines={1}>
+      {name}
+    </Text>
   );
-  const menu = useLongPressMenu({ items: menuItems, radius: radius.full, renderOverlay: () => initialCircle });
+  const menu = useLongPressMenu({ items: menuItems, radius: radius.control, renderOverlay: () => identity });
+  const priceText = `${formatPrice(price)} kronor`;
 
   return (
     <View style={divider && styles.divider}>
       <GestureDetector gesture={menu.gesture}>
-        <View style={styles.row}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Köp hos ${name}, ${priceText}${priceNote ? `, ${priceNote}` : ''}`}
+          accessibilityHint={['Öppnar butiken i appen', menuItems.length ? 'Håll in för fler val' : ''].filter(Boolean).join('. ')}
+          onPress={onBuy}
+          onPressIn={rowPress.onPressIn}
+          onPressOut={rowPress.onPressOut}
+          style={styles.row}
+        >
+          <Animated.View style={[StyleSheet.absoluteFill, styles.pressed, { opacity: rowPress.progress }]} />
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`${name}, ${detail}`}
-            accessibilityHint={[canExpand ? (open ? 'Fäller ihop' : 'Visar mer om butiken') : '', menuItems.length ? 'Håll in för fler val' : '']
-              .filter(Boolean)
-              .join('. ')}
-            accessibilityState={canExpand ? { expanded: open } : undefined}
-            disabled={!canExpand}
+            accessibilityLabel={`Visa mer om ${name}`}
+            accessibilityState={{ expanded: open }}
+            hitSlop={HIT}
             onPress={toggle}
             onPressIn={expandPress.onPressIn}
             onPressOut={expandPress.onPressOut}
-            style={styles.expandArea}
+            style={styles.expand}
           >
-            <Animated.View style={[StyleSheet.absoluteFill, styles.pressed, { opacity: expandPress.progress }]} />
-            <View ref={menu.ref} collapsable={false} style={menu.hidden && styles.hidden}>
-              {initialCircle}
+            <Animated.View style={[StyleSheet.absoluteFill, styles.expandPressed, { opacity: expandPress.progress }]} />
+            <Reanimated.View style={chevronStyle}>
+              <Icon name="chevron-down" color={colors.textSecondary} size={iconSize.chevron} />
+            </Reanimated.View>
+          </Pressable>
+          <View style={styles.middle}>
+            <View ref={menu.ref} collapsable={false} style={[styles.identity, menu.hidden && styles.hidden]}>
+              {identity}
             </View>
-            <View style={styles.middle}>
-              <View style={styles.nameRow}>
-                <Text style={styles.name} numberOfLines={1}>
-                  {name}
-                </Text>
-                {canExpand ? (
-                  <Reanimated.View style={chevronStyle}>
-                    <Icon name="chevron-down" color={colors.textSecondary} size={iconSize.chevron} />
-                  </Reanimated.View>
-                ) : null}
+            {signals.length > 0 && (
+              <View style={styles.signals}>
+                {signals.map((s) => (
+                  <View key={s.text} style={styles.signal}>
+                    {s.icon ? <Icon name={s.icon} color={colors.textSecondary} size={offerRow.signalIcon} /> : null}
+                    <Text style={styles.signalText} numberOfLines={1}>
+                      {s.text}
+                    </Text>
+                  </View>
+                ))}
               </View>
-              <Text style={styles.detail} numberOfLines={1}>
-                {detail}
+            )}
+            {/* Plats för pristrend ("Lägre än vanligt") när prishistorik finns. */}
+          </View>
+          <View style={styles.right}>
+            <View style={styles.priceRow}>
+              <Text style={styles.price}>
+                {formatPrice(price)}
+                <Text style={styles.currency}> kr</Text>
               </Text>
+              <Icon name="link-external" color={colors.textSecondary} size={offerRow.linkIcon} />
             </View>
-          </Pressable>
-          <Pressable
-            accessibilityRole="link"
-            accessibilityLabel={`Köp hos ${name}, ${formatPrice(price)} kronor`}
-            accessibilityHint="Öppnar butiken i appen"
-            onPress={onBuy}
-            onPressIn={buyPress.onPressIn}
-            onPressOut={buyPress.onPressOut}
-            style={styles.buyArea}
-          >
-            <Animated.View style={[StyleSheet.absoluteFill, styles.pressed, { opacity: buyPress.progress }]} />
-            <Text style={styles.price}>
-              {formatPrice(price)}
-              <Text style={styles.currency}> kr</Text>
-            </Text>
-            <Icon name="link-external" color={colors.textSecondary} size={iconSize.chevron} />
-          </Pressable>
-        </View>
+            {priceNote ? (
+              <Text style={styles.priceNote} numberOfLines={1}>
+                {priceNote}
+              </Text>
+            ) : null}
+          </View>
+        </Pressable>
       </GestureDetector>
 
-      {canExpand ? (
-        <Reanimated.View
-          style={[styles.body, bodyStyle]}
-          accessibilityElementsHidden={!open}
-          importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}
+      <Reanimated.View
+        style={[styles.body, bodyStyle]}
+        accessibilityElementsHidden={!open}
+        importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}
+      >
+        {/* Innehållet mäts i full höjd; ytan ovanför klipper det. */}
+        <View
+          style={styles.bodyContent}
+          onLayout={(e) => {
+            contentHeight.value = e.nativeEvent.layout.height;
+          }}
         >
-          {/* Innehållet mäts i full höjd; ytan ovanför klipper det. */}
-          <View
-            style={styles.bodyContent}
-            onLayout={(e) => {
-              contentHeight.value = e.nativeEvent.layout.height;
-            }}
-          >
-            <FactList facts={facts} inline />
+          <FactList facts={facts} inline />
+          <View style={styles.cta}>
+            <Button onPress={onBuy}>{`Till ${name}`}</Button>
           </View>
-        </Reanimated.View>
-      ) : null}
+        </View>
+      </Reanimated.View>
     </View>
   );
 }
 
 const useStyles = makeStyles((t) => ({
   row: {
-    minHeight: ROW_MIN_HEIGHT,
+    minHeight: touchTarget + spacing.lg + spacing.xs,
     flexDirection: 'row',
-    alignItems: 'stretch',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
   },
   divider: {
     borderTopWidth: StyleSheet.hairlineWidth,
@@ -163,60 +183,56 @@ const useStyles = makeStyles((t) => ({
   hidden: {
     opacity: 0,
   },
-  expandArea: {
-    flex: 1,
-    minWidth: 0,
-    minHeight: touchTarget,
-    paddingLeft: spacing.md,
-    paddingRight: spacing.sm,
-    paddingVertical: spacing.sm,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  buyArea: {
-    minWidth: BUY_MIN_WIDTH,
-    minHeight: touchTarget,
-    paddingLeft: spacing.sm,
-    paddingRight: spacing.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    gap: spacing.xs,
-  },
-  initial: {
-    width: INITIAL_SIZE,
-    height: INITIAL_SIZE,
+  expand: {
+    width: offerRow.expand,
+    height: offerRow.expand,
     borderRadius: radius.full,
     backgroundColor: t.colors.surfaceRaised,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
   },
-  initialText: {
-    ...typography.label,
-    fontFamily: typography.title2.fontFamily,
-    color: t.colors.textPrimary,
+  expandPressed: {
+    backgroundColor: t.colors.pressed,
   },
   middle: {
     flex: 1,
     minWidth: 0,
-    gap: spacing.xs / 2,
-  },
-  nameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
     gap: spacing.xs,
+  },
+  identity: {
+    alignSelf: 'flex-start',
   },
   name: {
     ...typography.body,
     fontFamily: fonts.ui500,
     color: t.colors.textPrimary,
+  },
+  signals: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    overflow: 'hidden',
+  },
+  signal: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs / 2,
     flexShrink: 1,
   },
-  detail: {
-    ...typography.label,
-    fontFamily: fonts.ui400,
+  signalText: {
+    ...typography.caption,
     color: t.colors.textSecondary,
+    flexShrink: 1,
+  },
+  right: {
+    alignItems: 'flex-end',
+    gap: spacing.xs / 2,
+  },
+  priceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
   },
   price: {
     ...typography.body,
@@ -226,16 +242,26 @@ const useStyles = makeStyles((t) => ({
   currency: {
     fontSize: typography.caption.fontSize,
   },
+  priceNote: {
+    ...typography.caption,
+    color: t.colors.textSecondary,
+  },
   body: {
     overflow: 'hidden',
   },
-  // Absolut, så att höjden mäts oberoende av den animerade ytan.
+  // Absolut, så att höjden mäts oberoende av den animerade ytan. Faktaraderna
+  // linjerar med logotypen (FactList inline har egen vänsterluft spacing.lg).
   bodyContent: {
     position: 'absolute',
     top: 0,
     left: 0,
     right: 0,
-    paddingLeft: spacing.md + INITIAL_SIZE + spacing.md - spacing.lg,
-    paddingBottom: spacing.sm,
+    paddingLeft: spacing.md + offerRow.expand + spacing.md - spacing.lg,
+    paddingBottom: spacing.md,
+  },
+  cta: {
+    alignItems: 'flex-start',
+    paddingLeft: spacing.lg,
+    paddingTop: spacing.sm,
   },
 }));

@@ -49,7 +49,8 @@ import { useAnchoredMenu } from '../../components/AnchoredMenu';
 import type { ContextMenuItem } from '../../components/ProductContextMenu';
 import { useSaveActions } from '../../components/saved/SaveSheet';
 import { useBrandFollowItem } from '../../hooks/useBrandFollowItem';
-import OfferRow from '../../components/product/OfferRow';
+import OfferRow, { type OfferSignal } from '../../components/product/OfferRow';
+import { shippingLabel } from '../../lib/offerShipping';
 import Icon from '../../components/Icon';
 import { LoadError, ScreenPlaceholder } from '../../components/LoadState';
 import { useCollections, useProduct, useProducts, useRetailers } from '../../lib/db/hooks';
@@ -87,9 +88,6 @@ const COLLAPSED_STOCK: Partial<Record<NonNullable<Offer['stock']>, string>> = {
   few_left: 'Få kvar',
   out_of_stock: 'Slut i lager',
 };
-/** Detaljraden: lagret direkt efter första ledet, så att en lång fraktext inte klipper bort det. */
-const offerDetail = ([first, ...rest]: (string | undefined)[], offer: Offer) =>
-  [first, offer.stock ? COLLAPSED_STOCK[offer.stock] : undefined, ...rest].filter(Boolean).join(' · ');
 
 export default function ProductScreen() {
   // `b` = boundary-id för det kort man öppnade från (zoomen går från/till det).
@@ -292,29 +290,52 @@ export default function ProductScreen() {
     snackbar.show({ icon: 'external', text: `Du skulle nu gå till ${name}` });
   };
 
-  // Erbjudanderadens öppnade del och meny (brief 113): bara det som finns, i
-  // ordningen frakt, lager, skick, butikens hållbarhetsindex och Visa butikens sida.
-  const offerRowExtras = (offer: Offer, retailer: Retailer | undefined) => {
+  // Erbjudanderaden (brief 115). I raden: logotypen, signalerna (butiksbetyg
+  // när det finns, hållbarhetsindex, Begagnat och skick) och under priset
+  // frakten, annars lagret när det inte är I lager. Utfällt bara det som har
+  // data och inte syns i raden: leverans, lager, skick, hållbarhet och Visa
+  // butikens sida. Retur, betalsätt, omdömen, hämta i butik och pristrend
+  // saknar data i dag och visas inte.
+  const offerRowProps = (offer: Offer, retailer: Retailer | undefined) => {
     const service = retailer?.retailerType === 'secondhand';
-    const facts: Fact[] = [];
-    if (offer.shipping) facts.push({ label: 'Frakt och leverans', value: offer.shipping });
-    // Bara känt lager (brief 114): saknar källan uppgift står inget.
-    if (offer.stock) facts.push({ label: 'Lager', value: STOCK_LABEL[offer.stock] });
-    if (offer.condition === 'used') {
-      const grade = offer.conditionGrade && offer.conditionGrade !== 'F' ? conditionGradeChipLabel(offer.conditionGrade) : undefined;
-      const value = grade ?? offer.conditionNote;
-      if (value) facts.push({ label: 'Skick', value, note: grade && offer.conditionNote ? offer.conditionNote : undefined });
+    const shortShipping = shippingLabel(offer);
+    const collapsedStock = offer.stock ? COLLAPSED_STOCK[offer.stock] : undefined;
+    const priceNote = shortShipping ?? collapsedStock;
+
+    const signals: OfferSignal[] = [];
+    if (retailer) {
+      signals.push(
+        retailer.sustainabilityIndex !== undefined
+          ? { icon: 'leaf', text: formatScore(retailer.sustainabilityIndex) }
+          : { icon: 'leaf', text: 'Ej redovisat' },
+      );
     }
-    if (!retailer) return { facts, menuItems: [] };
-    facts.push(
-      indexFact(
-        retailer.sustainabilityIndex,
-        service
-          ? 'Tjänsten har inte redovisat sin hållbarhet hos Kroona än.'
-          : 'Butiken har inte redovisat sin hållbarhet hos Kroona än.',
-        retailer.sustainabilityIndex !== undefined ? () => openIndexSheet(retailer.sustainabilityIndex!, retailer.id) : undefined,
-      ),
+    const grade = offer.conditionGrade && offer.conditionGrade !== 'F' ? conditionGradeChipLabel(offer.conditionGrade) : undefined;
+    if (offer.condition === 'used') {
+      signals.push({ text: 'Begagnat' });
+      const condition = grade ?? offer.conditionNote;
+      if (condition) signals.push({ text: condition });
+      if (offer.pricing === 'auction') signals.push({ text: 'Auktion' });
+    }
+
+    const facts: Fact[] = [];
+    // Leverans: fritexten när den säger mer än raden ("Fri frakt över 500 kr …").
+    if (offer.shipping && offer.shipping !== shortShipping) facts.push({ label: 'Leverans', value: offer.shipping });
+    // Känt lager som inte syns i raden (brief 114: I lager bara utfällt).
+    const stockInRow = !shortShipping && collapsedStock !== undefined;
+    if (offer.stock && !stockInRow) facts.push({ label: 'Lager', value: STOCK_LABEL[offer.stock] });
+    // Tjänstens egen skicktext när raden visar skickgraden.
+    if (grade && offer.conditionNote) facts.push({ label: 'Skick', value: offer.conditionNote });
+    const name = retailer?.name ?? '';
+    if (!retailer) return { retailerId: undefined, name, signals, priceNote, facts, menuItems: [] };
+    const index = indexFact(
+      retailer.sustainabilityIndex,
+      service
+        ? 'Tjänsten har inte redovisat sin hållbarhet hos Kroona än.'
+        : 'Butiken har inte redovisat sin hållbarhet hos Kroona än.',
+      retailer.sustainabilityIndex !== undefined ? () => openIndexSheet(retailer.sustainabilityIndex!, retailer.id) : undefined,
     );
+    facts.push({ ...index, label: 'Hållbarhet' });
     const pageLabel = service ? 'Visa tjänstens sida' : 'Visa butikens sida';
     const openPage = () => router.push({ pathname: '/partner/[id]', params: { id: retailer.id } });
     facts.push({ label: pageLabel, value: '', onPress: openPage, hint: `Öppnar ${retailer.name}` });
@@ -329,7 +350,7 @@ export default function ProductScreen() {
       });
     }
     menuItems.push({ label: pageLabel, icon: 'chevron-right', navigation: true, onPress: openPage });
-    return { facts, menuItems };
+    return { retailerId: retailer.id, name, signals, priceNote, facts, menuItems };
   };
 
   // Laddar (ingen produkt i cachen än): lugn platshållare. Fel: text och Försök igen.
@@ -521,15 +542,9 @@ export default function ProductScreen() {
                     <OfferRow
                       key={offer.id}
                       divider={i > 0}
-                      initial={group.retailer.initial}
-                      name={group.retailer.name}
-                      detail={offerDetail(
-                        [offer.conditionNote, offer.pricing === 'auction' ? 'Auktion, bud från' : 'Fast pris'].filter(Boolean),
-                        offer,
-                      )}
                       price={offer.price}
                       onBuy={() => onOffer(offer)}
-                      {...offerRowExtras(offer, group.retailer)}
+                      {...offerRowProps(offer, group.retailer)}
                     />
                   ))}
               </View>
@@ -554,12 +569,9 @@ export default function ProductScreen() {
                     <OfferRow
                       key={offer.id}
                       divider={i > 0}
-                      initial={retailer?.initial ?? ''}
-                      name={retailer?.name ?? ''}
-                      detail={offerDetail(['Ny', offer.shipping], offer)}
                       price={offer.price}
                       onBuy={() => onOffer(offer)}
-                      {...offerRowExtras(offer, retailer)}
+                      {...offerRowProps(offer, retailer)}
                     />
                   );
                 })}

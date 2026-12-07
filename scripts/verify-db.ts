@@ -19,6 +19,7 @@ import { checkUnavailable } from './verify-unavailable';
 import { checkBrandPages } from './verify-brands';
 import { checkStock } from './verify-stock';
 import { checkColorSiblings } from './verify-colors';
+import { checkShipping } from './verify-shipping';
 import { resetTestGuest, testGuest } from './lib/test-guest';
 
 /**
@@ -568,6 +569,10 @@ async function main() {
     // --- Finns i N färger (brief 114, del 2) -----------------------------------------
     console.log('\nFinns i N färger (brief 114)');
     await checkColorSiblings(pg, report);
+
+    // --- Frakten i erbjudanderaden (brief 115) -----------------------------------------
+    console.log('\nFrakten i erbjudanderaden (brief 115)');
+    await checkShipping(pg, report);
 
     // --- Constraints (i en transaktion som rullas tillbaka) ------------------
     console.log('\nConstraints');
