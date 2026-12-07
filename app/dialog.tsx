@@ -36,10 +36,8 @@ import MarkdownText from '../components/MarkdownText';
 import EdgeFade from '../components/EdgeFade';
 import { useArchive } from '../context/ArchiveContext';
 import { currentSlug } from '../data/productSlugs';
+import { startersFor } from '../data/dialogStarters';
 
-// Startförslag när konversationen är tom (brief 53).
-const SCOPED_STARTERS = ['Till vardagsrummet', 'Liten yta', 'Under 3 000 kr', 'Jag vet inte än'];
-const GENERAL_STARTERS = ['Bröllopspresent', 'Inreda ett litet kök', 'Något till en kollega'];
 
 type ChatRole = 'user' | 'assistant' | 'error';
 
@@ -250,7 +248,8 @@ export default function DialogScreen() {
     }
   }, [params.query]);
 
-  const starters = scope ? SCOPED_STARTERS : GENERAL_STARTERS;
+  // Startförslag efter kategorins grupp (brief 107), i data/dialogStarters.ts.
+  const starters = startersFor(scope);
 
   const data: (ChatMessage & { typing?: boolean })[] = loading
     ? [...messages, { id: replyId, role: 'assistant', text: '', typing: true }]
@@ -344,7 +343,7 @@ export default function DialogScreen() {
                   <Text style={styles.emptyTitle}>Vad letar du efter?</Text>
                   <Text style={styles.emptyHint}>
                     {scope
-                      ? `Berätta mer, så hjälper jag dig välja inom ${scope}.`
+                      ? `Berätta vad du letar efter inom ${scope}, så hjälper jag dig att utforska.`
                       : 'Berätta om kläder eller möbler du har i åtanke, så hjälper jag dig hitta rätt.'}
                   </Text>
                   <View style={styles.starters}>
