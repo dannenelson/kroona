@@ -4,9 +4,10 @@
 // kom från. Öppning och stängning (zoom från kortet, drag nedåt, kantswipe)
 // ägs av react-native-screen-transitions, se components/product/productTransition.ts. Delar som bara används här (erbjudanderad, faktarad, Spara-knapp)
 // bor i components/product/ tills de behövs på fler ställen.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
+import { captureRef, releaseCapture } from 'react-native-view-shot';
 import Reanimated, {
   Extrapolation,
   interpolate,
@@ -15,6 +16,7 @@ import Reanimated, {
   useAnimatedReaction,
   useSharedValue,
   withTiming,
+  Easing,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useGestureDebug } from '../../utils/devGestureDebug'; // TEMP-DEBUG-GEST
@@ -170,7 +172,9 @@ export default function ProductScreen() {
 
   // "Finns i N färger" (brief 114): modellens produkter som säljs. Byte av färg
   // ersätter produkten på samma skärm (setParams: tillbaka går dit man kom
-  // ifrån), utan zoom; innehållet tonas ut och in (Minska rörelse: direkt).
+  // ifrån), utan zoom. Korstoning (brief 115): en ögonblicksbild av den gamla
+  // produkten läggs över, den nya ritas under och bilden tonas ut, så att de
+  // blandas utan att passera bakgrunden (Minska rörelse: direkt byte).
   // Syskonen ligger redan i cachen, så den nya produkten visas direkt.
   const siblingsQuery = useProducts({ model: product?.modelId }, !!product?.modelId);
   const siblings = useMemo(() => {
@@ -178,26 +182,39 @@ export default function ProductScreen() {
     if (!product || visible.length < 2) return [];
     return [product, ...visible.filter((p) => p.id !== product.id)];
   }, [product, siblingsQuery.data]);
-  const contentOpacity = useSharedValue(1);
-  const contentStyle = useAnimatedStyle(() => ({ opacity: contentOpacity.value }));
+  const contentRef = useRef<ComponentRef<typeof View>>(null);
+  const [crossfade, setCrossfade] = useState<{ uri: string; to: string } | null>(null);
+  const crossfadeOpacity = useSharedValue(0);
+  const crossfadeStyle = useAnimatedStyle(() => ({ opacity: crossfadeOpacity.value }));
+  const swapTo = (siblingId: string) => {
+    scrollRef.current?.scrollTo?.({ y: 0, animated: false });
+    router.setParams({ id: siblingId, b: undefined, scrollTo: undefined });
+  };
   const showSibling = (siblingId: string) => {
     haptic.selection();
-    const swap = () => {
-      scrollRef.current?.scrollTo?.({ y: 0, animated: false });
-      router.setParams({ id: siblingId, b: undefined, scrollTo: undefined });
-    };
-    if (reduceMotion) {
-      swap();
+    if (reduceMotion || crossfade) {
+      swapTo(siblingId);
       return;
     }
-    contentOpacity.value = withTiming(0, { duration: motion.duration.base / 2 }, (finished?: boolean) => {
+    captureRef(contentRef, { format: 'jpg', quality: 0.9, result: 'tmpfile' })
+      .then((uri) => setCrossfade({ uri, to: siblingId }))
+      // Ingen bild: direkt byte.
+      .catch(() => swapTo(siblingId));
+  };
+  // Bilden ligger över när den har laddats: byt produkt under den och tona ut.
+  const onCrossfadeLoad = () => {
+    if (!crossfade) return;
+    crossfadeOpacity.value = 1;
+    swapTo(crossfade.to);
+    crossfadeOpacity.value = withTiming(0, { duration: motion.duration.base, easing: Easing.bezier(...motion.easing) }, (finished?: boolean) => {
       'worklet';
-      if (finished) scheduleOnRN(swap);
+      if (finished) scheduleOnRN(endCrossfade);
     });
   };
-  useEffect(() => {
-    contentOpacity.value = reduceMotion ? 1 : withTiming(1, { duration: motion.duration.base / 2 });
-  }, [id, contentOpacity, reduceMotion]);
+  const endCrossfade = () => {
+    if (crossfade) releaseCapture(crossfade.uri);
+    setCrossfade(null);
+  };
   const screenAnimation = useScreenAnimation();
   const revealStyle = useAnimatedStyle(() => ({
     opacity: reduceMotion
@@ -461,8 +478,8 @@ export default function ProductScreen() {
     <View style={styles.container}>
       {/* Transition.ScrollView samordnar scrollen med stängningsgesten:
           drag nedåt tar bara över när innehållet är överst. Studsar som vanligt. */}
-      {/* Tonas vid byte av färg (brief 114). */}
-      <Reanimated.View style={[styles.content, contentStyle]}>
+      {/* Ögonblicksbilden för korstoningen vid byte av färg tas av den här ytan (brief 115). */}
+      <View ref={contentRef} collapsable={false} style={styles.content}>
       <Transition.ScrollView
         ref={scrollRef}
         showsVerticalScrollIndicator={false}
@@ -625,7 +642,15 @@ export default function ProductScreen() {
           )}
         </Reanimated.View>
       </Transition.ScrollView>
-      </Reanimated.View>
+      </View>
+      {crossfade && (
+        <Reanimated.Image
+          source={{ uri: crossfade.uri }}
+          onLoad={onCrossfadeLoad}
+          pointerEvents="none"
+          style={[styles.crossfade, crossfadeStyle]}
+        />
+      )}
 
     {/* Toppen: bara kantblur bakom statusfält/Dynamic Island, ingen tonad
         övergång över bilden (tidigare temats toning, brief 15). */}
@@ -796,6 +821,13 @@ const useStyles = makeStyles((t) => ({
   },
   content: {
     flex: 1,
+  },
+  crossfade: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
   },
   colorSiblings: {
     paddingTop: spacing.lg,

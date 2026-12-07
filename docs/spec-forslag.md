@@ -238,3 +238,5 @@ Hela trädet, med Googles kategori-id per kategori, ligger i `fas05-datamodell.m
 ## J. Ingen konstgjord knapphet (Daniel, 2026-12-07, ej infört)
 
 Ingen konstgjord knapphet eller brådska. Lager och rabatter visas bara som källan anger dem. "Få kvar" visas bara när butikens egen data säger det (status low, eller ett lagerantal på högst 3), "Slut i lager" när erbjudandet är slut, och saknar källan lageruppgift står inget om lagret. Inget härleds eller hittas på (brief 114). Spec: skriv in som princip för produktdata och erbjudanden (§3 och §9).
+
+Sorteringen visas öppet (brief 115): ovanför erbjudandena står "Sorterat på lägsta pris" ("inkl. frakt" när växeln är på), så att det syns att ordningen är neutral och att ingen kan betala för att hamna överst. Pristrend ("Lägre än vanligt") visas bara när prishistorik bevisar den, som text, utan pil eller färg.
