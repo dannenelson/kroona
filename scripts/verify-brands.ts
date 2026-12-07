@@ -66,4 +66,23 @@ export async function checkBrandPages(pg: Client, report: Report) {
     const feed = Number((await pg.query<{ n: string }>('select count(*) n from private.feed_source($1)', [sample.slug])).rows[0].n);
     report(feed === Number(sample.total), `${sample.name}: Följer-flödet ger varumärkets produkter för sluggen`, `${feed} av ${sample.total}`);
   }
+
+  // Filippa K (brief 117, del 2): Säljs hos som sidan räknar den, med samma urval
+  // som appen ({ brand: brandName }) och som anon. Begagnat räknas (Återbruket, Budrummet).
+  const fk = getBrandOrRetailerPage('brand-filippa-k', retailers, brands);
+  if (fk) {
+    await pg.query('begin');
+    await pg.query('set local role anon');
+    const f = (await pg.query<{ f: { lists: { retailers?: { value: string }[] } } }>('select public.product_facets($1) f', [{ brand: fk.brandName, state: {} }]))
+      .rows[0].f;
+    await pg.query('rollback');
+    const sellers = (f.lists.retailers ?? [])
+      .filter((v) => v.value !== fk.id)
+      .flatMap((v) => retailers.filter((r) => r.id === v.value).map((r) => r.name));
+    report(
+      sellers.includes('Återbruket') && sellers.includes('Budrummet'),
+      'Filippa K: Säljs hos visar Återbruket och Budrummet (sidans urval, som anon)',
+      sellers.join(', '),
+    );
+  }
 }
