@@ -131,6 +131,16 @@ async function areaSelection(slug: string): Promise<{ categoryIds: string[]; sty
   };
 }
 
+function withoutUnavailable(set: ProductSet): ProductSet {
+  const gone = new Set(set.products.filter((p) => p.unavailable).map((p) => p.id));
+  if (gone.size === 0) return set;
+  return {
+    ...set,
+    catalog: set.catalog.filter((c) => !gone.has(c.id)),
+    products: set.products.filter((p) => !gone.has(p.id)),
+  };
+}
+
 export async function fetchProducts(query: ProductQuery = {}): Promise<ProductSet> {
   const redirects = query.slugs ? await slugRedirects(query.slugs) : {};
   let slugs = query.slugs?.map((s) => redirects[s] ?? s);
@@ -157,7 +167,10 @@ export async function fetchProducts(query: ProductQuery = {}): Promise<ProductSe
     const style = must(await supabase.from('styles').select('id').eq('name', query.style)) as { id: string }[];
     request = request.in('style_id', style.map((s) => s.id));
   }
-  const set = toProductSet(must(await request) as unknown as ProductRow[]);
+  const all = toProductSet(must(await request) as unknown as ProductRow[]);
+  // Säljs inte längre (brief 111): bara uppslag via slug (egna listor, Produktdetalj)
+  // får produkter utan aktivt erbjudande; urval ur katalogen aldrig.
+  const set = query.slugs && !query.seller ? all : withoutUnavailable(all);
   // Slugs som inte hittades kan höra till en sammanslagen produkt (brief 99):
   // den leder vidare till produkten den slogs ihop med.
   const missing = slugs && !query.seller ? slugs.filter((s) => !set.products.some((p) => p.id === s)) : [];

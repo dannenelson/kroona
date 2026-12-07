@@ -32,7 +32,11 @@ type Props = {
   size?: 'M' | 'L';
   /** Spara-knappen på namnraden. Bara där kortet har den i dag (en-kolumn i Följer). */
   showSave?: boolean;
+  /** Säljs inte längre (brief 111): "Säljs inte längre" i stället för priset, ingen betygsrad. */
+  unavailable?: boolean;
 };
+
+export const UNAVAILABLE_TEXT = 'Säljs inte längre';
 
 export default function ProductCardText({
   id,
@@ -46,6 +50,7 @@ export default function ProductCardText({
   sustainabilityScore,
   size = 'M',
   showSave = false,
+  unavailable = false,
 }: Props) {
   const { colors } = useTheme();
   const styles = useStyles();
@@ -77,6 +82,9 @@ export default function ProductCardText({
           numberOfLines={2}
           productId={showSave ? id : undefined}
         />
+        {unavailable ? (
+          <Text style={[styles.unavailable, sized.price]}>{UNAVAILABLE_TEXT}</Text>
+        ) : (
         <Text style={[styles.price, sized.price]}>
           {/* Som "Från" på Produktdetalj: vanlig vikt, dämpad (brief 78). */}
           {priceIsUsed ? <Text style={styles.priceNote}>Begagnat </Text> : null}
@@ -86,9 +94,11 @@ export default function ProductCardText({
             <Text style={styles.originalPrice}>{`  ${formatPrice(originalPrice)} kr`}</Text>
           ) : null}
         </Text>
+        )}
       </View>
-      {/* Utan betyg och index (brief 71) ritas ingen betygsrad. */}
-      {(rating !== undefined || sustainabilityScore !== undefined) && (
+      {/* Utan betyg och index (brief 71) ritas ingen betygsrad; inte heller när
+          produkten inte längre säljs (brief 111). */}
+      {!unavailable && (rating !== undefined || sustainabilityScore !== undefined) && (
       <View
         style={styles.ratings}
         onLayout={(e) => {
@@ -176,6 +186,12 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.textPrimary,
   },
   priceNote: {
+    fontFamily: fonts.ui400,
+    color: t.colors.textSecondary,
+  },
+  // Säljs inte längre (brief 111): prisets storlek, vanlig vikt, dämpad.
+  unavailable: {
+    ...typography.price,
     fontFamily: fonts.ui400,
     color: t.colors.textSecondary,
   },

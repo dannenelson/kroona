@@ -159,7 +159,8 @@ function SaveList({ productId, session }: { productId: string; session: Session 
   const { savedProducts, isSaved, toggleSaved } = useSavedProducts();
   const { userCollections, addProductToCollection, removeProductFromCollection } = useUserCollections();
   // Produkterna i de egna listorna via slug (brief 96: inte hela katalogen; listorna är små).
-  const PRODUCTS = useProductsBySlugs(userCollections.flatMap((c) => c.productIds)).products;
+  // Egna samlingar: även produkter som inte längre säljs (brief 111).
+  const PRODUCTS = useProductsBySlugs(userCollections.flatMap((c) => c.productIds), { includeUnavailable: true }).products;
   const inSavedProducts = isSaved(productId);
   const sorted = sortByName(userCollections, (c) => c.name);
   // En gäst ser bara Sparade produkter (brief 91: egna listor kräver konto).

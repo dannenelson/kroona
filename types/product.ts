@@ -38,4 +38,6 @@ export interface Product extends CatalogProduct {
   isUsed?: boolean;
   /** Bakåtkompatibelt: samma som facts.material. */
   material?: string;
+  /** Säljs inte längre (brief 111): inget aktivt erbjudande. Visas bara i egna listor och på Produktdetalj. */
+  unavailable?: boolean;
 }

@@ -30,6 +30,8 @@ Nästan varje kort i alla flikar pekar mot en detaljvy, så detaljvyerna wirefra
 
 **Sedan brief 73:** rubrikerna har en liten ikon framför texten: Hållbarhet (löv), Finns begagnad hos (återvinning), Köp hos (kasse), Liknande (bilder).
 
+**Säljs inte längre (brief 111):** öppnad från en egen lista visar en produkt utan aktivt erbjudande "Säljs inte längre" i stället för priset, och under "Köp hos" raden "Ingen butik säljer den just nu." Finns begagnad hos visas som vanligt om det finns aktiva begagnade erbjudanden (då räknas produkten som såld). Liknande som vanligt (samma kategori).
+
 **Beslut:** Nytt/Begagnat ligger på Erbjudande. Flera begagnat-erbjudanden samtidigt. Prisläge undviker missvisande låga startbud. Begagnat före nytt.
 **Öppet:** signal på produktkort för "finns begagnad". Hur begagnat inhämtas (integration eller manuellt i Fas 0).
 **Förslag, ej beslutade (Resan):** "Fråga Kroona" direkt på produkten · tydlig info om företaget man stöttar.
@@ -135,6 +137,8 @@ Varumärkesidentitet täcks av Partnerdetalj.
 **Redigera egna samlingar (2026-11-26, lokalt):** långt tryck (lyfter tumnageln) eller **mer-knappen** (more-horizontal, förankrad meny vid knappen sedan brief 70) på raden → **Redigera** (brief 75: namn och "Håll samlingen privat"; önskelistor bara namn; tomt eller oförändrat går inte), **Redigera innehåll** (Samlingsdetalj i redigeringsläge), **Dela** (platshållare), **Ta bort samling** (systemets bekräftelse, destruktiv). Snackbar med fetstilta namn. **Ej byggt:** ändra ordning, eget omslag (idébanken).
 
 **Skapa (brief 75):** "+" öppnar Skapa samling med typvalet **Samling | Önskelista** överst; Önskelista ger rubriken "Skapa önskelista" och växeln "Håll privat" på och låst ("Önskelistor är alltid privata. Du kan dela dem med andra senare."). Delning är Fas 1+.
+
+**Säljs inte längre (brief 111):** en sparad produkt som ingen butik säljer längre ligger kvar på sin plats i Sparade produkter, egna samlingar och önskelistor: nedtonad bild, "Säljs inte längre" i stället för priset, inget betyg och inga märken. Långt tryck ger bara **Ta bort ur listan** (i Sparade produkter samma som att ta bort bokmärket) och **Visa liknande**. Den räknas i "N produkter"; filter på pris, skick, butik, i lager eller nedsatt döljer den. Visas aldrig utanför egna listor.
 
 Att öppna en samling leder till Samlingsdetalj ("Privat/Publik samling av dig" eller "Önskelista av dig", ingen Följ). Att öppna ett varumärke leder till Partnerdetalj. Lagras lokalt i Fas 0.
 

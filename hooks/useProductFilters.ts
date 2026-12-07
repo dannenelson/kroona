@@ -126,6 +126,7 @@ function toCardItem(p: Product, state: ProductFilterState, offers: readonly Offe
     price: c.price,
     priceIsUsed: c.used,
     originalPrice: c.originalPrice,
+    unavailable: p.unavailable,
   };
 }
 

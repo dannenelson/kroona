@@ -59,6 +59,8 @@ export type CardItem = {
   price: number;
   priceIsUsed?: boolean;
   originalPrice?: number;
+  /** Säljs inte längre (brief 111, bara i egna listor): inget pris, nedtonad bild. */
+  unavailable?: boolean;
 };
 
 export type ListPage = { total: number; items: CardItem[] };

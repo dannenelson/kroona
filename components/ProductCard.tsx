@@ -52,6 +52,11 @@ type Props = {
   /** Spara-knapp (bokmärke) till höger om texten, en-kolumnsflödet i Följer (brief 59).
    *  Tryck = snabbspar till Sparade produkter (som "Spara" i menyn), långt tryck = "Spara i …". */
   saveButton?: boolean;
+  /** Säljs inte längre (brief 111, egna listor): nedtonad bild, inga märken,
+   *  "Säljs inte längre" i stället för priset, menyn bara Ta bort ur listan och Visa liknande. */
+  unavailable?: boolean;
+  /** Ta bort ur den egna listan (menyvalet för kort som inte längre säljs). */
+  onRemove?: () => void;
 };
 
 
@@ -85,6 +90,8 @@ function ProductCard({
   disabled = false,
   containerStyle,
   saveButton = false,
+  unavailable = false,
+  onRemove,
 }: Props) {
   const styles = useStyles();
   // Spara (brief 41): "Spara" = snabbspar till Sparade produkter ("Sparad" när
@@ -132,17 +139,21 @@ function ProductCard({
   // platshållare (samma snackbar som övriga Dela-val). Visa liknande öppnar
   // Produktdetalj scrollad till Liknande (`scrollTo=similar`).
   const followItem = useBrandFollowItem(brand);
-  const menuItems: ContextMenuItem[] = [
+  const showSimilar: ContextMenuItem = {
+    label: 'Visa liknande',
+    icon: 'images',
+    onPress: () => router.push({ pathname: '/product/[id]', params: { id, b: boundaryId, scrollTo: 'similar' } }),
+  };
+  // Säljs inte längre (brief 111): bara Ta bort ur listan och Visa liknande.
+  const menuItems: ContextMenuItem[] = unavailable
+    ? [...(onRemove ? [{ label: 'Ta bort ur listan', icon: 'trash' as const, onPress: onRemove }] : []), showSimilar]
+    : [
     { label: save.inSavedProducts ? 'Sparad' : 'Spara', icon: 'bookmark', filled: save.saved, onPress: save.quickSave },
     { label: 'Spara i …', icon: 'folder-add', onPress: save.openSheet },
     ...(followItem ? [followItem] : []),
     { label: 'Dela', icon: 'share', onPress: () => snackbar.show({ icon: 'share', text: 'Delning kommer senare', thumbUri: imageUrl }) },
     // Visa liknande finns alltid (brief 95): Produktdetalj visar raden när det finns liknande.
-    {
-      label: 'Visa liknande',
-      icon: 'images',
-      onPress: () => router.push({ pathname: '/product/[id]', params: { id, b: boundaryId, scrollTo: 'similar' } }),
-    },
+    showSimilar,
   ];
 
   // Mäter bilden utan tryck-skalan: Pressable bär ingen transform (skalan
@@ -157,7 +168,8 @@ function ProductCard({
     setImageHidden(hidden);
   };
 
-  const badgeLabel = !isSmall && (isNew || isUsed) ? (isUsed ? 'Begagnad' : 'Nyhet') : null;
+  // Inga märken på kort som inte längre säljs (brief 111).
+  const badgeLabel = !isSmall && !unavailable && (isNew || isUsed) ? (isUsed ? 'Begagnad' : 'Nyhet') : null;
   const renderBadge = () =>
     badgeLabel ? (
       // Avvikelse från komponentsidan: badgen behålls (Daniels beslut).
@@ -210,7 +222,7 @@ function ProductCard({
         imageHidden && styles.hidden,
       ])}
     >
-      <ProductImage uri={shownUrl} style={styles.image} recyclingKey={id} />
+      <ProductImage uri={shownUrl} style={[styles.image, unavailable && styles.unavailableImage]} recyclingKey={id} />
       {renderBadge()}
     </View>
   );
@@ -230,7 +242,7 @@ function ProductCard({
           }
         }}
         accessibilityRole="button"
-        accessibilityLabel={`${brand} ${name}`}
+        accessibilityLabel={unavailable ? `${brand} ${name}, säljs inte längre` : `${brand} ${name}`}
         accessibilityHint={menu ? 'Håll in för fler val' : undefined}
         accessibilityState={{ disabled }}
         disabled={disabled}
@@ -268,6 +280,7 @@ function ProductCard({
               sustainabilityScore={sustainabilityScore}
               size={isLarge ? 'L' : 'M'}
               showSave={saveButton}
+              unavailable={unavailable}
             />
           )}
         </Animated.View>
@@ -316,6 +329,9 @@ const useStyles = makeStyles((t) => ({
   image: {
     width: '100%',
     height: '100%',
+  },
+  unavailableImage: {
+    opacity: motion.unavailableOpacity,
   },
   badge: {
     position: 'absolute',

@@ -24,6 +24,8 @@ const TransitionFlashList = Transition.createTransitionAwareComponent(FlashList<
 /** Kortens opacitet (nedtonade medan ett nytt resultat hämtas). Ett delat
  *  värde, så att korten (memo) inte ritas om när det ändras. */
 const DimContext = createContext<SharedValue<number> | null>(null);
+/** Ta bort ur den egna listan (brief 111): menyvalet på kort som inte längre säljs. */
+const RemoveContext = createContext<((id: string) => void) | undefined>(undefined);
 
 /** Halva mellanrummet mellan kolumnerna: varje kort har det på båda sidor. */
 const HALF_GUTTER = spacing.gutter / 2;
@@ -51,6 +53,8 @@ type Props = {
   transitionAware?: boolean;
   /** Pull-to-refresh (Följer). */
   refreshControl?: ReactElement<RefreshControlProps>;
+  /** Egen lista (brief 111): tar bort en produkt som inte längre säljs (kortets meny). */
+  onRemoveItem?: (id: string) => void;
   style?: StyleProp<ViewStyle>;
 };
 
@@ -66,6 +70,7 @@ export default function ProductList({
   contentBottom = 0,
   transitionAware = false,
   refreshControl,
+  onRemoveItem,
   style,
 }: Props) {
   const styles = useStyles();
@@ -85,6 +90,7 @@ export default function ProductList({
   const List = (transitionAware ? TransitionFlashList : AnimatedFlashList) as typeof AnimatedFlashList;
   return (
     <DimContext.Provider value={dim}>
+      <RemoveContext.Provider value={onRemoveItem}>
       <List
         // Samma lista i båda vyerna: FlashList byter layout (masonry/en kolumn)
         // själv, så skrollen står kvar när vyn byts (ingen `key`, brief 95).
@@ -115,6 +121,7 @@ export default function ProductList({
         contentContainerStyle={styles.content}
         style={style}
       />
+      </RemoveContext.Provider>
     </DimContext.Provider>
   );
 }
@@ -123,18 +130,20 @@ export default function ProductList({
 const ListCard = memo(function ListCard({ item, single }: { item: CardItem; single: boolean }) {
   const styles = useStyles();
   const dim = useContext(DimContext);
+  const remove = useContext(RemoveContext);
+  const onRemove = item.unavailable && remove ? () => remove(item.id) : undefined;
   const dimStyle = useAnimatedStyle(() => ({ opacity: dim ? dim.value : 1 }));
   if (single) {
     return (
       <Reanimated.View style={[styles.cell, styles.singleCell, dimStyle]}>
-        <ProductCard {...item} size="L" aspectRatio={followFeed.singleRatio} saveButton />
+        <ProductCard {...item} size="L" aspectRatio={followFeed.singleRatio} saveButton onRemove={onRemove} />
       </Reanimated.View>
     );
   }
   // Bilden får kolumnens bredd och höjden ur proportionen; FlashList mäter kortet.
   return (
     <Reanimated.View style={[styles.cell, styles.masonryCell, dimStyle]}>
-      <ProductCard {...item} aspectRatio={masonryRatio(item)} />
+      <ProductCard {...item} aspectRatio={masonryRatio(item)} onRemove={onRemove} />
     </Reanimated.View>
   );
 });

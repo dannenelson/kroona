@@ -18,6 +18,9 @@ export const motion = {
   pressScaleMax: 0.99,
   /** Inaktiv. */
   disabledOpacity: 0.35,
+  /** Bilden på ett kort som inte längre säljs (brief 111, egna listor): nedtonad
+   *  men läsbar i båda lägena (0,35 blev för mörk mot mörk bakgrund). */
+  unavailableOpacity: 0.5,
   /** Nedtryckt text-flik (text utan yta). */
   pressedTextOpacity: 0.55,
   /** Produktlistan medan ett nytt resultat hämtas efter filter- eller sorteringsbyte (brief 95). */

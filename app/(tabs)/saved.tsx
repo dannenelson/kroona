@@ -114,7 +114,8 @@ export default function SavedScreen() {
   // Produkterna i de egna listorna hämtas via slug (brief 96: bara de som
   // visas, inte hela katalogen). Listorna är små.
   const listSlugs = useMemo(() => userCollections.flatMap((c) => c.productIds), [userCollections]);
-  const PRODUCTS = useProductsBySlugs(listSlugs).products;
+  // Egna listor: även produkter som inte längre säljs (brief 111).
+  const PRODUCTS = useProductsBySlugs(listSlugs, { includeUnavailable: true }).products;
   // A–Ö i svensk ordning vid visning (brief 42); Sparade produkter ligger fast först.
   // Segmentet Samlingar | Önskelistor (brief 83) väljer vilken lista som visas.
   const [listKind, setListKindState] = useState<ListKind>(sessionListKind);

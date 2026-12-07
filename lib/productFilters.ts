@@ -234,10 +234,16 @@ const intersects = <T,>(selected: readonly T[], values: readonly T[]) =>
   selected.length === 0 || selected.some((v) => values.includes(v));
 
 function matchesState(product: Product, state: ProductFilterState, offers: readonly Offer[]): boolean {
-  const price = priceFor(product, state, offers);
-  if (price === undefined) return false;
-  if (state.priceMin !== undefined && price < state.priceMin) return false;
-  if (state.priceMax !== undefined && price > state.priceMax) return false;
+  // Säljs inte längre (brief 111, egna listor): syns utan filter som kräver ett
+  // erbjudande (pris, skick, butik, i lager, nedsatt), annars inte.
+  if (product.unavailable) {
+    if (hasOfferFilter(state)) return false;
+  } else {
+    const price = priceFor(product, state, offers);
+    if (price === undefined) return false;
+    if (state.priceMin !== undefined && price < state.priceMin) return false;
+    if (state.priceMax !== undefined && price > state.priceMax) return false;
+  }
   if (state.minIndex !== undefined && (product.sustainabilityScore ?? 0) < state.minIndex) return false;
   if (state.types.length && (!product.type || !state.types.includes(product.type))) return false;
   if (state.categories.length && !state.categories.includes(product.category)) return false;
@@ -275,9 +281,11 @@ export function sortProducts(
   if (sort === 'recentlySaved') return [...products].reverse();
   // Samma pris som kortet visar (brief 78).
   const keyed = products.map((p, i) => ({ p, i, price: cardPriceFor(p, state, offers).price }));
+  // Produkter som inte längre säljs (brief 111) har inget pris: sist vid prissortering.
+  const last = (a: { p: Product }, b: { p: Product }) => Number(!!a.p.unavailable) - Number(!!b.p.unavailable);
   keyed.sort((a, b) => {
-    if (sort === 'priceAsc') return a.price - b.price || a.i - b.i;
-    if (sort === 'priceDesc') return b.price - a.price || a.i - b.i;
+    if (sort === 'priceAsc') return last(a, b) || a.price - b.price || a.i - b.i;
+    if (sort === 'priceDesc') return last(a, b) || b.price - a.price || a.i - b.i;
     return Number(!!b.p.isNew) - Number(!!a.p.isNew) || a.i - b.i;
   });
   return keyed.map((k) => k.p);
@@ -395,7 +403,8 @@ export function availableFacets(
   const distinct = (facet: ListFacet) => new Set(products.flatMap((p) => facetValues(p, facet, offers))).size;
   const fashion = products.filter((p) => p.category === 'kläder').length >= products.length / 2;
   const order = facetOrder(fashion);
-  const prices = products.map((p) => p.price);
+  // Produkter som inte längre säljs (brief 111) har inget pris.
+  const prices = products.filter((p) => !p.unavailable).map((p) => p.price);
   const scores = new Set(products.map((p) => (p.sustainabilityScore === undefined ? 0 : p.sustainabilityScore >= 4 ? 4 : p.sustainabilityScore >= 3 ? 3 : 1)));
   return {
     condition: own.some((o) => o.condition === 'new') && own.some((o) => o.condition === 'used'),

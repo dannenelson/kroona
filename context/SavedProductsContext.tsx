@@ -35,8 +35,9 @@ export function SavedProductsProvider({ children }: { children: React.ReactNode 
   const toggleSaved = (id: string) => save({ id, saved: !savedSet.has(id) });
 
   // Produkterna slås upp mot databasen via slug (brief 87); slugs som inte
-  // längre finns hoppas över tyst.
-  const { products: savedProductsInOrder } = useProductsBySlugs(savedSlugs);
+  // längre finns hoppas över tyst. Produkter som inte längre säljs ligger
+  // kvar på sin plats (brief 111).
+  const { products: savedProductsInOrder } = useProductsBySlugs(savedSlugs, { includeUnavailable: true });
   // Katalogens ordning, som förut.
   const savedProducts = useMemo(
     () => [...savedProductsInOrder].sort(byCatalogOrder),

@@ -33,6 +33,8 @@ type Props = {
   contentBottom?: number;
   /** Detaljvy med skärmövergång (Partner, Samling). */
   transitionAware?: boolean;
+  /** Egen lista (brief 111): "Ta bort ur listan" på kort som inte längre säljs. */
+  onRemoveItem?: (id: string) => void;
   style?: StyleProp<ViewStyle>;
 };
 
@@ -45,6 +47,7 @@ export default function FilteredProducts({
   contentTop = 0,
   contentBottom = 0,
   transitionAware = false,
+  onRemoveItem,
   style,
 }: Props) {
   const styles = useStyles();
@@ -101,6 +104,7 @@ export default function FilteredProducts({
       onScroll={onScroll}
       contentBottom={contentBottom}
       transitionAware={transitionAware}
+      onRemoveItem={onRemoveItem}
       style={style}
     />
   );

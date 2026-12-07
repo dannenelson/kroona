@@ -22,7 +22,8 @@ import { PRODUCT_BOUNDARY_GROUP } from '../../components/product/productTransiti
 import HeroPager from '../../components/product/HeroPager';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { makeStyles, useTheme, typography, spacing, radius, touchTarget, edgeBlur, motion } from '../../theme';
+import { makeStyles, useTheme, typography, fonts, spacing, radius, touchTarget, edgeBlur, motion } from '../../theme';
+import { UNAVAILABLE_TEXT } from '../../components/ProductCardText';
 import {
   getLowestPrice,
   getProductImages,
@@ -97,9 +98,19 @@ export default function ProductScreen() {
   const productQuery = useProduct(id);
   const product = productQuery.data?.products[0];
   const offers = productQuery.data?.offers;
+  // Säljs inte längre (brief 111): ingen butik har ett aktivt erbjudande. Sidan
+  // öppnas som vanligt (bild, märke, namn, hållbarhet, fakta, Liknande).
+  const unavailable = !!product?.unavailable;
+  // Produkten finns inte i listmotorn när den inte säljs, så Liknande tas då ur
+  // samma kategori (utan likhetsordningen, som kräver produkten i listmotorn).
   const similarSelection = useMemo(
-    () => (product ? { similar_to: product.id, category: categorySlugOf(product) } : {}),
-    [product],
+    () =>
+      product
+        ? unavailable
+          ? { category: categorySlugOf(product), exclude_product: product.id }
+          : { similar_to: product.id, category: categorySlugOf(product) }
+        : {},
+    [product, unavailable],
   );
   // Väntar på den riktiga produkten (förhandsdata ur ett kort saknar kategori).
   const similarQuery = useProductList(similarSelection, EMPTY_FILTER_STATE, 'recommended', !!product && !productQuery.data?.partial);
@@ -362,7 +373,9 @@ export default function ProductScreen() {
             <NameWithSave name={product.name} nameStyle={styles.name} productId={product.id} />
             <View style={styles.priceRow}>
               <View style={styles.priceBlock}>
-                {data.lowest !== undefined && (
+                {unavailable ? (
+                  <Text style={styles.unavailablePrice}>{UNAVAILABLE_TEXT}</Text>
+                ) : data.lowest !== undefined && (
                   <Text style={styles.price}>
                     <Text style={styles.from}>Från </Text>
                     {formatPrice(data.lowest)}
@@ -412,6 +425,14 @@ export default function ProductScreen() {
                     />
                   ))}
               </View>
+            </>
+          )}
+
+          {/* Ingen butik säljer den (brief 111): rubriken står kvar med en förklaring. */}
+          {unavailable && (
+            <>
+              <SectionTitle title="Köp hos" leadingIcon="shopping-bag" style={styles.sectionTitle} />
+              <Text style={styles.noSeller}>Ingen butik säljer den just nu.</Text>
             </>
           )}
 
@@ -588,6 +609,19 @@ const useStyles = makeStyles((t) => ({
   usedTag: {
     ...typography.caption,
     color: t.colors.textSecondary,
+  },
+  // Säljs inte längre (brief 111): prisets storlek, vanlig vikt, dämpad.
+  unavailablePrice: {
+    ...typography.price,
+    fontFamily: fonts.ui400,
+    fontSize: typography.title2.fontSize,
+    lineHeight: typography.title2.lineHeight,
+    color: t.colors.textSecondary,
+  },
+  noSeller: {
+    ...typography.body,
+    color: t.colors.textSecondary,
+    paddingHorizontal: spacing.screenMargin,
   },
   sectionTitle: {
     paddingHorizontal: spacing.screenMargin,

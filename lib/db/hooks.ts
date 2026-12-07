@@ -101,7 +101,12 @@ export function useProduct(slug: string | undefined) {
  * i listans ordning. Slugs som inte längre finns hoppas över tyst. Föregående
  * resultat visas medan en ändrad lista hämtas, så att inget blinkar.
  */
-export function useProductsBySlugs(slugs: readonly string[]) {
+/**
+ * Produkter via slug, i slugarnas ordning. Produkter som inte längre säljs
+ * (inget aktivt erbjudande, brief 111) är med bara i egna listor
+ * (`includeUnavailable`): Sparade produkter, egna samlingar och önskelistor.
+ */
+export function useProductsBySlugs(slugs: readonly string[], { includeUnavailable = false }: { includeUnavailable?: boolean } = {}) {
   const key = useMemo(() => [...new Set(slugs)].sort(), [slugs]);
   const query = useQuery({
     queryKey: queryKeys.products({ slugs: key }),
@@ -113,8 +118,11 @@ export function useProductsBySlugs(slugs: readonly string[]) {
     if (key.length === 0) return [];
     const bySlug = new Map((query.data?.products ?? []).map((p) => [p.id, p]));
     const redirects = query.data?.redirects ?? {};
-    return slugs.flatMap((s) => bySlug.get(redirects[s] ?? s) ?? []);
-  }, [key.length, query.data, slugs]);
+    return slugs.flatMap((s) => {
+      const p = bySlug.get(redirects[s] ?? s);
+      return p && (includeUnavailable || !p.unavailable) ? [p] : [];
+    });
+  }, [key.length, query.data, slugs, includeUnavailable]);
   return { ...query, products, offers: query.data?.offers ?? [] };
 }
 

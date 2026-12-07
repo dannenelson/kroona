@@ -81,12 +81,13 @@ export default function CollectionScreen() {
   const { width } = useWindowDimensions();
   const styles = useStyles();
   const { isFollowed, toggleFollowed } = useFollowedCollections();
-  const { savedProductsInOrder: savedProducts } = useSavedProducts();
+  const { savedProductsInOrder: savedProducts, toggleSaved, isSaved } = useSavedProducts();
   const { getUserCollection, markCollectionOpened, removeProductFromCollection } = useUserCollections();
   const userCollection = getUserCollection(id);
   // Katalogdata från Supabase (brief 87). Egna samlingar slås upp via slug
   // (saknade hoppas över); kuraterade hämtas sida för sida ur listmotorn (brief 95).
-  const userProducts = useProductsBySlugs(userCollection?.productIds ?? []);
+  // Egen lista: även produkter som inte längre säljs (brief 111).
+  const userProducts = useProductsBySlugs(userCollection?.productIds ?? [], { includeUnavailable: true });
   const collectionsQuery = useCollections();
   const retailers = useRetailers().data ?? [];
   const people = usePeople().data ?? [];
@@ -190,6 +191,25 @@ export default function CollectionScreen() {
   });
   const curatedFilters = useListFilters(selection, { screen: 'collection', hideBrandAndStore: company }, !!curated);
   const filters = curated ? curatedFilters : ownFilters;
+  // Egen lista (brief 111): "Ta bort ur listan" på ett kort som inte längre säljs.
+  // I Sparade produkter samma som att avmarkera bokmärket.
+  const removeItem = (productId: string) => {
+    if (!collection) return;
+    const p = products.find((x) => x.id === productId);
+    if (id === ALL_SAVED_ID) {
+      if (isSaved(productId)) toggleSaved(productId);
+    } else {
+      removeProductFromCollection(collection.id, productId);
+    }
+    snackbar.show({
+      icon: 'removed',
+      subject: p?.name ?? '',
+      text: 'togs bort från',
+      object: collection.name,
+      thumbUri: p?.imageUrl,
+      badge: 'remove',
+    });
+  };
   const coverImages = curated
     ? (curatedFirstPage.items ?? []).slice(0, 4).map((p) => p.imageUrl)
     : products.slice(0, 4).map((p) => p.thumbUrl ?? p.imageUrl);
@@ -293,6 +313,7 @@ export default function CollectionScreen() {
         filters={filters}
         transitionAware
         onScroll={onScroll}
+        onRemoveItem={curated ? undefined : removeItem}
         contentBottom={insets.bottom + spacing.xxxl}
         headerGap={0}
         replaceList={
