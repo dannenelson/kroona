@@ -26,7 +26,7 @@ import { cardImage } from '../lib/catalog';
 import { Product } from '../types/product';
 import { askClaude, ClaudeMessage, DAILY_LIMIT_TEXT, DailyLimitError } from '../lib/claudeProxy';
 import { buildHittaSystemPrompt, DIALOG_TOOLS } from '../lib/kroonaSystemPrompt';
-import ProductGrid from '../components/ProductGrid';
+import ProductShelf from '../components/ProductShelf';
 import TopBar from '../components/TopBar';
 import Pill from '../components/Pill';
 import Icon from '../components/Icon';
@@ -71,7 +71,7 @@ function toClaudeMessages(messages: ChatMessage[]): ClaudeMessage[] {
     .map((m) => ({ role: m.role, content: m.text }));
 }
 
-// Fångar renderingsfel i ProductGrid (t.ex. om en uppslagen produkt saknar ett
+// Fångar renderingsfel i produkthyllan (t.ex. om en uppslagen produkt saknar ett
 // fält ProductCard förutsätter) så en trasig produktrendering inte tystnar
 // hela chattskärmen utan synligt fel.
 class ProductGridErrorBoundary extends Component<
@@ -81,12 +81,12 @@ class ProductGridErrorBoundary extends Component<
   state = { hasError: false };
 
   static getDerivedStateFromError(error: unknown) {
-    console.error('[Dialog] ProductGrid kastade vid render', error);
+    console.error('[Dialog] Produkthyllan kastade vid render', error);
     return { hasError: true };
   }
 
   componentDidCatch(error: unknown, info: unknown) {
-    console.error('[Dialog] Rendering av ProductGrid kraschade', error, info);
+    console.error('[Dialog] Rendering av produkthyllan kraschade', error, info);
   }
 
   render() {
@@ -270,9 +270,9 @@ export default function DialogScreen() {
 
   const renderMessage = (item: ChatMessage & { typing?: boolean }) => {
     const products = resolveProducts(item.productIds, PRODUCTS);
-    // Svar med produkter tar hela bredden, så att produktkorten får en
-    // bredd (raden krymper annars till bubblans innehåll, och vid tom
-    // text till bara bubblans padding). Bubblan behåller sin max-bredd.
+    // Svar med produkter tar hela bredden (raden krymper annars till
+    // bubblans innehåll). Bubblan behåller sin max-bredd, och hyllan under
+    // den går ut till skärmkanterna (brief 107).
     const withProducts = products.length > 0;
     const hasText = item.text.trim().length > 0;
 
@@ -310,7 +310,7 @@ export default function DialogScreen() {
         ) : null}
         {products.length > 0 && (
           <ProductGridErrorBoundary>
-            <ProductGrid products={products} compact />
+            <ProductShelf products={products} style={styles.shelf} />
           </ProductGridErrorBoundary>
         )}
       </View>
@@ -475,6 +475,12 @@ const useStyles = makeStyles((t) => ({
   messageRowWithProducts: {
     alignSelf: 'stretch',
     maxWidth: '100%',
+  },
+  // Produkthyllan (brief 107): under bubblan, ut till skärmkanterna (listan
+  // har skärmmarginal), korten börjar vid marginalen.
+  shelf: {
+    marginTop: spacing.md,
+    marginHorizontal: -spacing.screenMargin,
   },
   // Bubblan i en sådan rad behåller pratbubblans vänsterställning och max-bredd.
   bubbleInWideRow: {

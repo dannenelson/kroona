@@ -20,6 +20,9 @@ export const productCard = {
   /** Skydd: minsta bredd för kort i storlek M/L. Smalaste avsiktliga kort är 140
    *  (Liknande, Hem-hyllan); under det saknar föräldern bredd (varnas i __DEV__). */
   minWidth: 120,
+  /** Produkthyllan (`ProductShelf`): Hems "Kanske intressant för dig" och dialogen
+   *  (brief 107). Fast bredd och bildhöjd, samma på alla kort i raden. */
+  shelf: { width: 140, imageHeight: 148 },
 } as const;
 /** Ikonrutor. `chevron` 16: chevron i rader, banner och erbjudanden (brief 58). */
 export const iconSize = { xs: 12, chevron: 16, sm: 18, md: 20, lg: 24 } as const;
