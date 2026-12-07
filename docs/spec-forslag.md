@@ -235,3 +235,6 @@ Hela trädet, med Googles kategori-id per kategori, ligger i `fas05-datamodell.m
 4. **§5 Provisions-livscykel:** via nätverk följer statusen nätverkets (pending, approved, declined, utbetald), inte Kroonas returperiod. Provisionen är nätverkets belopp.
 5. **§2 Fas 0.5, steg E:** både direktspåret (testbutiken) och nätverksspåret (Awin) byggs i 0.5, plus en sida Klick och köp för Kroona-admin i portalen.
 
+## J. Ingen konstgjord knapphet (Daniel, 2026-12-07, ej infört)
+
+Ingen konstgjord knapphet eller brådska. Lager och rabatter visas bara som källan anger dem. "Få kvar" visas bara när butikens egen data säger det (status low, eller ett lagerantal på högst 3), "Slut i lager" när erbjudandet är slut, och saknar källan lageruppgift står inget om lagret. Inget härleds eller hittas på (brief 114). Spec: skriv in som princip för produktdata och erbjudanden (§3 och §9).

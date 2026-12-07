@@ -70,11 +70,24 @@ const SIMILAR_IMAGE_HEIGHT = 176;
 /** " (128 omdömen)" / " (1 omdöme)", tomt utan antal. */
 const reviewsLabel = (n: number) => `(${n} ${n === 1 ? 'omdöme' : 'omdömen'})`;
 
-const STOCK_LABEL: Record<Offer['stock'], string> = {
+const STOCK_LABEL: Record<NonNullable<Offer['stock']>, string> = {
   in_stock: 'I lager',
   few_left: 'Få kvar',
   out_of_stock: 'Slut',
 };
+
+/**
+ * Lagret i den ihopfällda erbjudanderaden (brief 114): bara när det betyder
+ * något och källan anger det. "Slut i lager" och "Få kvar" (källans low eller ett
+ * antal på högst FEW_LEFT_MAX); I lager och okänt lager: inget.
+ */
+const COLLAPSED_STOCK: Partial<Record<NonNullable<Offer['stock']>, string>> = {
+  few_left: 'Få kvar',
+  out_of_stock: 'Slut i lager',
+};
+/** Detaljraden: lagret direkt efter första ledet, så att en lång fraktext inte klipper bort det. */
+const offerDetail = ([first, ...rest]: (string | undefined)[], offer: Offer) =>
+  [first, offer.stock ? COLLAPSED_STOCK[offer.stock] : undefined, ...rest].filter(Boolean).join(' · ');
 
 export default function ProductScreen() {
   // `b` = boundary-id för det kort man öppnade från (zoomen går från/till det).
@@ -252,7 +265,8 @@ export default function ProductScreen() {
     const service = retailer?.retailerType === 'secondhand';
     const facts: Fact[] = [];
     if (offer.shipping) facts.push({ label: 'Frakt och leverans', value: offer.shipping });
-    facts.push({ label: 'Lager', value: STOCK_LABEL[offer.stock] });
+    // Bara känt lager (brief 114): saknar källan uppgift står inget.
+    if (offer.stock) facts.push({ label: 'Lager', value: STOCK_LABEL[offer.stock] });
     if (offer.condition === 'used') {
       const grade = offer.conditionGrade && offer.conditionGrade !== 'F' ? conditionGradeChipLabel(offer.conditionGrade) : undefined;
       const value = grade ?? offer.conditionNote;
@@ -466,12 +480,10 @@ export default function ProductScreen() {
                       divider={i > 0}
                       initial={group.retailer.initial}
                       name={group.retailer.name}
-                      detail={[
-                        offer.conditionNote,
-                        offer.pricing === 'auction' ? 'Auktion, bud från' : 'Fast pris',
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
+                      detail={offerDetail(
+                        [offer.conditionNote, offer.pricing === 'auction' ? 'Auktion, bud från' : 'Fast pris'].filter(Boolean),
+                        offer,
+                      )}
                       price={offer.price}
                       onBuy={() => onOffer(offer)}
                       {...offerRowExtras(offer, group.retailer)}
@@ -501,7 +513,7 @@ export default function ProductScreen() {
                       divider={i > 0}
                       initial={retailer?.initial ?? ''}
                       name={retailer?.name ?? ''}
-                      detail={`Ny · ${offer.shipping}`}
+                      detail={offerDetail(['Ny', offer.shipping], offer)}
                       price={offer.price}
                       onBuy={() => onOffer(offer)}
                       {...offerRowExtras(offer, retailer)}

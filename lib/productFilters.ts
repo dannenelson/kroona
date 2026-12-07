@@ -191,7 +191,8 @@ export function matchingOffers(product: Product, state: ProductFilterState, offe
       o.conditionGrade !== 'F' &&
       (state.grades.length === 0 || o.condition === 'new' || (o.conditionGrade !== undefined && state.grades.includes(o.conditionGrade))) &&
       (state.retailers.length === 0 || state.retailers.includes(o.retailerId)) &&
-      (!state.inStock || o.stock !== 'out_of_stock') &&
+      // I lager: bara känt lager (brief 114), som listmotorns stock_rank.
+      (!state.inStock || o.stock === 'in_stock' || o.stock === 'few_left') &&
       (!state.onSale || o.originalPrice !== undefined),
   );
 }

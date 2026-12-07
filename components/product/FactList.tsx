@@ -52,12 +52,12 @@ export function FactList({ facts, inline = false }: { facts: readonly Fact[]; /*
             accessibilityLabel={`${fact.label}, ${fact.value}`}
             accessibilityHint={fact.hint ?? 'Visar hur indexet räknas'}
             onPress={fact.onPress}
-            style={({ pressed }) => [styles.item, i > 0 && styles.divider, pressed && styles.pressed]}
+            style={({ pressed }) => [styles.item, inline && styles.inlineItem, i > 0 && styles.divider, pressed && styles.pressed]}
           >
             {content}
           </Pressable>
         ) : (
-          <View key={fact.label} style={[styles.item, i > 0 && styles.divider]}>
+          <View key={fact.label} style={[styles.item, inline && styles.inlineItem, i > 0 && styles.divider]}>
             {content}
           </View>
         );
@@ -95,6 +95,10 @@ const useStyles = makeStyles((t) => ({
   },
   inlineLabel: {
     ...typography.label,
+  },
+  // Inuti erbjudanderaden (brief 114): högerkanten linjerar med prisets (spacing.md).
+  inlineItem: {
+    paddingRight: spacing.md,
   },
   value: {
     ...typography.body,

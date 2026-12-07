@@ -5,7 +5,7 @@
 // - Storlekar och färger kommer från varianterna.
 // - Nya erbjudanden ligger per variant i databasen; här grupperas de per säljare
 //   till ett erbjudande (lägsta pris, bästa lager), som Produktdetalj visar i dag.
-// - Pris i ören → kronor. Lagret low/out → few_left/out_of_stock.
+// - Pris i ören → kronor. Lagret low/out → few_left/out_of_stock; null (källan anger inget, brief 114) → inget.
 // - Nyhet räknas fram: först sedd inom 30 dagar.
 import { sortSizeKeys, type SizeFacet } from '../sizes';
 import type {
@@ -61,7 +61,8 @@ export type OfferRow = {
   price_mode: 'fixed' | 'auction';
   price_minor: number;
   original_price_minor: number | null;
-  stock: 'in_stock' | 'low' | 'out';
+  /** Null: källan anger inget lager (brief 114). */
+  stock: 'in_stock' | 'low' | 'out' | null;
   shipping: string | null;
   status: 'active' | 'expired' | 'error';
   seller: { slug: string } | null;
@@ -208,8 +209,19 @@ function sizeKeys(variants: ProductRow['variants'], facet: SizeFacet): string[] 
 
 const distinct = <T,>(values: (T | null)[]) => [...new Set(values.filter((v): v is T => v !== null))];
 
-const STOCK: Record<OfferRow['stock'], OfferStock> = { in_stock: 'in_stock', low: 'few_left', out: 'out_of_stock' };
-const STOCK_RANK: Record<OfferStock, number> = { in_stock: 0, few_left: 1, out_of_stock: 2 };
+const STOCK: Record<NonNullable<OfferRow['stock']>, OfferStock> = { in_stock: 'in_stock', low: 'few_left', out: 'out_of_stock' };
+
+/**
+ * Erbjudandets lager över varianterna (brief 114), försiktigt så att knapphet
+ * aldrig hittas på: I lager om någon variant är det; annars okänt om någon
+ * variant saknar uppgift; annars Få kvar om någon har det; annars Slut.
+ */
+export function groupStock(stocks: readonly (OfferRow['stock'])[]): OfferStock | undefined {
+  if (stocks.includes('in_stock')) return 'in_stock';
+  if (stocks.includes(null)) return undefined;
+  if (stocks.includes('low')) return 'few_left';
+  return stocks.length ? 'out_of_stock' : undefined;
+}
 
 /** Kategori i trädet → appens category + type (typ bara där den finns). */
 function categoryOf(ref: CategoryRef): { category: ProductCategory; type?: FurnitureType } {
@@ -281,16 +293,16 @@ export function toOffers(productSlug: string, rows: OfferRow[]): Offer[] {
   return [...groups.entries()]
     .map(([id, group]) => {
       const cheapest = [...group].sort((a, b) => a.price_minor - b.price_minor)[0];
-      const stock = group.map((g) => STOCK[g.stock]).sort((a, b) => STOCK_RANK[a] - STOCK_RANK[b])[0];
+      const stock = groupStock(group.map((g) => g.stock));
       const offer: Offer = {
         id,
         productId: productSlug,
         retailerId: cheapest.seller!.slug,
         price: cheapest.price_minor / 100,
         condition: cheapest.condition_type,
-        stock,
         shipping: cheapest.shipping ?? '',
       };
+      if (stock) offer.stock = stock;
       // Inläst erbjudande: klicket går via det billigaste erbjudandets id (brief 103).
       if (cheapest.source_id) {
         offer.external = true;

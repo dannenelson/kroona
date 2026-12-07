@@ -25,6 +25,7 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.120.0";
 // Omskalning av tumnaglar för källor utan storleksparameter (brief 97), ren WASM.
 import { Image } from "https://deno.land/x/imagescript@1.3.0/mod.ts";
+import { stockFrom } from "./stock.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -326,6 +327,8 @@ function normalize(row: Row, categoryId: string, useSuffix: boolean) {
     original_price_minor: minor(row.product_price_old),
     currency: row.currency || "SEK",
     shipping: shipping(row.delivery_cost),
+    // Lagret bara som filen anger det (brief 114); tomt = okänt.
+    stock: stockFrom(row) ?? "",
     url: row.aw_deep_link,
     merchant_url: row.merchant_deep_link ?? "",
     color: row.colour ?? "",

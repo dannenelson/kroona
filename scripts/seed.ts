@@ -111,7 +111,7 @@ async function ensureUser(client: SupabaseClient, email: string): Promise<string
   return data.user.id;
 }
 
-const STOCK: Record<Offer['stock'], string> = { in_stock: 'in_stock', few_left: 'low', out_of_stock: 'out' };
+const STOCK: Record<NonNullable<Offer['stock']>, string> = { in_stock: 'in_stock', few_left: 'low', out_of_stock: 'out' };
 const LETTER_SIZES = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL'];
 
 /** Variant per kombination av storlek och färg; standard (null, null) utan någon av dem. */
@@ -441,7 +441,7 @@ async function main() {
       price_minor: Math.round(o.price * 100),
       original_price_minor: o.originalPrice !== undefined ? Math.round(o.originalPrice * 100) : null,
       currency: 'SEK',
-      stock: STOCK[o.stock],
+      stock: o.stock ? STOCK[o.stock] : null,
       shipping: o.shipping,
       url: o.url,
       last_seen_at: new Date(now).toISOString(),

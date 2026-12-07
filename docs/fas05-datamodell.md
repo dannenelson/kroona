@@ -166,11 +166,11 @@ Kopplingen mellan en produkt och en säljare: var och hur varan kan köpas.
 | tjänstens egen skicktext | Det som tjänsten själv skriver (t.ex. Vinted "Mycket bra"). Visas i appen när det finns och översätts till A–F. Översättningen per tjänst ställs in när den första riktiga tjänsten ansluts | 0.5 (fältet), översättningstabeller Fas 1 |
 | prisläge | `fast` · `auktion` (bara begagnat) | 0.5 |
 | pris, valuta | Lagras i ören | 0.5 |
-| lager | `i lager` · `få kvar` · `slut` | 0.5 |
 | frakt | Text, som i dag | 0.5 |
 | länk | Säljarens produktsida. Appen länkar aldrig dit direkt, utan via Kroonas redirect (1c) | 0.5 |
 | senast sedd i källan | Om erbjudandet försvinner ur filen markeras det som utgånget, det raderas inte | 0.5 |
 | status | `aktiv` · `utgången` · `fel` (felet syns för handlaren i portalen, Fas 1) | 0.5 |
+| lager | `i lager` · `få kvar` · `slut`, eller tomt när källan inte anger något (brief 114). Bara från källan: antal (`stock_quantity`, `number_available`; få kvar vid högst 3), status (`stock_status`) eller ja/nej (`in_stock`). Härleds aldrig. | 0.5 |
 
 **Källa** — *0.5 (bara typen direkt)*
 En produktfil eller annan väg in för en organisation. Hur inläsning, ägarskap per fält och konflikter fungerar beskrivs i 1b.

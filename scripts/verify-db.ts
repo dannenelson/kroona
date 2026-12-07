@@ -17,6 +17,7 @@ import { checkFieldSources } from './verify-fields';
 import { checkSizeFacets, checkSizes } from './verify-sizes';
 import { checkUnavailable } from './verify-unavailable';
 import { checkBrandPages } from './verify-brands';
+import { checkStock } from './verify-stock';
 import { resetTestGuest, testGuest } from './lib/test-guest';
 
 /**
@@ -558,6 +559,10 @@ async function main() {
     // --- Varumärkessidor (brief 112) -------------------------------------------------
     console.log('\nVarumärkessidor (brief 112)');
     await checkBrandPages(pg, report);
+
+    // --- Lager bara från källan (brief 114) ------------------------------------------
+    console.log('\nLager bara från källan (brief 114)');
+    await checkStock(pg, report);
 
     // --- Constraints (i en transaktion som rullas tillbaka) ------------------
     console.log('\nConstraints');

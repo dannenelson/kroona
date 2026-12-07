@@ -126,7 +126,8 @@ export interface Offer {
   conditionNote?: string;
   /** Bara begagnat. */
   pricing?: OfferPricing;
-  stock: OfferStock;
+  /** Bara som källan anger det (brief 114); saknas = okänt, och appen säger inget om lagret. */
+  stock?: OfferStock;
   /** DUMMYDATA (brief 77): ordinarie pris, finns bara när erbjudandet är nedsatt.
    *  Ersätts av riktig erbjudandedata i Fas 0.5. */
   originalPrice?: number;
