@@ -43,6 +43,8 @@ export type ColorRoles = {
   sep: string;
   /** Bakgrund bakom bilder innan de laddat. */
   placeholder: string;
+  /** Shimmerns band över skelettets block (brief 107): bara något ljusare än `placeholder`. */
+  placeholderShimmer: string;
   /** §0 `text`. Används också som yta för vald (inverterad) state. */
   textPrimary: string;
   /** §0 `mute`: sekundär text, ej vald flik. */
@@ -82,6 +84,7 @@ export const darkColors: ColorRoles = {
   border: 'rgba(255,255,255,0.10)',
   sep: 'rgba(255,255,255,0.07)',
   placeholder: raw.ink800,
+  placeholderShimmer: 'rgba(255,255,255,0.05)',
   textPrimary: raw.paper50,
   textSecondary: raw.grey500,
   textTertiary: raw.grey500,
@@ -108,6 +111,7 @@ export const lightColors: ColorRoles = {
   border: 'rgba(21,23,27,0.10)',
   sep: 'rgba(21,23,27,0.07)',
   placeholder: raw.paper150,
+  placeholderShimmer: 'rgba(255,255,255,0.55)',
   textPrimary: raw.ink900,
   textSecondary: raw.slate500,
   textTertiary: raw.slate500,

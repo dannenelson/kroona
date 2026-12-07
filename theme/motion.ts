@@ -128,6 +128,12 @@ export const motion = {
   menuOffset: 12,
   /** Stängning utan fjäder (reduce motion, och bakgrundens toning). */
   menuFadeDuration: 180,
+  /** Shimmer på skelettets block (brief 107): ett ljusare diagonalt band sveper
+   *  över skärmen på `sweep` ms, paus `pause` ms, upprepas. Samma fas för alla
+   *  block (bandet räknas i skärmkoordinater). `angle` är bandets lutning (grader),
+   *  `band` dess bredd (px). Minska rörelse: ingen svepning, blocken pulserar i
+   *  opacitet ned till `pulseMinOpacity` och tillbaka, `pulse` ms per halva. */
+  shimmer: { sweep: 1400, pause: 600, angle: 20, band: 140, pulse: 1100, pulseMinOpacity: 0.6 },
   /** Sökläget (brief 53) tonar in och ut över skärmen man kom från. */
   searchFade: { open: { duration: 200 }, close: { duration: 180 } },
 } as const;
