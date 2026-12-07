@@ -177,9 +177,9 @@ Fälttabellerna, matchningsreglerna, testdatan och skärmlistorna. De ligger i `
 
 ### F1. Princip (Daniel, 2026-11-30)
 
-1. **Två nivåer i UI.** Kategorikort, sedan Kategorivy. Inga djupare menyer.
+1. **Två nivåer i UI.** Kategorikort → Kategorivy (nivå 1, med nivå 2 som bildkort) → Kategorivy (nivå 2, med nivå 3 som snabbval). Inga djupare menyer. Text-flikar används inte för nivåer (beslut Daniel 2026-12-07, brief 108).
 2. **Valfritt djup i data.** Kategoritabellen är redan ett träd där varje kategori har en förälder (`fas05-datamodell.md`), så fler nivåer kan läggas till utan migrering.
-3. **Nivå 3 visas som pillar i Kategorivyn** (t.ex. Ytterkläder › Dunjackor, Parkas, Regnjackor). Pillarna visas bara om de ger träffar, som i dag.
+3. **Nivå 3 visas som pillar (snabbval) i Kategorivyn för nivå 2** (t.ex. Ytterkläder › Dunjackor, Parkas, Regnjackor). Pillarna visas bara om de ger träffar, som i dag. Nivå 2 visas som bildkort i nivå 1:s Kategorivy (brief 108).
 4. **En underkategori läggs till när katalogen bär den.** Tumregel runt 50 produkter. Exakt gräns sätts när det finns riktig data.
 5. **Kön och ålder är filter, inte grenar.** Samma som PriceRunner.
 6. **Rum täcks av Områden**, inte av kategoriträdet.

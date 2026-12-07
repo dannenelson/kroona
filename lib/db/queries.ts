@@ -248,6 +248,22 @@ export async function fetchCategory(slug: string): Promise<{ id: string; name: s
   return row ? { id: row.slug, name: row.name } : null;
 }
 
+/** En underkategori: slug, namn och egen bild (null om kategorin saknar bild). */
+export type CategoryChild = { id: string; name: string; image: string | null };
+
+/**
+ * Kategorins barn i nästa nivå, i datans ordning (Kategorivyns kortrad, brief 108).
+ * Tom lista om kategorin saknar barn eller inte finns.
+ */
+export async function fetchCategoryChildren(slug: string): Promise<CategoryChild[]> {
+  const parent = must(await supabase.from('categories').select('id').eq('slug', slug).maybeSingle()) as { id: string } | null;
+  if (!parent) return [];
+  const rows = must(
+    await supabase.from('categories').select('slug, name, image_url').eq('parent_id', parent.id).order('position'),
+  ) as { slug: string; name: string; image_url: string | null }[];
+  return rows.map((r) => ({ id: r.slug, name: r.name, image: r.image_url }));
+}
+
 /** SVG-text för en logotyp (ritas med SvgXml; filens egna färger). */
 export async function fetchSvg(url: string): Promise<string> {
   const res = await fetch(url);

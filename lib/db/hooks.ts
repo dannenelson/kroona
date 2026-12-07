@@ -12,6 +12,7 @@ import {
   fetchAreas,
   fetchCategory,
   fetchCategoryCards,
+  fetchCategoryChildren,
   fetchCollections,
   fetchPeople,
   fetchProducts,
@@ -41,6 +42,7 @@ export const queryKeys = {
   people: ['people'] as const,
   categoryCards: ['categoryCards'] as const,
   category: (slug: string) => ['category', slug] as const,
+  categoryChildren: (slug: string) => ['categoryChildren', slug] as const,
   svg: (url: string) => ['svg', url] as const,
 };
 
@@ -154,6 +156,15 @@ export function useCategoryCardList() {
 /** En kategori på valfri nivå (brief 94). */
 export function useCategory(slug: string | undefined, enabled = true) {
   return useQuery({ queryKey: queryKeys.category(slug ?? ''), queryFn: () => fetchCategory(slug!), enabled: !!slug && enabled });
+}
+
+/** Kategorins barn i nästa nivå, i datans ordning (brief 108). */
+export function useCategoryChildren(slug: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.categoryChildren(slug ?? ''),
+    queryFn: () => fetchCategoryChildren(slug!),
+    enabled: !!slug && enabled,
+  });
 }
 
 /** SVG-text för en logotyp; cachas som övriga frågor. */

@@ -231,6 +231,8 @@ export const findCards = {
 export const filterList = {
   /** Skärmens innehåll → filterrad (24 sedan brief 79, var 16). */
   rowTop: spacing.xl,
+  /** Kategorivyns kortrad med underkategorier → filterrad (brief 108). */
+  cardsToRow: spacing.xl,
   /** Filterrad → resultatrad (8 sedan brief 79, var 4). */
   rowToResult: spacing.sm,
   /** Resultatrad → grid. */

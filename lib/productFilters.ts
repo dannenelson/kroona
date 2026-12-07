@@ -451,11 +451,13 @@ export type CategoryLevel = 'gender' | 'type' | 'category';
 /**
  * Snabbvalen (wireframes.md §10): i Kategorivy först nivå 3, sedan Begagnat,
  * Nedsatt och I lager, och utanför Kategorivy de vanligaste märkena (högst fyra,
- * `topBrands` i den ordningen). Vilka som visas avgör keepPicks.
+ * `topBrands` i den ordningen). Kategorivy med underkategorier som kort
+ * (`brandPicks`, brief 108) har märkena i stället för nivå 3. Vilka som visas
+ * avgör keepPicks.
  */
 export function pickCandidates(
   screen: FilterScreen,
-  opts: { level?: CategoryLevel; hideBrands?: boolean; topBrands?: readonly string[] } = {},
+  opts: { level?: CategoryLevel; hideBrands?: boolean; topBrands?: readonly string[]; brandPicks?: boolean } = {},
 ): QuickPick[] {
   const picks: QuickPick[] = [];
   if (screen === 'category' && opts.level) {
@@ -468,7 +470,7 @@ export function pickCandidates(
     }
   }
   picks.push(USED_PICK, SALE_PICK, STOCK_PICK);
-  if (screen !== 'category' && !opts.hideBrands) {
+  if ((screen !== 'category' || opts.brandPicks) && !opts.hideBrands) {
     (opts.topBrands ?? []).slice(0, 4).forEach((brand) => picks.push(listPick('brands', brand, brand)));
   }
   return picks;

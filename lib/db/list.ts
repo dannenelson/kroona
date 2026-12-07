@@ -188,6 +188,26 @@ export function useListTotals(selections: readonly ListSelection[], enabled = tr
 }
 
 /**
+ * Antal produkter och första kortet (Rekommenderat, katalogens ordning) i
+ * flera urval utan filter: Kategorivyns kortrad (brief 108) visar bara
+ * underkategorier med produkter, och första produktens bild när kategorin
+ * saknar egen. `undefined` för ett urval medan det hämtas.
+ */
+export function useListPreviews(
+  selections: readonly ListSelection[],
+  enabled = true,
+): ({ total: number; first?: CardItem } | undefined)[] {
+  return useQueries({
+    queries: selections.map((selection) => ({
+      queryKey: [...listKeys.list(selection, EMPTY_FILTER_STATE, 'recommended'), 'preview'],
+      queryFn: () => fetchListPage(selection, EMPTY_FILTER_STATE, 'recommended', 0, 1),
+      enabled,
+    })),
+    combine: (results) => results.map((r) => (r.data ? { total: r.data.total, first: r.data.items[0] } : undefined)),
+  });
+}
+
+/**
  * Namn och bild för en produkt som redan finns i någon hämtad lista (kort,
  * produktfrågor), utan att hämta något. Till snackbarer och "Spara i …".
  */

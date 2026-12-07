@@ -184,21 +184,30 @@ export function ShelfPlaceholder({
   card = editorialCard.portraitSmall,
   count = 3,
   round = false,
+  title = true,
+  gap = spacing.gutter,
+  cardRadius = radius.card,
   style,
 }: {
   card?: { width: number; height: number };
   count?: number;
   /** Runda kort (cirklarna i "Fler i din stil"). */
   round?: boolean;
+  /** Rubrikraden (utan: bara korten, t.ex. Kategorivyns kortrad, brief 108). */
+  title?: boolean;
+  /** Avstånd mellan korten. */
+  gap?: number;
+  /** Kortens radie. */
+  cardRadius?: number;
   style?: StyleProp<ViewStyle>;
 }) {
   const styles = useStyles();
   return (
     <View style={[styles.shelf, style]} accessibilityLabel="Laddar" accessible>
-      <SkeletonBlock style={[styles.titleLine, styles.shelfTitle]} />
-      <View style={styles.shelfRow}>
+      {title ? <SkeletonBlock style={[styles.titleLine, styles.shelfTitle]} /> : null}
+      <View style={[styles.shelfRow, { gap }]}>
         {Array.from({ length: count }, (_, i) => (
-          <SkeletonBlock key={i} style={{ width: card.width, height: card.height, borderRadius: round ? radius.full : radius.card }} />
+          <SkeletonBlock key={i} style={{ width: card.width, height: card.height, borderRadius: round ? radius.full : cardRadius }} />
         ))}
       </View>
     </View>

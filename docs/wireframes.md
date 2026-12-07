@@ -108,7 +108,7 @@ Varumärkesidentitet täcks av Partnerdetalj.
 1. Rubrik "Hitta", fältet **"Ställ en fråga eller sök"** och hjälpraden (→ Sökläget: "Fråga om …" först, sedan "Sök efter …" (brief 81), förslag, senaste sökningar; fältet har `find`)
 2. **Idéer för dig** (idékort → Sökresultat), Visa fler → Idéer
 3. **Tidigare:** de 3 senaste dialogerna och sökningarna (ikon `stars`/`search`, "Dialog · Idag"), Visa fler → **Arkiv**
-4. **Kategorier:** fyra kort 109 × 150 (Kläder, Möbler, Elektronik, Begagnat) i en rad som rullar i sidled, Visa fler → **Alla kategorier** (3-kolumnsgrid, A–Ö)
+4. **Kategorier:** fyra kort 109 × 150 (Kläder, Möbler, Elektronik, Begagnat) i en rad som rullar i sidled, Visa fler → **Alla kategorier** (3-kolumnsgrid, A–Ö). Kortet öppnar Kategorivyn, som visar nivå 2 som bildkort (brief 108, §10 Per skärm).
 5. **Områden och stilar:** 2-kolumnsgrid, Visa fler → Alla områden
 
 **Dialog** (egen skärm): toppen "Fråga AI" med avgränsningen som undertext (brief 81, tidigare pill), startförslag efter kategorins grupp (brief 107: Mode, Hem & inredning, annars allmänna; `data/dialogStarters.ts`), produktkorten som en horisontell hylla under AI:ns bubbla med Hems mindre kort (brief 107, tidigare två kolumner). Fältet "Ställ en fråga" i AskBar-stil med avstängd mikrofon och skicka-knappen inne i fältet. Skriver-indikator med tre hoppande punkter som byts mot svaret i samma bubbla; svaret visar fet text och punktlistor. **Skroll (brief 82):** den skickade frågan hamnar överst och listan står still medan svaret kommer; sparad dialog öppnas med senaste frågan överst; tangentbordet stängs när man skickar. Sparas lokalt när den fått ett svar och kan återupptas med hela historiken.
@@ -207,7 +207,7 @@ Helskärms-Sheet, rubrik "Filter", X till höger (stänger utan att ändra någo
 - Sökresultat från ett **idékort** har ingen dialog: idéns filter (t.ex. ny, maxpris, material) visas som vanliga valda filter och går att ändra.
 
 ### Per skärm
-- **Kategorivy:** pillen **"Fråga AI"** (`stars`, 36 hög) står till höger om rubriken på samma rad (brief 78); rubriken radbryter före den. Filterraden kommer direkt under rubriken (nivå 3 blir snabbval).
+- **Kategorivy:** pillen **"Fråga AI"** (`stars`, 36 hög) står till höger om rubriken på samma rad (brief 78); rubriken radbryter före den. Filterraden kommer direkt under rubriken (nivå 3 blir snabbval). **Med underkategorier (brief 108):** har kategorin barn i nästa nivå med produkter ligger en rad bildkort (samma som Hittas kategorikort, 109 × 150) mellan rubriken och filterraden; ett kort öppnar underkategorins Kategorivy. Listan visar alla produkter i kategorin, och snabbvalen är Begagnat, Nedsatt, I lager och de vanligaste märkena (inte nivå 3). Utan sådana barn: ingen kortrad, nivå 3 som snabbval först (ärvd från närmaste överordnade kategori som har en). Text-flikar används inte för nivåer.
 - **Sökresultat:** filterraden ersätter Alla / Nytt / Begagnat. Begagnat blir snabbval, Nytt (nyheter) blir sorteringen Nyast. Bannern ligger kvar.
 - **Områdesdetalj:** under beskrivning och Följ.
 - **Samlingsdetalj:** filterraden ersätter text-flikarna (Alla, kategorier, stilar, Nytt; kategori och stil finns i sheeten) och kommer direkt under hero; ingen rubrik "Produkter · N" (brief 78). Inget filter i redigeringsläget. Varumärke och Butik visas inte när samlingen är ett företags.

@@ -46,6 +46,8 @@ export type ProductFiltersOptions = {
   screen: FilterScreen;
   /** Kategorivy: vad nivå 3 är (kön, typ eller kategori). */
   level?: CategoryLevel;
+  /** Kategorivy med underkategorier som kort (brief 108): de vanligaste märkena som snabbval. */
+  brandPicks?: boolean;
   /** Varumärke och Butik visas inte (Partnerdetalj och företagets samlingar). */
   hideBrandAndStore?: boolean;
   /** Egen lista: erbjudandena filtren räknar på. `undefined` medan de hämtas. */
@@ -202,9 +204,10 @@ export function useListFilters(selection: ListSelection, options: ProductFilters
       level: options.level,
       hideBrands: options.hideBrandAndStore,
       topBrands: data.picks.brands.map((b) => b.brand),
+      brandPicks: options.brandPicks,
     });
     return keepPicks(candidates, state, (pick) => pickCount(pick, data.picks), data.picks.baseTotal);
-  }, [facets.data, options.screen, options.level, options.hideBrandAndStore, state]);
+  }, [facets.data, options.screen, options.level, options.hideBrandAndStore, options.brandPicks, state]);
   const source = useMemo<Source>(() => ({ kind: 'db', selection }), [selection]);
   return {
     items: list.items ?? NO_ITEMS,
