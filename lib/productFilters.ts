@@ -1,6 +1,7 @@
 // Delade produktfilter (brief 59): Följers pillar (Alla, Kläder, Möbler,
 // Begagnat och följda områden). Skrivna för att kunna återanvändas av Hems
 // pillar senare (de rörs inte än). Rena funktioner, all data som argument.
+import { dimensionLabel, sizeLabel, sortSizeKeys } from './sizes';
 import type { Area, IdeaFilter, Offer, OfferConditionGrade, Retailer } from '../types/catalog';
 import type { ClothingGender, FurnitureType, Product, ProductCategory, ProductStyle } from '../types/product';
 import { COLOR_ORDER } from '../data/colors';
@@ -56,7 +57,10 @@ export interface ProductFilterState {
   priceMax?: number;
   inStock: boolean;
   onSale: boolean;
+  /** Storlek (kläder, skor, One size): normaliserade nycklar, brief 109. */
   sizes: string[];
+  /** Mått i cm (B×L och diameter): normaliserade nycklar, brief 109. */
+  dimensions: string[];
   colors: string[];
   /** Materialgrupper (MATERIAL_GROUPS), inte fritexten i facts.material. */
   materials: string[];
@@ -78,6 +82,7 @@ export const EMPTY_FILTER_STATE: ProductFilterState = {
   inStock: false,
   onSale: false,
   sizes: [],
+  dimensions: [],
   colors: [],
   materials: [],
   brands: [],
@@ -114,7 +119,7 @@ export function sortOptions(screen: FilterScreen, ownList = false): { key: SortK
 export type FilterScreen = 'category' | 'search' | 'area' | 'collection' | 'partner';
 
 /** Fasetter med listvärden (flerval). Ordningen per kategori sätts i availableFacets. */
-export type ListFacet = 'sizes' | 'colors' | 'genders' | 'materials' | 'brands' | 'retailers' | 'styles';
+export type ListFacet = 'sizes' | 'dimensions' | 'colors' | 'genders' | 'materials' | 'brands' | 'retailers' | 'styles';
 
 /**
  * Materialgrupper för filtret: fritexten i facts.material ("Ull och alpacka")
@@ -145,7 +150,6 @@ export const TYPE_LABEL: Record<FurnitureType, string> = {
   teknik: 'Teknik',
 };
 
-const LETTER_SIZES = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL'];
 const STYLE_ORDER: ProductStyle[] = ['Minimalistisk', 'Skandinavisk', 'Urban', 'Vintage', 'Sportig', 'Lyxig'];
 const GENDER_ORDER: ClothingGender[] = ['dam', 'herr', 'unisex'];
 
@@ -159,6 +163,8 @@ function facetValues(product: Product, facet: ListFacet, offers: readonly Offer[
   switch (facet) {
     case 'sizes':
       return product.sizes ?? [];
+    case 'dimensions':
+      return product.dimensions ?? [];
     case 'colors':
       return product.colors ?? [];
     case 'genders':
@@ -235,7 +241,7 @@ function matchesState(product: Product, state: ProductFilterState, offers: reado
   if (state.minIndex !== undefined && (product.sustainabilityScore ?? 0) < state.minIndex) return false;
   if (state.types.length && (!product.type || !state.types.includes(product.type))) return false;
   if (state.categories.length && !state.categories.includes(product.category)) return false;
-  const facets: ListFacet[] = ['sizes', 'colors', 'genders', 'materials', 'brands', 'styles'];
+  const facets: ListFacet[] = ['sizes', 'dimensions', 'colors', 'genders', 'materials', 'brands', 'styles'];
   return facets.every((f) => intersects(state[f] as string[], facetValues(product, f, offers)));
 }
 
@@ -277,11 +283,16 @@ export function sortProducts(
   return keyed.map((k) => k.p);
 }
 
-/** Ett värde i en fasett: nyckel, etikett och antal träffar (övriga val oförändrade). */
-export type FacetValue = { value: string; label: string; count: number };
+/**
+ * Ett värde i en fasett: nyckel, etikett och antal träffar (övriga val
+ * oförändrade). `total`: antal i listan utan filter (Mått visar de vanligaste).
+ */
+export type FacetValue = { value: string; label: string; count: number; total?: number };
 
 export function facetLabel(facet: ListFacet, value: string, retailers: readonly Retailer[]): string {
   if (facet === 'genders') return GENDER_LABEL[value as ClothingGender] ?? value;
+  if (facet === 'sizes') return sizeLabel(value);
+  if (facet === 'dimensions') return dimensionLabel(value);
   if (facet === 'retailers') return retailers.find((r) => r.id === value)?.name ?? value;
   return value;
 }
@@ -289,11 +300,10 @@ export function facetLabel(facet: ListFacet, value: string, retailers: readonly 
 export function sortFacetValues(facet: ListFacet, values: string[], counts: Map<string, number>): string[] {
   const byIndex = (order: readonly string[]) => (a: string, b: string) => order.indexOf(a) - order.indexOf(b);
   switch (facet) {
-    case 'sizes': {
-      const letters = values.filter((v) => LETTER_SIZES.includes(v)).sort(byIndex(LETTER_SIZES));
-      const numbers = values.filter((v) => !LETTER_SIZES.includes(v)).sort((a, b) => Number(a) - Number(b));
-      return [...letters, ...numbers];
-    }
+    case 'sizes':
+    case 'dimensions':
+      // Storleksordning (brief 109): XS → XXL, skor stigande, One size sist; mått efter yta.
+      return sortSizeKeys(facet, values);
     case 'colors':
       return values.sort(byIndex(COLOR_ORDER));
     case 'materials':
@@ -334,6 +344,7 @@ export function facetValueCounts(
       value,
       label: facetLabel(facet, value, retailers),
       count: countFor(products, { ...state, [facet]: [value] }, offers),
+      total: totals.get(value) ?? 0,
     }))
     .filter((v) => v.count > 0 || selected.includes(v.value));
 }
@@ -363,11 +374,11 @@ export type FacetAvailability = {
   priceBounds: { min: number; max: number };
 };
 
-/** Listfasetternas ordning: mode först Storlek, Färg och Kön; hem först Material och Färg. */
+/** Listfasetternas ordning: mode först Storlek, Färg och Kön; hem först Material, Färg och Mått. Storlek alltid före Mått (brief 109). */
 export function facetOrder(fashion: boolean): ListFacet[] {
   return fashion
-    ? ['sizes', 'colors', 'genders', 'materials', 'brands', 'retailers', 'styles']
-    : ['materials', 'colors', 'brands', 'retailers', 'styles', 'sizes', 'genders'];
+    ? ['sizes', 'dimensions', 'colors', 'genders', 'materials', 'brands', 'retailers', 'styles']
+    : ['materials', 'colors', 'sizes', 'dimensions', 'brands', 'retailers', 'styles', 'genders'];
 }
 
 /**
@@ -548,7 +559,8 @@ export function selectedFilters(state: ProductFilterState, retailers: readonly R
   }
   if (state.onSale) out.push({ key: 'onSale', label: 'Nedsatt', remove: (s) => ({ ...s, onSale: false }) });
   if (state.inStock) out.push({ key: 'inStock', label: 'I lager', remove: (s) => ({ ...s, inStock: false }) });
-  list('sizes', (v) => v);
+  list('sizes', (v) => `Storlek ${sizeLabel(v)}`);
+  list('dimensions', (v) => `${dimensionLabel(v)} cm`);
   list('colors', (v) => v);
   list('materials', (v) => v);
   list('brands', (v) => v);
@@ -597,7 +609,7 @@ export function parseFilterState(json: string): ProductFilterState {
   out.grades = strings(r.grades).filter((g): g is OfferConditionGrade =>
     VISIBLE_CONDITION_GRADES.includes(g as OfferConditionGrade),
   );
-  for (const key of ['sizes', 'colors', 'materials', 'brands', 'retailers', 'styles', 'genders', 'types', 'categories'] as const) {
+  for (const key of ['sizes', 'dimensions', 'colors', 'materials', 'brands', 'retailers', 'styles', 'genders', 'types', 'categories'] as const) {
     (out as unknown as Record<string, unknown>)[key] = strings(r[key]);
   }
   if (typeof r.priceMin === 'number') out.priceMin = r.priceMin;

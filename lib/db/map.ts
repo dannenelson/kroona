@@ -7,6 +7,7 @@
 //   till ett erbjudande (lägsta pris, bästa lager), som Produktdetalj visar i dag.
 // - Pris i ören → kronor. Lagret low/out → few_left/out_of_stock.
 // - Nyhet räknas fram: först sedd inom 30 dagar.
+import { sortSizeKeys, type SizeFacet } from '../sizes';
 import type {
   Area,
   Collection,
@@ -84,7 +85,7 @@ export type ProductRow = {
   category: CategoryRef;
   style: { name: string } | null;
   images: { url: string; thumb_url: string | null; position: number; aspect_ratio: number | null }[];
-  variants: { size: string | null; color: string | null }[];
+  variants: { size_kind: string | null; size_key: string | null; color: string | null }[];
   certifications: { certification: { name: string } | null }[];
   offers: OfferRow[];
 };
@@ -100,7 +101,7 @@ export const PRODUCT_SELECT = `slug, name, first_seen_at, initial_load, is_featu
   category:categories!inner(slug, parent:parent_id(slug, parent:parent_id(slug))),
   style:styles(name),
   images:product_images(url, thumb_url, position, aspect_ratio),
-  variants(size, color),
+  variants(size_kind, size_key, color),
   certifications:product_certifications(certification:certifications(name)),
   offers(${OFFER_SELECT})`;
 
@@ -199,11 +200,10 @@ export function byCatalogOrder(
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
 
-const LETTER_SIZES = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL'];
-function sortSizes(sizes: string[]): string[] {
-  const letters = sizes.filter((s) => LETTER_SIZES.includes(s)).sort((a, b) => LETTER_SIZES.indexOf(a) - LETTER_SIZES.indexOf(b));
-  const numbers = sizes.filter((s) => !LETTER_SIZES.includes(s)).sort((a, b) => Number(a) - Number(b));
-  return [...letters, ...numbers];
+/** Varianternas tolkade storlekar (brief 109): Storlek och Mått var för sig, i storleksordning. */
+function sizeKeys(variants: ProductRow['variants'], facet: SizeFacet): string[] {
+  const kinds = facet === 'sizes' ? ['apparel', 'shoe', 'one_size'] : ['dimension', 'diameter'];
+  return sortSizeKeys(facet, distinct(variants.filter((v) => v.size_kind && kinds.includes(v.size_kind)).map((v) => v.size_key)));
 }
 
 const distinct = <T,>(values: (T | null)[]) => [...new Set(values.filter((v): v is T => v !== null))];
@@ -224,7 +224,8 @@ function categoryOf(ref: CategoryRef): { category: ProductCategory; type?: Furni
 export function toCatalogProduct(row: ProductRow, now = Date.now()): CatalogProduct {
   const images = [...row.images].sort((a, b) => a.position - b.position);
   const { category, type } = categoryOf(row.category);
-  const sizes = sortSizes(distinct(row.variants.map((v) => v.size)));
+  const sizes = sizeKeys(row.variants, 'sizes');
+  const dimensions = sizeKeys(row.variants, 'dimensions');
   const colors = distinct(row.variants.map((v) => v.color)).sort((a, b) => COLOR_ORDER.indexOf(a) - COLOR_ORDER.indexOf(b));
   const certification = row.certifications.find((c) => c.certification)?.certification?.name;
   const facts =
@@ -258,6 +259,7 @@ export function toCatalogProduct(row: ProductRow, now = Date.now()): CatalogProd
   if (type) product.type = type;
   if (facts) product.facts = facts;
   if (sizes.length) product.sizes = sizes;
+  if (dimensions.length) product.dimensions = dimensions;
   if (colors.length) product.colors = colors;
   return product;
 }

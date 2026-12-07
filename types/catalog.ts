@@ -51,7 +51,10 @@ export interface CatalogProduct {
   facts?: ProductFacts;
   /** DUMMYDATA (brief 77): storlekar som finns. Kläder XS–XL, skor EU-storlekar, möbler inga.
    *  Ersätts av varianter i Fas 0.5. */
+  /** Storlek (kläder, skor, One size), normaliserade nycklar i storleksordning (brief 109). */
   sizes?: string[];
+  /** Mått i cm (B×L, diameter), normaliserade nycklar i storleksordning (brief 109). */
+  dimensions?: string[];
   /** DUMMYDATA (brief 77): färger med svenska namn (nycklar i data/colors.ts).
    *  Ersätts av varianter i Fas 0.5. */
   colors?: string[];

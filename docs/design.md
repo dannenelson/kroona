@@ -306,9 +306,12 @@ Skärmarna i `wireframes.md` §10, komponenterna i `designsystem.md` §26. Alla 
 | `filterSheet.chip` | Pill 34, `gap` 8, radbryts |
 | `filterSheet.swatch` | 20, 1 px `border` |
 | `filterSheet.showAllAfter` | 5 värden |
+| `filterSheet.dimensionsTop` | Mått: de 8 vanligaste som pillar (brief 109) |
 | `rangeSlider` | spår 4 (`surfaceRaised`), spann `textPrimary`, handtag 28 (`textPrimary`, skugga `glassButton`), träffyta 44, steg 100 kr |
 
 **I koden (brief 77):** `filterList` i `theme/spacing.ts`: `rowTop` 24, `rowToResult` 8 (brief 79), `resultToGrid` 8, `countBadge` 18 (`countBadgeGap` 6, `countBadgePadding` 5 vid två siffror), `resultBarHeight` 44, `icon` 16, `smallIcon` 14, `sheetRow` 44, `swatch` 20 (`swatchBorder` 1), `showAllAfter` 5, `sliderTrack` 4, `sliderThumb` 28, `priceStep` 100. Sorteringen och vyväljaren står med `spacing.md` emellan. Sektioner i sheeten: `spacing.md` till värdena, `spacing.xl` + `sep` mellan. Färgprovens hex ligger i `data/colors.ts` (innehåll, inte UI-färg).
+
+**Storlek och Mått (brief 109, designpunkt 5):** två filter som aldrig blandas. **Storlek** (kläder, skor, One size) som pillar i ordningen XXS → XXXL, skostorlekar stigande, One size sist; vald pill "Storlek M". **Mått (cm)** (B×L och diameter, exakta mått, inga grupper eller reglage) som pillar "160 × 230" och runda "Ø 200", sorterade efter yta och sedan bredd; de åtta vanligaste i listan visas (i storleksordning, och valda alltid), resten bakom "Visa alla (N)" (`filterList.dimensionsTop`); vald pill "160 × 230 cm". Ett filter visas vid minst två värden; Storlek står alltid före Mått (hem: Material, Färg, Storlek, Mått …). Tolkningen sker i databasen (`variants.size_kind`, `size_key`), etiketter och sortering i `lib/sizes.ts`.
 
 **Skick (brief 80):** begagnat skick visas med Svensk Handels namn: Nyskick, Mycket bra, Bra, Okej, Dåligt (A–E i datan, `lib/conditionGrade.ts`); F (Återvinning) visas inte. Valda pillar har ordet skick ("Mycket bra skick", men "Nyskick").
 

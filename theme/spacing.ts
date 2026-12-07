@@ -250,6 +250,8 @@ export const filterList = {
   swatch: 20,
   swatchBorder: 1,
   showAllAfter: 5,
+  /** Mått (brief 109): de åtta vanligaste i listan som pillar, resten bakom "Visa alla (N)". */
+  dimensionsTop: 8,
   /** Reglaget: spår 4, handtag 28, steg 100 kr. */
   sliderTrack: 4,
   sliderThumb: 28,

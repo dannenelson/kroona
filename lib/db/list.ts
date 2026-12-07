@@ -69,7 +69,7 @@ export type FacetValueCount = { value: string; total: number; count: number };
 export type FacetsResponse = {
   total: number;
   counts: { conditionNew: number; conditionUsed: number; index3: number; index4: number };
-  lists: Partial<Record<'sizes' | 'colors' | 'genders' | 'materials' | 'brands' | 'retailers' | 'styles', FacetValueCount[]>>;
+  lists: Partial<Record<'sizes' | 'dimensions' | 'colors' | 'genders' | 'materials' | 'brands' | 'retailers' | 'styles', FacetValueCount[]>>;
   available: {
     condition: boolean;
     grades: boolean;

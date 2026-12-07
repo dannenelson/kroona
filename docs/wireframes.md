@@ -188,11 +188,11 @@ Helskärms-Sheet, rubrik "Filter", X till höger (stänger utan att ändra någo
 2. **Skick:** Ny · Begagnat (båda valda som standard, användaren väljer aktivt bort det ena). Är Begagnat valt visas **skicket** som pillar under, med Svensk Handels namn (brief 80): Nyskick · Mycket bra · Bra · Okej · Dåligt. F (Återvinning) visas inte. Vald pill i filterraden: "Mycket bra skick" osv.
 3. **Pris:** två fält (från / till, "kr") och ett reglage med två handtag. Gäller lägsta pris bland de erbjudanden som matchar valet i Skick.
 4. **Visa bara:** I lager · Nedsatt (växlar).
-5. **Storlek** (pillar), **Färg** (rader med färgprov), **Material**, **Varumärke**, **Butik**, **Stil**, **Kön** (bara när listan har mode).
+5. **Storlek** (pillar: kläder XS → XXL, skor stigande, One size sist), **Mått (cm)** (pillar "160 × 230", runda "Ø 200", minst till störst; de åtta vanligaste och "Visa alla (N)", brief 109), **Färg** (rader med färgprov), **Material**, **Varumärke**, **Butik**, **Stil**, **Kön** (bara när listan har mode).
 6. **Hållbarhet:** Hållbarhetsindex 4 eller högre · 3 eller högre (ett val). Döljer produkter som är "Ej redovisat" (G3). Certifikat är inget filter (G5).
 
 **Regler:**
-- Ett filter visas bara när det har minst två värden i den aktuella listan. Kategorin styr ordningen (mode: Storlek, Färg, Kön före Material; hem: Material och Färg först).
+- Ett filter visas bara när det har minst två värden i den aktuella listan. Kategorin styr ordningen (mode: Storlek, Färg, Kön före Material; hem: Material och Färg först, sedan Storlek och Mått). Storlek och Mått blandas aldrig, och Storlek står före Mått när båda visas (brief 109). Valda pillar: "Storlek M", "160 × 230 cm".
 - Varje värde visar antal träffar till höger. Värden med 0 träffar döljs, valda visas alltid.
 - Långa listor (Varumärke, Butik) visar fem värden och "Visa alla (N)".
 - Nederst: **Rensa** (secondary, inaktiv utan val) och **Visa N produkter** (primary). Ger valet inga träffar står det "Inga träffar" och knappen är inaktiv. Valen gäller först när man trycker på Visa.

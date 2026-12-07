@@ -254,7 +254,7 @@ function fromResponse(data: FacetsResponse, state: ProductFilterState, hideBrand
       const counts = new Map(all.map((v) => [v.value, v.count]));
       const selected = state[facet] as string[];
       return sortFacetValues(facet, all.map((v) => v.value), totals)
-        .map((value) => ({ value, label: facetLabel(facet, value, retailers), count: counts.get(value) ?? 0 }))
+        .map((value) => ({ value, label: facetLabel(facet, value, retailers), count: counts.get(value) ?? 0, total: totals.get(value) ?? 0 }))
         .filter((v) => v.count > 0 || selected.includes(v.value));
     },
     available: {

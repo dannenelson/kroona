@@ -29,6 +29,7 @@ import { useRetailers } from '../lib/db/hooks';
 
 const FACET_TITLE: Record<ListFacet, string> = {
   sizes: 'Storlek',
+  dimensions: 'Mått (cm)',
   colors: 'Färg',
   genders: 'Kön',
   materials: 'Material',
@@ -253,16 +254,40 @@ function ListSection({
   // Alla värden ger 0 träffar med övriga val: ingen tom sektion.
   if (values.length === 0) return null;
 
-  if (facet === 'sizes') {
+  if (facet === 'sizes' || facet === 'dimensions') {
+    // Storlek: alla som pillar i storleksordning. Mått (brief 109): de åtta
+    // vanligaste i listan (och de valda), i storleksordning, och "Visa alla (N)"
+    // för resten. Värdena kommer redan i storleksordning.
+    let shown = values;
+    const long = facet === 'dimensions' && values.length > filterList.dimensionsTop;
+    if (long && !expanded) {
+      const top = new Set(
+        [...values]
+          .sort((a, b) => (b.total ?? b.count) - (a.total ?? a.count))
+          .slice(0, filterList.dimensionsTop)
+          .map((v) => v.value),
+      );
+      shown = values.filter((v) => top.has(v.value) || chosen.includes(v.value));
+    }
     return (
       <Section title={FACET_TITLE[facet]} selectedCount={chosen.length}>
         <View style={styles.chips}>
-          {values.map((v) => (
+          {shown.map((v) => (
             <Pill key={v.value} haptics="selection" selected={chosen.includes(v.value)} onPress={() => toggle(v.value)}>
               {v.label}
             </Pill>
           ))}
         </View>
+        {long && !expanded ? (
+          <Pressable
+            onPress={() => setExpanded(true)}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.showAll, pressed && styles.pressed]}
+          >
+            <Text style={styles.showAllText}>{`Visa alla (${values.length})`}</Text>
+            <Icon name="chevron-down" color={colors.textSecondary} size={filterList.smallIcon} />
+          </Pressable>
+        ) : null}
       </Section>
     );
   }

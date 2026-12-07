@@ -2,7 +2,9 @@
 // Kontroller av storlekstolkningen (brief 109), körs av db:verify. Kända värden
 // ger rätt typ, mått och nyckel; triggern tolkar vid skrivning och när
 // produkten byter kategori (i en transaktion som rullas tillbaka); alla
-// varianter med storlek är tolkade eller listas som okända.
+// varianter med storlek är tolkade eller listas som okända. Del 2: listmotorns
+// fasetter Storlek och Mått blandas aldrig, kommer i storleksordning och har
+// samma antal som listan med värdet valt.
 import type { Client } from 'pg';
 
 type Report = (ok: boolean, label: string, detail?: string) => void;
@@ -119,3 +121,59 @@ export async function checkSizes(pg: Client, report: Report) {
     await pg.query('rollback');
   }
 }
+
+type FacetValue = { value: string; total: number; count: number };
+type Facets = { total: number; lists: { sizes?: FacetValue[]; dimensions?: FacetValue[] } };
+
+/** Listmotorns Storlek och Mått (brief 109, del 2). */
+export async function checkSizeFacets(pg: Client, report: Report) {
+  const facets = async (category: string, state: Record<string, unknown> = {}) =>
+    (await pg.query<{ f: Facets }>('select public.product_facets($1) f', [{ category, state }])).rows[0].f;
+  const total = async (category: string, state: Record<string, unknown>) =>
+    Number((await pg.query<{ l: { total: number } }>('select public.list_products($1) l', [{ category, state, limit: 0 }])).rows[0].l.total);
+  const sorted = async (facet: 'sizes' | 'dimensions', values: FacetValue[]) => {
+    const sorts: number[] = [];
+    for (const v of values) sorts.push(Number((await pg.query('select private.size_key_sort($1, $2) s', [facet, v.value])).rows[0].s));
+    return sorts.every((x, i) => i === 0 || x >= sorts[i - 1]);
+  };
+
+  const rugs = await facets('mattor');
+  const rugDims = rugs.lists.dimensions ?? [];
+  report(
+    (rugs.lists.sizes ?? []).length === 0 && rugDims.length >= 2,
+    'Mattor: bara Mått, inga klädstorlekar',
+    `${rugDims.length} mått, ${(rugs.lists.sizes ?? []).length} storlekar`,
+  );
+  report(await sorted('dimensions', rugDims), 'Mattor: Mått i storleksordning (yta, sedan bredd)');
+  report(
+    rugDims.every((v) => /^(\d+(\.\d+)?x\d+(\.\d+)?|ø\d+(\.\d+)?)$/.test(v.value)),
+    'Mått har nycklarna B×L eller ø (inga råvärden)',
+  );
+
+  const mode = await facets('mode');
+  const modeSizes = mode.lists.sizes ?? [];
+  report((mode.lists.dimensions ?? []).length === 0 && modeSizes.length >= 2, 'Mode: bara Storlek, inga mått');
+  report(await sorted('sizes', modeSizes), 'Mode: Storlek XS → XXL, sedan skor stigande', modeSizes.map((v) => v.value).join(' '));
+
+  // Antalet per värde = listan med värdet valt ("Visa N produkter").
+  const wrong: string[] = [];
+  for (const v of rugDims.slice(0, 5)) {
+    const n = await total('mattor', { dimensions: [v.value] });
+    if (n !== v.count) wrong.push(`${v.value}: ${v.count} ≠ ${n}`);
+  }
+  for (const v of modeSizes.slice(0, 5)) {
+    const n = await total('mode', { sizes: [v.value] });
+    if (n !== v.count) wrong.push(`${v.value}: ${v.count} ≠ ${n}`);
+  }
+  report(wrong.length === 0, 'antalet per värde stämmer med listan (5 mått i Mattor, 5 storlekar i Mode)', wrong.join('; '));
+
+  // Ett valt mått räknar om de andra måtten som vanligt (eget val räknas inte bort).
+  if (rugDims.length >= 2) {
+    const picked = await facets('mattor', { dimensions: [rugDims[0].value] });
+    report(
+      (picked.lists.dimensions ?? []).length === rugDims.length && picked.total === rugDims[0].count,
+      'ett valt mått: övriga mått finns kvar, och totalen är det valda måttets antal',
+    );
+  }
+}
+
