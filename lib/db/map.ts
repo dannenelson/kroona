@@ -120,6 +120,9 @@ export type OrganizationRow = {
   stores: string[];
   sustainability_score: number | null;
   sustainability_initiatives: { title: string; description: string }[];
+  /** DUMMYDATA (brief 117). */
+  rating: number | string | null;
+  review_count: number | null;
   brands: { name: string }[];
   certifications: {
     certification: { slug: string; name: string; issuer: string | null; explanation: string | null } | null;
@@ -127,7 +130,7 @@ export type OrganizationRow = {
 };
 
 export const ORGANIZATION_SELECT = `slug, name, profile_type, description, values_text, initial, logo_url,
-  is_online, stores, sustainability_score, sustainability_initiatives,
+  is_online, stores, sustainability_score, sustainability_initiatives, rating, review_count,
   brands(name),
   certifications:organization_certifications(certification:certifications(slug, name, issuer, explanation))`;
 
@@ -339,6 +342,8 @@ export function toRetailer(row: OrganizationRow): Retailer {
   if (row.profile_type === 'brand' && owned) retailer.brandName = owned;
   if (row.logo_url) retailer.logoUrl = row.logo_url;
   if (row.sustainability_score != null) retailer.sustainabilityIndex = Number(row.sustainability_score);
+  if (row.rating != null) retailer.rating = Number(row.rating);
+  if (row.review_count != null) retailer.reviewCount = row.review_count;
   const certifications = row.certifications.flatMap((c) =>
     c.certification
       ? [

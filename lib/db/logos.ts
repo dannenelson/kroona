@@ -8,6 +8,18 @@ import type { SvgProps } from 'react-native-svg';
 
 export type LogoComponent = FC<SvgProps>;
 
+/**
+ * Vit logotyp (brief 117): alla färger i SVG-filen är vita. Ritas på den mörka
+ * plattan tills portalen ger mörka varianter; övriga på den ljusa.
+ */
+export function isWhiteLogo(xml: string | undefined): boolean {
+  if (!xml) return false;
+  const colors = [...xml.matchAll(/(?:fill|stroke)\s*[=:]\s*"?\s*([#a-zA-Z0-9]+)/g)]
+    .map((m) => m[1].toLowerCase())
+    .filter((c) => c !== 'none' && c !== 'currentcolor');
+  return colors.length > 0 && colors.every((c) => c === 'white' || c === '#fff' || c === '#ffffff');
+}
+
 /** Logotypfilernas proportion (90 × 45). */
 export const LOGO_ASPECT = 2;
 

@@ -20,6 +20,7 @@ import { checkBrandPages } from './verify-brands';
 import { checkStock } from './verify-stock';
 import { checkColorSiblings } from './verify-colors';
 import { checkShipping } from './verify-shipping';
+import { checkOfferCard } from './verify-offer-card';
 import { resetTestGuest, testGuest } from './lib/test-guest';
 
 /**
@@ -573,6 +574,10 @@ async function main() {
     // --- Frakten i erbjudanderaden (brief 115) -----------------------------------------
     console.log('\nFrakten i erbjudanderaden (brief 115)');
     await checkShipping(pg, report);
+
+    // --- Butikskortet (brief 117) -------------------------------------------------------
+    console.log('\nButikskortet (brief 117)');
+    await checkOfferCard(pg, report);
 
     // --- Constraints (i en transaktion som rullas tillbaka) ------------------
     console.log('\nConstraints');

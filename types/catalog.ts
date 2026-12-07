@@ -100,6 +100,9 @@ export interface Retailer {
   followers: number;
   /** Hållbarhetsindex 1–5, samma skala som produkternas `sustainabilityScore` (brief 69). */
   sustainabilityIndex?: number;
+  /** DUMMYDATA (brief 117): butiksbetyg 0–5 och antal omdömen. Riktig källa i Fas 1 (spec-forslag B2). */
+  rating?: number;
+  reviewCount?: number;
   /** Certifikat (brief 69). */
   certifications?: Certification[];
   /** Hållbara initiativ (brief 69). */

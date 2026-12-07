@@ -20,6 +20,8 @@ export const typography = {
   body: { fontFamily: fonts.ui400, fontSize: 15, lineHeight: 22 },
   label: { fontFamily: fonts.ui500, fontSize: 13, lineHeight: 18 },
   caption: { fontFamily: fonts.ui400, fontSize: 12, lineHeight: 16 },
+  /** Butikskortets utfällda lista (brief 117): 14/20. */
+  bodySmall: { fontFamily: fonts.ui400, fontSize: 14, lineHeight: 20 },
   micro: { fontFamily: fonts.ui500, fontSize: 10, lineHeight: 14 },
   price: { fontFamily: fonts.ui600 },
   /** Titel under bilden på flerbildskort (kollage, brief 52): 14/500. */

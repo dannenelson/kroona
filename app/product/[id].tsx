@@ -51,10 +51,10 @@ import { useAnchoredMenu } from '../../components/AnchoredMenu';
 import type { ContextMenuItem } from '../../components/ProductContextMenu';
 import { useSaveActions } from '../../components/saved/SaveSheet';
 import { useBrandFollowItem } from '../../hooks/useBrandFollowItem';
-import OfferRow, { type OfferSignal } from '../../components/product/OfferRow';
+import OfferCard, { type OfferDetail, type OfferSignal } from '../../components/product/OfferCard';
 import { offerTotal, shippingLabel, sortOfferGroups, sortOffers } from '../../lib/offerShipping';
 import { useIncludeShipping } from '../../hooks/useIncludeShipping';
-import Toggle from '../../components/Toggle';
+import Pill from '../../components/Pill';
 import Icon from '../../components/Icon';
 import { LoadError, ScreenPlaceholder } from '../../components/LoadState';
 import { useCollections, useProduct, useProducts, useRetailers } from '../../lib/db/hooks';
@@ -309,65 +309,59 @@ export default function ProductScreen() {
     snackbar.show({ icon: 'external', text: `Du skulle nu gå till ${name}` });
   };
 
-  // Erbjudanderaden (brief 115). I raden: logotypen, signalerna (butiksbetyg
-  // när det finns, hållbarhetsindex, Begagnat och skick) och under priset
-  // lagervarningen först och frakten efter när den ryms (brief 116). Utfällt bara det som har
-  // data och inte syns i raden: leverans, lager, skick, hållbarhet och Visa
-  // butikens sida. Retur, betalsätt, omdömen, hämta i butik och pristrend
-  // saknar data i dag och visas inte.
-  // "Inkl. frakt" (brief 115, del 2): priset med känd frakt; okänd frakt visar
-  // varans pris med "+ frakt" och sorteras efter de kända.
+  // Butikskortet (brief 117, canvasen "Kroona – butiksraden på Produktdetalj").
+  // Rad 2: butiksbetyg (DUMMYDATA), hållbarhetsindex, Begagnat och skick; under
+  // priset lagervarningen först och frakten efter när den ryms (brief 116).
+  // Utfällt en lista med ikon och text, bara det som har data: leverans, lager,
+  // butiksbetyg och hållbarhet; sist "<Butik> i Kroona ›". Retur, betalsätt och
+  // pristrend saknar data i dag och visas inte.
+  // "Inkl. frakt" (brief 115): priset med känd frakt; okänd frakt visar varans
+  // pris med "+ frakt" och sorteras efter de kända.
   const [includeShipping, setIncludeShipping] = useIncludeShipping();
-  const offerRowProps = (offer: Offer, retailer: Retailer | undefined) => {
+  const offerCardProps = (offer: Offer, retailer: Retailer | undefined) => {
     const service = retailer?.retailerType === 'secondhand';
-    const shortShipping = shippingLabel(offer);
-    const collapsedStock = offer.stock ? COLLAPSED_STOCK[offer.stock] : undefined;
     const total = offerTotal(offer, includeShipping);
-    // Under priset (brief 116): lagervarningen först, frakten efter när den ryms.
-    const stockNote = collapsedStock;
-    const shippingNote = total.known ? shortShipping : '+ frakt';
+    const stockNote = offer.stock ? COLLAPSED_STOCK[offer.stock] : undefined;
+    const shippingNote = total.known ? shippingLabel(offer) : '+ frakt';
 
     const signals: OfferSignal[] = [];
+    if (retailer?.rating !== undefined) signals.push({ icon: 'star', text: formatScore(retailer.rating) });
     if (retailer) {
-      signals.push(
-        retailer.sustainabilityIndex !== undefined
-          ? { icon: 'leaf', text: formatScore(retailer.sustainabilityIndex) }
-          : { icon: 'leaf', text: 'Ej redovisat' },
-      );
+      signals.push({ icon: 'leaf', text: retailer.sustainabilityIndex !== undefined ? formatScore(retailer.sustainabilityIndex) : 'Ej redovisat' });
     }
-    const grade = offer.conditionGrade && offer.conditionGrade !== 'F' ? conditionGradeChipLabel(offer.conditionGrade) : undefined;
     if (offer.condition === 'used') {
       signals.push({ text: 'Begagnat' });
+      const grade = offer.conditionGrade && offer.conditionGrade !== 'F' ? conditionGradeChipLabel(offer.conditionGrade) : undefined;
       const condition = grade ?? offer.conditionNote;
       if (condition) signals.push({ text: condition });
       if (offer.pricing === 'auction') signals.push({ text: 'Auktion' });
     }
 
-    const facts: Fact[] = [];
-    // Leverans: fritexten när den säger mer än raden ("Fri frakt över 500 kr …").
-    if (offer.shipping && offer.shipping !== shortShipping) facts.push({ label: 'Leverans', value: offer.shipping });
-    // Känt lager som inte syns i raden (brief 114: I lager bara utfällt).
-    // Lagervarningen står alltid i raden; I lager bara här (brief 114).
-    if (offer.stock && !collapsedStock) facts.push({ label: 'Lager', value: STOCK_LABEL[offer.stock] });
-    // Kort fraktext som raden kan behöva lämna åt lagret: OfferRow visar den här då.
-    const shippingFact: Fact | undefined =
-      offer.shipping && offer.shipping === shortShipping ? { label: 'Leverans', value: offer.shipping } : undefined;
-    // Tjänstens egen skicktext när raden visar skickgraden.
-    if (grade && offer.conditionNote) facts.push({ label: 'Skick', value: offer.conditionNote });
+    const details: OfferDetail[] = [];
+    if (offer.shipping) details.push({ icon: 'truck', text: offer.shipping });
+    if (offer.stock) details.push({ icon: 'package', text: STOCK_LABEL[offer.stock] });
     const name = retailer?.name ?? '';
     const price = total.price;
-    if (!retailer) return { retailerId: undefined, name, signals, price, stockNote, shippingNote, shippingFact, facts, menuItems: [] };
-    const index = indexFact(
-      retailer.sustainabilityIndex,
-      service
-        ? 'Tjänsten har inte redovisat sin hållbarhet hos Kroona än.'
-        : 'Butiken har inte redovisat sin hållbarhet hos Kroona än.',
-      retailer.sustainabilityIndex !== undefined ? () => openIndexSheet(retailer.sustainabilityIndex!, retailer.id) : undefined,
+    if (!retailer) return { retailerId: undefined, name, signals, price, stockNote, shippingNote, details, menuItems: [] };
+    if (retailer.rating !== undefined) {
+      const reviews = retailer.reviewCount !== undefined ? ` (${formatPrice(retailer.reviewCount)} omdömen)` : '';
+      details.push({ icon: 'star', text: `Butiksbetyg ${formatScore(retailer.rating)} av 5${reviews}` });
+    }
+    details.push(
+      retailer.sustainabilityIndex !== undefined
+        ? {
+            icon: 'leaf',
+            text: `Hållbarhetsindex ${formatScore(retailer.sustainabilityIndex)} av 5`,
+            onPress: () => openIndexSheet(retailer.sustainabilityIndex!, retailer.id),
+            hint: 'Visar hur indexet räknas',
+          }
+        : {
+            icon: 'leaf',
+            text: `Hållbarhet ej redovisat. ${service ? 'Tjänsten' : 'Butiken'} har inte redovisat sin hållbarhet hos Kroona än.`,
+          },
     );
-    facts.push({ ...index, label: 'Hållbarhet' });
     const pageLabel = service ? 'Visa tjänstens sida' : 'Visa butikens sida';
     const openPage = () => router.push({ pathname: '/partner/[id]', params: { id: retailer.id } });
-    facts.push({ label: pageLabel, value: '', onPress: openPage, hint: `Öppnar ${retailer.name}` });
     const menuItems: ContextMenuItem[] = [];
     if (retailers && collections) {
       const key = getRetailerFollowKey(retailer.id, retailers, collections);
@@ -379,18 +373,17 @@ export default function ProductScreen() {
       });
     }
     menuItems.push({ label: pageLabel, icon: 'chevron-right', navigation: true, onPress: openPage });
-    return { retailerId: retailer.id, name, signals, price, stockNote, shippingNote, shippingFact, facts, menuItems };
+    return { retailerId: retailer.id, name, signals, price, stockNote, shippingNote, details, onOpenPage: openPage, menuItems };
   };
 
   // Ordningen visas öppet (brief 115): ingen kan betala för att hamna överst.
-  // En rad ovanför den första erbjudandelistan; växeln gäller båda listorna.
+  // En rad ovanför den första erbjudandelistan; "Inkl. frakt" som pill (brief 117).
   const sortRow = (
     <View style={styles.sortRow}>
       <Text style={styles.sortText}>{includeShipping ? 'Sorterat på lägsta pris inkl. frakt' : 'Sorterat på lägsta pris'}</Text>
-      <View style={styles.sortToggle}>
-        <Text style={styles.sortLabel}>Inkl. frakt</Text>
-        <Toggle value={includeShipping} onValueChange={setIncludeShipping} accessibilityLabel="Inkl. frakt" />
-      </View>
+      <Pill size="filter" selected={includeShipping} haptics="selection" onPress={() => setIncludeShipping(!includeShipping)} accessibilityLabel="Inkl. frakt">
+        Inkl. frakt
+      </Pill>
     </View>
   );
 
@@ -577,16 +570,11 @@ export default function ProductScreen() {
             <>
               <SectionTitle title="Finns begagnad hos" leadingIcon="recycle" style={styles.sectionTitle} />
               {sortRow}
-              <View style={styles.group}>
+              <View style={styles.offerCards}>
                 {sortOfferGroups(data.used, includeShipping)
                   .flatMap((group) => group.offers.map((offer) => ({ group, offer })))
-                  .map(({ group, offer }, i) => (
-                    <OfferRow
-                      key={offer.id}
-                      divider={i > 0}
-                      onBuy={() => onOffer(offer)}
-                      {...offerRowProps(offer, group.retailer)}
-                    />
+                  .map(({ group, offer }) => (
+                    <OfferCard key={offer.id} onBuy={() => onOffer(offer)} {...offerCardProps(offer, group.retailer)} />
                   ))}
               </View>
             </>
@@ -604,18 +592,14 @@ export default function ProductScreen() {
             <>
               <SectionTitle title="Köp hos" leadingIcon="shopping-bag" style={styles.sectionTitle} />
               {data.used.length === 0 && sortRow}
-              <View style={styles.group}>
-                {sortOffers(data.fresh, includeShipping).map((offer, i) => {
-                  const retailer = getRetailer(offer.retailerId, retailers ?? []);
-                  return (
-                    <OfferRow
-                      key={offer.id}
-                      divider={i > 0}
-                      onBuy={() => onOffer(offer)}
-                      {...offerRowProps(offer, retailer)}
-                    />
-                  );
-                })}
+              <View style={styles.offerCards}>
+                {sortOffers(data.fresh, includeShipping).map((offer) => (
+                  <OfferCard
+                    key={offer.id}
+                    onBuy={() => onOffer(offer)}
+                    {...offerCardProps(offer, getRetailer(offer.retailerId, retailers ?? []))}
+                  />
+                ))}
               </View>
             </>
           )}
@@ -801,14 +785,10 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.textSecondary,
     flexShrink: 1,
   },
-  sortToggle: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  // Ett kort per erbjudande, 8 mellan (brief 117).
+  offerCards: {
+    marginHorizontal: spacing.screenMargin,
     gap: spacing.sm,
-  },
-  sortLabel: {
-    ...typography.label,
-    color: t.colors.textPrimary,
   },
   noSeller: {
     ...typography.body,

@@ -177,6 +177,11 @@ export const overlay = {
    *  teman (ink850), eftersom flera logotyper är vita. Kant vit 12 %. */
   logoPlate: raw.ink850,
   logoPlateEdge: 'rgba(255,255,255,0.12)',
+  /** Ljus platta på butikskortet (brief 117): nära vit i båda teman, för
+   *  logotyper i mörk variant; text på den i `logoPlateInk`. Vita logotyper
+   *  står kvar på den mörka plattan (`logoPlate`) tills portalen ger varianter. */
+  logoPlateLight: raw.paper50,
+  logoPlateInk: raw.ink900,
   /** Undertext på foto (redaktionella kort, brief 43): vit 76 %. */
   onPhotoMuted: 'rgba(255,255,255,0.76)',
   /** Toning i botten av redaktionella kort (brief 43), mörk #0E1014. */

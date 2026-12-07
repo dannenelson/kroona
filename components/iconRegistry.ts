@@ -63,6 +63,7 @@ import I_more_vertical from '../assets/svg/icons/more-vertical.svg';
 import I_notification from '../assets/svg/icons/notification.svg';
 import I_notification_filled from '../assets/svg/icons/notification-filled.svg';
 import I_one_column_grid from '../assets/svg/icons/one-column-grid.svg';
+import I_package from '../assets/svg/icons/package.svg';
 import I_plus from '../assets/svg/icons/plus.svg';
 import I_product from '../assets/svg/icons/product.svg';
 import I_recycle from '../assets/svg/icons/recycle.svg';
@@ -88,6 +89,7 @@ import I_trash from '../assets/svg/icons/trash.svg';
 import I_trend_neutral from '../assets/svg/icons/trend-neutral.svg';
 import I_trending_down from '../assets/svg/icons/trending-down.svg';
 import I_trending_up from '../assets/svg/icons/trending-up.svg';
+import I_truck from '../assets/svg/icons/truck.svg';
 import I_undo from '../assets/svg/icons/undo.svg';
 import I_user from '../assets/svg/icons/user.svg';
 import I_user_add from '../assets/svg/icons/user-add.svg';
@@ -159,6 +161,7 @@ export const iconRegistry = {
   'notification': I_notification,
   'notification-filled': I_notification_filled,
   'one-column-grid': I_one_column_grid,
+  'package': I_package,
   'plus': I_plus,
   'product': I_product,
   'recycle': I_recycle,
@@ -184,6 +187,7 @@ export const iconRegistry = {
   'trend-neutral': I_trend_neutral,
   'trending-down': I_trending_down,
   'trending-up': I_trending_up,
+  'truck': I_truck,
   'undo': I_undo,
   'user': I_user,
   'user-add': I_user_add,
