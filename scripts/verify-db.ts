@@ -14,6 +14,7 @@ import { checkHomeAndFeed } from './verify-home';
 import { checkThumbnails } from './verify-images';
 import { checkMatchQueue } from './verify-match';
 import { checkFieldSources } from './verify-fields';
+import { checkSizes } from './verify-sizes';
 import { resetTestGuest, testGuest } from './lib/test-guest';
 
 /**
@@ -542,6 +543,10 @@ async function main() {
     // --- Fältkällor och lås (brief 101) ---------------------------------------------
     console.log('\nFältkällor och lås (brief 101)');
     await checkFieldSources(pg, report);
+
+    // --- Storlek och mått (brief 109) ------------------------------------------------
+    console.log('\nStorlek och mått (brief 109)');
+    await checkSizes(pg, report);
 
     // --- Constraints (i en transaktion som rullas tillbaka) ------------------
     console.log('\nConstraints');
