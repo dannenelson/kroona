@@ -8,6 +8,7 @@ import { useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 import { captureRef, releaseCapture } from 'react-native-view-shot';
+import { Image as ExpoImage } from 'expo-image';
 import Reanimated, {
   Extrapolation,
   interpolate,
@@ -59,6 +60,7 @@ import Icon from '../../components/Icon';
 import { LoadError, ScreenPlaceholder } from '../../components/LoadState';
 import { useCollections, useProduct, useProducts, useRetailers } from '../../lib/db/hooks';
 import ColorSiblings from '../../components/product/ColorSiblings';
+import { colorSiblings } from '../../lib/colorSiblings';
 import { useFollowedCollections } from '../../context/FollowedCollectionsContext';
 import { useFollowToggle } from '../../hooks/useFollowToggle';
 import { getRetailerFollowKey } from '../../lib/collections';
@@ -177,16 +179,17 @@ export default function ProductScreen() {
   // blandas utan att passera bakgrunden (Minska rörelse: direkt byte).
   // Syskonen ligger redan i cachen, så den nya produkten visas direkt.
   const siblingsQuery = useProducts({ model: product?.modelId }, !!product?.modelId);
-  const siblings = useMemo(() => {
-    const visible = siblingsQuery.data?.products ?? [];
-    if (!product || visible.length < 2) return [];
-    return [product, ...visible.filter((p) => p.id !== product.id)];
-  }, [product, siblingsQuery.data]);
+  // Fast ordning (brief 117): modellens ordning efter slug, samma oavsett vilken
+  // färg som visas; den aktuella markeras där den står (även om den inte säljs).
+  const siblings = useMemo(() => colorSiblings(siblingsQuery.data?.products ?? [], product), [product, siblingsQuery.data]);
   const contentRef = useRef<ComponentRef<typeof View>>(null);
   const [crossfade, setCrossfade] = useState<{ uri: string; to: string } | null>(null);
   const crossfadeOpacity = useSharedValue(0);
   const crossfadeStyle = useAnimatedStyle(() => ({ opacity: crossfadeOpacity.value }));
+  // Efter ett färgbyte ritas heron utan intoning (brief 117).
+  const [swapped, setSwapped] = useState(false);
   const swapTo = (siblingId: string) => {
+    setSwapped(true);
     scrollRef.current?.scrollTo?.({ y: 0, animated: false });
     router.setParams({ id: siblingId, b: undefined, scrollTo: undefined });
   };
@@ -196,7 +199,13 @@ export default function ProductScreen() {
       swapTo(siblingId);
       return;
     }
-    captureRef(contentRef, { format: 'jpg', quality: 0.9, result: 'tmpfile' })
+    // Inget vitt blink (brief 117): den nya produktens stora bild förladdas
+    // innan bytet, så att heron ritas direkt ur cachen under korstoningen.
+    // Tar det längre än `motion.swapPrefetchMs` byts den ändå.
+    const hero = siblings.find((p) => p.id === siblingId)?.imageUrl;
+    const prefetch = hero ? ExpoImage.prefetch(hero, 'memory-disk').catch(() => false) : Promise.resolve(true);
+    Promise.race([prefetch, new Promise((done) => setTimeout(done, motion.swapPrefetchMs))])
+      .then(() => captureRef(contentRef, { format: 'jpg', quality: 0.9, result: 'tmpfile' }))
       .then((uri) => setCrossfade({ uri, to: siblingId }))
       // Ingen bild: direkt byte.
       .catch(() => swapTo(siblingId));
@@ -508,6 +517,7 @@ export default function ProductScreen() {
             width={width}
             height={heroHeight}
             onOpen={openLightbox}
+            instant={swapped}
           />
         </Transition.Boundary>
 

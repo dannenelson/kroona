@@ -120,6 +120,9 @@ export const motion = {
   },
   /** Bläddring i lightboxen: släpp med minst denna fart (px/s) byter bild även under halva bredden. */
   pageFlickVelocity: 500,
+  /** Färgbyte (brief 117): så länge väntar bytet på att den nya produktens bild
+   *  förladdas; sedan byts den ändå (tumnageln står som platshållare). */
+  swapPrefetchMs: 800,
   /** Äldre tryck-feedback för komponenter som inte gjorts om än. */
   pressedOpacity: 0.8,
   /** Långt tryck öppnar kontextmenyn. */

@@ -24,6 +24,8 @@ type Props = {
   height: number;
   /** Tryck på en bild öppnar lightboxen på den bilden. */
   onOpen: (index: number) => void;
+  /** Bilderna utan intoning (efter färgbyte, brief 117): ingen tom yta under korstoningen. */
+  instant?: boolean;
 };
 
 /**
@@ -34,7 +36,7 @@ type Props = {
  * gör att biblioteket vet pagerns läge: kantswipe stänger på första bilden,
  * och vertikala drag går vidare till detaljvyns scroll och stängningsgest.
  */
-export default function HeroPager({ images, thumb, heroKey, width, height, onOpen }: Props) {
+export default function HeroPager({ images, thumb, heroKey, width, height, onOpen, instant = false }: Props) {
   const position = useSharedValue(0);
   const scrollRef = useAnimatedRef<Reanimated.ScrollView>();
 
@@ -64,7 +66,7 @@ export default function HeroPager({ images, thumb, heroKey, width, height, onOpe
       accessibilityRole="imagebutton"
       accessibilityLabel={`Visa bild ${index + 1} av ${images.length} i helskärm`}
     >
-      <ProductImage uri={uri} placeholderUri={index === 0 ? thumb : undefined} style={{ width, height }} />
+      <ProductImage uri={uri} placeholderUri={index === 0 ? thumb : undefined} style={{ width, height }} instant={instant} />
     </Pressable>
   );
 

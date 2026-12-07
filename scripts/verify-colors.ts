@@ -4,6 +4,7 @@
 // listmotorns synliga), och produkten bär sin modell. En produkt utan modell
 // har ingen rad.
 import { queries } from './lib/app-queries';
+import { colorSiblings } from '../lib/colorSiblings';
 import type { Client } from 'pg';
 
 type Report = (ok: boolean, label: string, detail?: string) => void;
@@ -28,6 +29,11 @@ export async function checkColorSiblings(pg: Client, report: Report) {
     }
   }
   report(wrong.length === 0, `${models.length} modeller: appen får modellens produkter som säljs, var och en med modellen`, wrong.join('; '));
+
+  // Fast ordning (brief 117): samma ordning oavsett vilken färg som visas.
+  const set = (await queries.fetchProducts({ model: models[0].model_id })).products;
+  const orders = new Set(set.map((current) => colorSiblings(set, current).map((p) => p.id).join(',')));
+  report(orders.size === 1, `fast ordning: ${set.length} färger står i samma ordning på alla ${set.length} produkter`, [...orders].join(' | '));
 
   const one = await queries.fetchProducts({ slugs: [models[0].slug] });
   report(one.products[0]?.modelId === models[0].model_id, 'Produktdetaljens produkt bär sin modell', models[0].slug);
