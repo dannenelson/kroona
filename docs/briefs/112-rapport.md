@@ -7,7 +7,7 @@ Klar 2026-12-07. En commit (se `git log`). tsc är rent, Metro bygger (`expo exp
 **Kvar för dig:** testa på enheten i ljust och mörkt läge:
 - Öppna tre HomeRoom-varumärken från märket på Produktdetalj, t.ex. AC Design Furniture, Karup och Rowico Home.
 - Följ dem och se dem i Sparat → Följer → Varumärken och i Följer-flödet.
-- Kontrollera att ett varumärke med ägare (J.Lindeberg) ser ut som förut.
+- Kontrollera att J.Lindeberg ser ut som förut, och att Filippa K har fått Säljs hos (Återbruket, Budrummet).
 
 ## Inventering
 1. **Varumärken i datan:** `public.brands` (slug, namn, `owner_organization_id` eller tomt, logga, beskrivning, status).
@@ -51,7 +51,10 @@ Klar 2026-12-07. En commit (se `git log`). tsc är rent, Metro bygger (`expo exp
   - Följer-flödet ger märkets alla produkter (35 av 35).
 
 ## Avvikelser från briefen
-- **Säljs hos bara på varumärken utan ägare.** Briefen säger att varumärken med ägare ska se ut som förut, så där lade jag inte till sektionen.
+- **Säljs hos finns på alla varumärkessidor** (Daniel 2026-12-07, efter första leveransen, där den bara fanns på varumärken utan ägare):
+  - Varumärket självt räknas inte.
+  - Filippa K, H&M och Lindex visar Återbruket och Budrummet.
+  - J.Lindeberg och Weekday säljs bara av sig själva och får ingen sektion.
 - **Antal följare för varumärken utan ägare är ett stabilt dummyvärde ur slugen** (12–491), eftersom de inte finns i `RETAILER_FOLLOWERS`.
 - **Inte testat på enhet.**
 

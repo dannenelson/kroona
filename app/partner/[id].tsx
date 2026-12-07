@@ -182,11 +182,11 @@ export default function PartnerScreen() {
         { label: 'Dela', icon: 'share', onPress: () => snackbar.show({ icon: 'share', text: 'Delning kommer senare', thumbUri: coverUrl }) },
       ],
     });
-  // Säljs hos (varumärken utan ägare, brief 112): butikerna som säljer varumärkets
-  // produkter, ur listans fasett Butik (synliga säljare), tryckbara till butikens
-  // sida. Varumärken med ägare ser ut som förut.
+  // Säljs hos (alla varumärken, brief 112, Daniel 2026-12-07): butikerna som säljer
+  // varumärkets produkter, ur listans fasett Butik (synliga säljare), tryckbara till
+  // butikens sida. Varumärket självt räknas inte (J.Lindeberg säljer själv).
   const sellers =
-    retailer.unowned
+    retailer.retailerType === 'brand'
       ? (baseFacets?.lists.retailers ?? []).flatMap((v) => {
           const r = getRetailer(v.value, retailersQuery.data ?? []);
           return r && r.id !== retailer.id ? [r] : [];

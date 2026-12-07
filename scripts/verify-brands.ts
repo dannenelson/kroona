@@ -41,6 +41,17 @@ export async function checkBrandPages(pg: Client, report: Report) {
   const ownedWrong = owned.filter((b) => getBrandPage(b.name, retailers, brands)?.unowned !== undefined);
   report(ownedWrong.length === 0, `${owned.length} varumärken med ägare öppnar ägarens profil som förut`, ownedWrong.map((b) => b.name).join(', '));
 
+  // Säljs hos gäller alla varumärken (Daniel 2026-12-07): ett varumärke med ägare
+  // som också säljs av andra (begagnat) visar dem, men aldrig sig självt.
+  const ownedSellers: string[] = [];
+  for (const b of owned) {
+    const page = getBrandPage(b.name, retailers, brands)!;
+    const f = (await pg.query<{ f: { lists: { retailers?: { value: string }[] } } }>('select public.product_facets($1) f', [{ brand: b.name }])).rows[0].f;
+    const others = (f.lists.retailers ?? []).filter((v) => v.value !== page.id && retailers.some((r) => r.id === v.value));
+    if (others.length) ownedSellers.push(`${b.name}: ${others.map((o) => o.value).join(', ')}`);
+  }
+  report(ownedSellers.length > 0, 'varumärken med ägare: Säljs hos visar andra säljare (utan varumärket självt)', ownedSellers.join('; '));
+
   const sample = unowned[0];
   if (sample) {
     const page = getBrandOrRetailerPage(sample.slug, retailers, brands)!;
