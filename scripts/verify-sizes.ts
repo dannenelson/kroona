@@ -19,7 +19,15 @@ const CASES: [string, string | null, string | null, string | null, number | null
   ['42', 'mode', 'skor', 'shoe', null, null, '42'],
   ['42,5', 'mode', 'skor', 'shoe', null, null, '42.5'],
   ['60', 'mode', 'skor', null, null, null, null],
-  ['32', 'mode', 'klader', null, null, null, null],
+  // Brief 110: tal och W/L i Mode › Kläder är Storlek, bokstäver i Hem också.
+  ['32', 'mode', 'klader', 'apparel', null, null, '32'],
+  ['W32', 'mode', 'klader', 'apparel', null, null, '32'],
+  ['W32/L34', 'mode', 'klader', 'apparel', null, null, 'W32 L34'],
+  ['w30 l32', 'mode', 'klader', 'apparel', null, null, 'W30 L32'],
+  ['48', 'mode', 'klader', 'apparel', null, null, '48'],
+  ['110', 'mode', 'klader', null, null, null, null],
+  ['M', 'hem-inredning', 'textil', 'apparel', null, null, 'M'],
+  ['S', 'hem-inredning', 'dekor', 'apparel', null, null, 'S'],
   ['160X230', 'hem-inredning', 'textil', 'dimension', 160, 230, '160x230'],
   ['160x230', 'hem-inredning', 'textil', 'dimension', 160, 230, '160x230'],
   ['160 × 230 cm', 'hem-inredning', 'textil', 'dimension', 160, 230, '160x230'],
@@ -40,6 +48,11 @@ const ORDER_SIZES: [string, string, string][] = [
   ['S/M', 'mode', 'klader'],
   ['M', 'mode', 'klader'],
   ['XXL', 'mode', 'klader'],
+  ['34', 'mode', 'klader'],
+  ['48', 'mode', 'klader'],
+  ['W30 L34', 'mode', 'klader'],
+  ['W32 L30', 'mode', 'klader'],
+  ['W32 L34', 'mode', 'klader'],
   ['36', 'mode', 'skor'],
   ['42.5', 'mode', 'skor'],
   ['One size', 'mode', 'klader'],
@@ -67,7 +80,7 @@ export async function checkSizes(pg: Client, report: Report) {
     Number((await pg.query<{ sort: string }>('select sort from private.parse_size($1, $2, $3)', [value, root, level2])).rows[0].sort);
   const sizes: number[] = [];
   for (const [v, r, l] of ORDER_SIZES) sizes.push(await sortOf(v, r, l));
-  report(sizes.every((s, i) => i === 0 || s > sizes[i - 1]), 'Storlek sorteras XS → XXL, skor stigande, One size sist');
+  report(sizes.every((s, i) => i === 0 || s > sizes[i - 1]), 'Storlek sorteras XS → XXL, tal, W/L (midja, sedan längd), skor, One size sist');
   const dims: number[] = [];
   for (const v of ORDER_DIMENSIONS) dims.push(await sortOf(v, 'hem-inredning', 'textil'));
   report(dims.every((s, i) => i === 0 || s > dims[i - 1]), 'Mått sorteras efter yta, sedan bredd (runda räknas på ytan)');

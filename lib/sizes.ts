@@ -1,8 +1,9 @@
-// Storlek och Mått (brief 109). Varianternas storlek tolkas vid inläsningen
+// Storlek och Mått (brief 109, 110). Varianternas storlek tolkas vid inläsningen
 // (private.parse_size i databasen) till en normaliserad nyckel: Storlek är
-// kläder ("M", "S/M"), skor ("42", "42.5") och "One size"; Mått är B×L i cm
-// ("160x230") och diameter ("ø200"). Här: samma sortering som size_sort i
-// databasen, och etiketterna i Filter-sheeten och filterraden.
+// kläder ("M", "S/M", tal som "32" och "W32 L34"), skor ("42", "42.5") och
+// "One size"; Mått är B×L i cm ("160x230") och diameter ("ø200"). Här:
+// sorteringen för egna listor i telefonen, och etiketterna. Listmotorns
+// fasetter kommer redan sorterade (variants.size_sort) och sorteras inte om.
 
 export type SizeFacet = 'sizes' | 'dimensions';
 
@@ -11,11 +12,15 @@ const LADDER = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'];
 /** Sorteringsvärdet för en nyckel (som variants.size_sort). Okända sist. */
 export function sizeSortValue(facet: SizeFacet, key: string): number {
   if (facet === 'sizes') {
+    // Bokstäver → tal → W/L → (skor) → One size. Ett ensamt tal kan vara ett
+    // klädtal eller en skostorlek; båda sorteras stigande på talet.
     if (key === 'One size') return 9000;
     const [a, b] = key.split('/').map((t) => LADDER.indexOf(t) + 1);
     if (a > 0) return 100 + (10 * (a + (b > 0 ? b : a))) / 2;
+    const wl = key.match(/^W(\d+) L(\d+)$/);
+    if (wl) return 300 + Number(wl[1]) + Number(wl[2]) / 100;
     const n = Number(key);
-    return Number.isFinite(n) ? 1000 + n : Number.MAX_SAFE_INTEGER;
+    return Number.isFinite(n) ? 200 + n : Number.MAX_SAFE_INTEGER;
   }
   const round = key.match(/^ø(\d+(?:\.\d+)?)$/);
   if (round) {
