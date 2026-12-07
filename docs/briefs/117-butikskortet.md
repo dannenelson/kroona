@@ -9,7 +9,7 @@ Ersätter radens utseende från brief 115–116 (logiken för lager, sortering o
 **Ihopfällt kort**, två rader som linjerar:
 - **Rad 1, centrerad i höjd:** chevron-knappen (32, träffyta 44, `surfaceRaised`, `chevron-down` 16) · **logotypen på en platta 112 × 40**, radie 10 · priset till höger (`body` 17/600, "kr" mindre) med `link-external` 14.
 - **Rad 2:** under logotypen **butiksbetyg** (`star` 12 + värde) och **hållbarhetsindex** (`leaf` 12 + värde eller "Ej redovisat"), sedan ev. Begagnat/skick/Demo; under priset, högerställt, frakt/lager enligt brief 116. `caption`, `textSecondary`, samma baslinje vänster och höger.
-- **Plattan:** ljus (`textPrimary` i mörkt läge / `surface` med kant i ljust? välj det som ger samma uttryck i båda lägena och rapportera) med **mörk logotypvariant**. Butiker med bara vit logotyp: behåll den mörka plattan tills vidare (plan.md: logotypvarianter i portalen). Saknas logotyp: namnet i text på plattan (`label` 600, versaler som i canvasen).
+- **Plattan:** ljus i **båda** lägena (nära vit, som i canvasen; en egen token, inte `textPrimary`, som blir mörk i ljust läge). I ljust läge får plattan en hårlinje (`border`) om den annars smälter in i kortet. Logotypen i **mörk variant**. Butiker med bara vit logotyp: behåll den mörka plattan tills vidare (plan.md: logotypvarianter i portalen). Saknas logotyp: namnet i text på plattan (`label` 600, versaler som i canvasen).
 - **Tryck på kortet (utom chevron) = köp** som idag. Långt tryck som idag.
 
 **Utfällt kort:**
