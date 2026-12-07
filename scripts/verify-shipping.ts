@@ -2,7 +2,7 @@
 // Kontroller för frakten i erbjudanderaden (brief 115), körs av db:verify.
 // Beloppet läses bara ur texter som anger det uttryckligen; allt annat är okänt.
 import type { Client } from 'pg';
-import { shippingCost, shippingLabel } from '../lib/offerShipping';
+import { shippingCost, shippingLabel, sortOfferGroups, sortOffers } from '../lib/offerShipping';
 
 type Report = (ok: boolean, label: string, detail?: string) => void;
 
@@ -23,6 +23,25 @@ export async function checkShipping(pg: Client, report: Report) {
   );
   report(wrong.length === 0, `frakten: ${CASES.length} texter ger belopp bara när de anger det`, wrong.join('; '));
   report(shippingLabel({ shipping: 'Frakt 49 kr', price: 1 }) === 'Frakt 49 kr' && shippingLabel({ shipping: 'Fri frakt', price: 1 }) === 'Fri frakt', 'fraktraden under priset: "Fri frakt" och "Frakt 49 kr"');
+
+  // "Inkl. frakt": priset plus frakt styr ordningen, okänd frakt sist, fri frakt = 0.
+  const offers = [
+    { id: 'a', price: 500, shipping: 'Frakt 99 kr' },
+    { id: 'b', price: 550, shipping: 'Fri frakt' },
+    { id: 'c', price: 400, shipping: 'Leverans 1–3 dagar' },
+    { id: 'd', price: 560, shipping: 'Frakt 0,50 kr' },
+  ];
+  const off = sortOffers(offers, false).map((o) => o.id).join('');
+  const on = sortOffers(offers, true).map((o) => o.id).join('');
+  report(off === 'cabd' && on === 'bdac', 'Inkl. frakt: av sorterar på varans pris, på på pris med frakt och okänd frakt sist', `av ${off}, på ${on}`);
+  const groups = sortOfferGroups(
+    [
+      { name: 'x', offers: [offers[0], offers[2]] },
+      { name: 'y', offers: [offers[1]] },
+    ],
+    true,
+  );
+  report(groups.map((g) => g.name).join('') === 'yx' && groups[1].offers[0].id === 'a', 'Inkl. frakt: begagnat per tjänst sorteras inom och mellan grupperna');
 
   // Inläsningens texter ("Frakt N kr", "Fri frakt") ska alla ge ett belopp.
   const imported = (

@@ -50,7 +50,9 @@ import type { ContextMenuItem } from '../../components/ProductContextMenu';
 import { useSaveActions } from '../../components/saved/SaveSheet';
 import { useBrandFollowItem } from '../../hooks/useBrandFollowItem';
 import OfferRow, { type OfferSignal } from '../../components/product/OfferRow';
-import { shippingLabel } from '../../lib/offerShipping';
+import { offerTotal, shippingLabel, sortOfferGroups, sortOffers } from '../../lib/offerShipping';
+import { useIncludeShipping } from '../../hooks/useIncludeShipping';
+import Toggle from '../../components/Toggle';
 import Icon from '../../components/Icon';
 import { LoadError, ScreenPlaceholder } from '../../components/LoadState';
 import { useCollections, useProduct, useProducts, useRetailers } from '../../lib/db/hooks';
@@ -296,11 +298,15 @@ export default function ProductScreen() {
   // data och inte syns i raden: leverans, lager, skick, hållbarhet och Visa
   // butikens sida. Retur, betalsätt, omdömen, hämta i butik och pristrend
   // saknar data i dag och visas inte.
+  // "Inkl. frakt" (brief 115, del 2): priset med känd frakt; okänd frakt visar
+  // varans pris med "+ frakt" och sorteras efter de kända.
+  const [includeShipping, setIncludeShipping] = useIncludeShipping();
   const offerRowProps = (offer: Offer, retailer: Retailer | undefined) => {
     const service = retailer?.retailerType === 'secondhand';
     const shortShipping = shippingLabel(offer);
     const collapsedStock = offer.stock ? COLLAPSED_STOCK[offer.stock] : undefined;
-    const priceNote = shortShipping ?? collapsedStock;
+    const total = offerTotal(offer, includeShipping);
+    const priceNote = total.known ? (shortShipping ?? collapsedStock) : '+ frakt';
 
     const signals: OfferSignal[] = [];
     if (retailer) {
@@ -322,12 +328,13 @@ export default function ProductScreen() {
     // Leverans: fritexten när den säger mer än raden ("Fri frakt över 500 kr …").
     if (offer.shipping && offer.shipping !== shortShipping) facts.push({ label: 'Leverans', value: offer.shipping });
     // Känt lager som inte syns i raden (brief 114: I lager bara utfällt).
-    const stockInRow = !shortShipping && collapsedStock !== undefined;
+    const stockInRow = priceNote === collapsedStock && collapsedStock !== undefined;
     if (offer.stock && !stockInRow) facts.push({ label: 'Lager', value: STOCK_LABEL[offer.stock] });
     // Tjänstens egen skicktext när raden visar skickgraden.
     if (grade && offer.conditionNote) facts.push({ label: 'Skick', value: offer.conditionNote });
     const name = retailer?.name ?? '';
-    if (!retailer) return { retailerId: undefined, name, signals, priceNote, facts, menuItems: [] };
+    const price = total.price;
+    if (!retailer) return { retailerId: undefined, name, signals, price, priceNote, facts, menuItems: [] };
     const index = indexFact(
       retailer.sustainabilityIndex,
       service
@@ -350,8 +357,20 @@ export default function ProductScreen() {
       });
     }
     menuItems.push({ label: pageLabel, icon: 'chevron-right', navigation: true, onPress: openPage });
-    return { retailerId: retailer.id, name, signals, priceNote, facts, menuItems };
+    return { retailerId: retailer.id, name, signals, price, priceNote, facts, menuItems };
   };
+
+  // Ordningen visas öppet (brief 115): ingen kan betala för att hamna överst.
+  // En rad ovanför den första erbjudandelistan; växeln gäller båda listorna.
+  const sortRow = (
+    <View style={styles.sortRow}>
+      <Text style={styles.sortText}>{includeShipping ? 'Sorterat på lägsta pris inkl. frakt' : 'Sorterat på lägsta pris'}</Text>
+      <View style={styles.sortToggle}>
+        <Text style={styles.sortLabel}>Inkl. frakt</Text>
+        <Toggle value={includeShipping} onValueChange={setIncludeShipping} accessibilityLabel="Inkl. frakt" />
+      </View>
+    </View>
+  );
 
   // Laddar (ingen produkt i cachen än): lugn platshållare. Fel: text och Försök igen.
   if (!product && (productQuery.isLoading || retailersQuery.isLoading)) {
@@ -535,14 +554,14 @@ export default function ProductScreen() {
           {data.used.length > 0 && (
             <>
               <SectionTitle title="Finns begagnad hos" leadingIcon="recycle" style={styles.sectionTitle} />
+              {sortRow}
               <View style={styles.group}>
-                {data.used
+                {sortOfferGroups(data.used, includeShipping)
                   .flatMap((group) => group.offers.map((offer) => ({ group, offer })))
                   .map(({ group, offer }, i) => (
                     <OfferRow
                       key={offer.id}
                       divider={i > 0}
-                      price={offer.price}
                       onBuy={() => onOffer(offer)}
                       {...offerRowProps(offer, group.retailer)}
                     />
@@ -562,14 +581,14 @@ export default function ProductScreen() {
           {data.fresh.length > 0 && (
             <>
               <SectionTitle title="Köp hos" leadingIcon="shopping-bag" style={styles.sectionTitle} />
+              {data.used.length === 0 && sortRow}
               <View style={styles.group}>
-                {data.fresh.map((offer, i) => {
+                {sortOffers(data.fresh, includeShipping).map((offer, i) => {
                   const retailer = getRetailer(offer.retailerId, retailers ?? []);
                   return (
                     <OfferRow
                       key={offer.id}
                       divider={i > 0}
-                      price={offer.price}
                       onBuy={() => onOffer(offer)}
                       {...offerRowProps(offer, retailer)}
                     />
@@ -738,6 +757,28 @@ const useStyles = makeStyles((t) => ({
     fontSize: typography.title2.fontSize,
     lineHeight: typography.title2.lineHeight,
     color: t.colors.textSecondary,
+  },
+  sortRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+    paddingHorizontal: spacing.screenMargin,
+    paddingBottom: spacing.sm,
+  },
+  sortText: {
+    ...typography.caption,
+    color: t.colors.textSecondary,
+    flexShrink: 1,
+  },
+  sortToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  sortLabel: {
+    ...typography.label,
+    color: t.colors.textPrimary,
   },
   noSeller: {
     ...typography.body,
