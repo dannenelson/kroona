@@ -4,7 +4,7 @@
 // kom från. Öppning och stängning (zoom från kortet, drag nedåt, kantswipe)
 // ägs av react-native-screen-transitions, se components/product/productTransition.ts. Delar som bara används här (erbjudanderad, faktarad, Spara-knapp)
 // bor i components/product/ tills de behövs på fler ställen.
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 import Reanimated, {
@@ -14,6 +14,7 @@ import Reanimated, {
   useAnimatedStyle,
   useAnimatedReaction,
   useSharedValue,
+  withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useGestureDebug } from '../../utils/devGestureDebug'; // TEMP-DEBUG-GEST
@@ -51,7 +52,8 @@ import { useBrandFollowItem } from '../../hooks/useBrandFollowItem';
 import OfferRow from '../../components/product/OfferRow';
 import Icon from '../../components/Icon';
 import { LoadError, ScreenPlaceholder } from '../../components/LoadState';
-import { useCollections, useProduct, useRetailers } from '../../lib/db/hooks';
+import { useCollections, useProduct, useProducts, useRetailers } from '../../lib/db/hooks';
+import ColorSiblings from '../../components/product/ColorSiblings';
 import { useFollowedCollections } from '../../context/FollowedCollectionsContext';
 import { useFollowToggle } from '../../hooks/useFollowToggle';
 import { getRetailerFollowKey } from '../../lib/collections';
@@ -165,6 +167,37 @@ export default function ProductScreen() {
   // landat (följer övergångens egen progress, även baklänges vid stängning).
   // Minska rörelse: tonas in direkt, utan att vänta på zoomen.
   const reduceMotion = useReduceMotion();
+
+  // "Finns i N färger" (brief 114): modellens produkter som säljs. Byte av färg
+  // ersätter produkten på samma skärm (setParams: tillbaka går dit man kom
+  // ifrån), utan zoom; innehållet tonas ut och in (Minska rörelse: direkt).
+  // Syskonen ligger redan i cachen, så den nya produkten visas direkt.
+  const siblingsQuery = useProducts({ model: product?.modelId }, !!product?.modelId);
+  const siblings = useMemo(() => {
+    const visible = siblingsQuery.data?.products ?? [];
+    if (!product || visible.length < 2) return [];
+    return [product, ...visible.filter((p) => p.id !== product.id)];
+  }, [product, siblingsQuery.data]);
+  const contentOpacity = useSharedValue(1);
+  const contentStyle = useAnimatedStyle(() => ({ opacity: contentOpacity.value }));
+  const showSibling = (siblingId: string) => {
+    haptic.selection();
+    const swap = () => {
+      scrollRef.current?.scrollTo?.({ y: 0, animated: false });
+      router.setParams({ id: siblingId, b: undefined, scrollTo: undefined });
+    };
+    if (reduceMotion) {
+      swap();
+      return;
+    }
+    contentOpacity.value = withTiming(0, { duration: motion.duration.base / 2 }, (finished?: boolean) => {
+      'worklet';
+      if (finished) scheduleOnRN(swap);
+    });
+  };
+  useEffect(() => {
+    contentOpacity.value = reduceMotion ? 1 : withTiming(1, { duration: motion.duration.base / 2 });
+  }, [id, contentOpacity, reduceMotion]);
   const screenAnimation = useScreenAnimation();
   const revealStyle = useAnimatedStyle(() => ({
     opacity: reduceMotion
@@ -388,6 +421,8 @@ export default function ProductScreen() {
     <View style={styles.container}>
       {/* Transition.ScrollView samordnar scrollen med stängningsgesten:
           drag nedåt tar bara över när innehållet är överst. Studsar som vanligt. */}
+      {/* Tonas vid byte av färg (brief 114). */}
+      <Reanimated.View style={[styles.content, contentStyle]}>
       <Transition.ScrollView
         ref={scrollRef}
         showsVerticalScrollIndicator={false}
@@ -410,6 +445,8 @@ export default function ProductScreen() {
           {/* Bildbläddrare (brief 20): tryck på den bild som visas öppnar
               lightboxen på den. Knapparna ovanpå ligger i en egen yta. */}
           <HeroPager
+            // Ny färg (brief 114): bläddraren börjar om på första bilden.
+            key={product.id}
             images={getProductImages(product)}
             thumb={product.thumbUrl}
             heroKey={heroBoundaryId}
@@ -461,6 +498,12 @@ export default function ProductScreen() {
                 {product.reviewCount !== undefined && (
                   <Text style={styles.ratingCount}>{reviewsLabel(product.reviewCount)}</Text>
                 )}
+              </View>
+            )}
+            {/* Finns i N färger (brief 114): under pris och betyg, före Hållbarhet. */}
+            {siblings.length >= 2 && (
+              <View style={styles.colorSiblings}>
+                <ColorSiblings products={siblings} currentId={product.id} onSelect={showSibling} />
               </View>
             )}
           </View>
@@ -551,6 +594,7 @@ export default function ProductScreen() {
           )}
         </Reanimated.View>
       </Transition.ScrollView>
+      </Reanimated.View>
 
     {/* Toppen: bara kantblur bakom statusfält/Dynamic Island, ingen tonad
         övergång över bilden (tidigare temats toning, brief 15). */}
@@ -696,6 +740,12 @@ const useStyles = makeStyles((t) => ({
   // Hållbarhet direkt efter textblocket: tätare än mellan sektionerna (brief 69).
   firstSectionTitle: {
     paddingTop: spacing.xl,
+  },
+  content: {
+    flex: 1,
+  },
+  colorSiblings: {
+    paddingTop: spacing.lg,
   },
   group: {
     marginHorizontal: spacing.screenMargin,

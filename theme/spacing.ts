@@ -24,6 +24,10 @@ export const productCard = {
    *  (brief 107). Fast bredd och bildhöjd, samma på alla kort i raden. */
   shelf: { width: 140, imageHeight: 148 },
 } as const;
+/** "Finns i N färger" på Produktdetalj (brief 114): runda miniatyrer 44 (en
+ *  tryckyta), vald med en ring på 2 och 2 luft mellan ring och bild. */
+export const colorSiblings = { size: 44, ring: 2, ringGap: 2, edge: 1 } as const;
+
 /** Ikonrutor. `chevron` 16: chevron i rader, banner och erbjudanden (brief 58). */
 export const iconSize = { xs: 12, chevron: 16, sm: 18, md: 20, lg: 24 } as const;
 

@@ -58,6 +58,8 @@ export interface CatalogProduct {
   /** DUMMYDATA (brief 77): färger med svenska namn (nycklar i data/colors.ts).
    *  Ersätts av varianter i Fas 0.5. */
   colors?: string[];
+  /** Modellen (samma modell i andra färger, brief 99): Produktdetaljs "Finns i N färger" (brief 114). */
+  modelId?: string;
 }
 
 export type RetailerType = 'brand' | 'store' | 'secondhand';

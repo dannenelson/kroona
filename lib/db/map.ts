@@ -71,6 +71,8 @@ export type OfferRow = {
 export type ProductRow = {
   slug: string;
   name: string;
+  /** Modellen (färgsyskon, brief 99); "Finns i N färger" på Produktdetalj (brief 114). */
+  model_id: string | null;
   first_seen_at: string;
   /** Kom med i källans första inläsning: aldrig Nyhet (brief 95). */
   initial_load: boolean;
@@ -96,7 +98,7 @@ export const OFFER_SELECT = `id, seller_item_id, source_id, condition_type, cond
   price_minor, original_price_minor, stock, shipping, status, seller:organizations(slug)`;
 
 /** Allt en produkt behöver (kort, detalj, filter): bilder, varianter, certifikat och erbjudanden. */
-export const PRODUCT_SELECT = `slug, name, first_seen_at, initial_load, is_featured, sustainability_score, rating, review_count,
+export const PRODUCT_SELECT = `slug, name, model_id, first_seen_at, initial_load, is_featured, sustainability_score, rating, review_count,
   gender, age_group, material, country_of_origin,
   brand:brands!inner(slug, name),
   category:categories!inner(slug, parent:parent_id(slug, parent:parent_id(slug))),
@@ -273,6 +275,7 @@ export function toCatalogProduct(row: ProductRow, now = Date.now()): CatalogProd
   if (sizes.length) product.sizes = sizes;
   if (dimensions.length) product.dimensions = dimensions;
   if (colors.length) product.colors = colors;
+  if (row.model_id) product.modelId = row.model_id;
   return product;
 }
 

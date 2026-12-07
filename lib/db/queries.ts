@@ -78,6 +78,8 @@ export type ProductQuery = {
   style?: string;
   /** Områdets slug: dess kategorier (med underkategorier) och stilar. */
   area?: string;
+  /** Modellens id (brief 114): produkterna i samma modell, bara de som säljs. */
+  model?: string;
 };
 
 function toProductSet(rows: ProductRow[]): ProductSet {
@@ -156,6 +158,7 @@ export async function fetchProducts(query: ProductQuery = {}): Promise<ProductSe
   let request = supabase.from('products').select(PRODUCT_SELECT).eq('status', 'active');
   if (slugs) request = request.in('slug', slugs);
   if (query.brand) request = request.eq('brand.name', query.brand);
+  if (query.model) request = request.eq('model_id', query.model).order('slug');
   if (query.category) request = request.in('category_id', await categoryIds(query.category));
   if (query.area) {
     const selection = await areaSelection(query.area);
