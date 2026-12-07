@@ -10,6 +10,8 @@ export type Fact = {
   note?: string;
   /** Tryckbar rad (chevron), t.ex. indexet öppnar "Så räknar vi" (brief 70). */
   onPress?: () => void;
+  /** Skärmläsarens tips för en tryckbar rad. Standard: indexets "Visar hur indexet räknas". */
+  hint?: string;
 };
 
 /**
@@ -27,16 +29,16 @@ export function indexFact(index: number | undefined, missingNote: string, onPres
  * vänster och värde till höger. Neutral text, inga färger (hållbarhet
  * informerar och dömer aldrig). Bara här tills den behövs på fler ställen.
  */
-export function FactList({ facts }: { facts: readonly Fact[] }) {
+export function FactList({ facts, inline = false }: { facts: readonly Fact[]; /** Utan egen grupp (inuti en annan, t.ex. en öppnad erbjudanderad, brief 113): `label`-etiketter. */ inline?: boolean }) {
   const styles = useStyles();
   const { colors } = useTheme();
   return (
-    <View style={styles.group}>
+    <View style={inline ? undefined : styles.group}>
       {facts.map((fact, i) => {
         const content = (
           <>
             <View style={styles.row}>
-              <Text style={styles.label}>{fact.label}</Text>
+              <Text style={[styles.label, inline && styles.inlineLabel]}>{fact.label}</Text>
               <Text style={styles.value}>{fact.value}</Text>
               {fact.onPress ? <Icon name="chevron-right" color={colors.textTertiary} size={iconSize.chevron} /> : null}
             </View>
@@ -48,7 +50,7 @@ export function FactList({ facts }: { facts: readonly Fact[] }) {
             key={fact.label}
             accessibilityRole="button"
             accessibilityLabel={`${fact.label}, ${fact.value}`}
-            accessibilityHint="Visar hur indexet räknas"
+            accessibilityHint={fact.hint ?? 'Visar hur indexet räknas'}
             onPress={fact.onPress}
             style={({ pressed }) => [styles.item, i > 0 && styles.divider, pressed && styles.pressed]}
           >
@@ -90,6 +92,9 @@ const useStyles = makeStyles((t) => ({
   label: {
     ...typography.body,
     color: t.colors.textSecondary,
+  },
+  inlineLabel: {
+    ...typography.label,
   },
   value: {
     ...typography.body,

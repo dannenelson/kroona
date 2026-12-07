@@ -30,6 +30,8 @@ Nästan varje kort i alla flikar pekar mot en detaljvy, så detaljvyerna wirefra
 
 **Sedan brief 73:** rubrikerna har en liten ikon framför texten: Hållbarhet (löv), Finns begagnad hos (återvinning), Köp hos (kasse), Liknande (bilder).
 
+**Erbjudanderaden (brief 113):** vänster del fäller ut raden med frakt, lager, skick, butikens hållbarhetsindex och "Visa butikens sida ›" (bara det som finns); höger del (pris och utlänksikon) köper och öppnar butiken i en webbläsare inuti appen. Långt tryck: Följ <butik> och Visa butikens sida. Gäller både Köp hos och Finns begagnad hos (tjänsten i stället för butiken). Betalsätt, kundnöjdhet, retur och avstånd visas inte än (idébanken).
+
 **Säljs inte längre (brief 111):** öppnad från en egen lista visar en produkt utan aktivt erbjudande "Säljs inte längre" i stället för priset, och under "Köp hos" raden "Ingen butik säljer den just nu." Finns begagnad hos visas som vanligt om det finns aktiva begagnade erbjudanden (då räknas produkten som såld). Liknande som vanligt (samma kategori).
 
 **Beslut:** Nytt/Begagnat ligger på Erbjudande. Flera begagnat-erbjudanden samtidigt. Prisläge undviker missvisande låga startbud. Begagnat före nytt.

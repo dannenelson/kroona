@@ -5,7 +5,8 @@
 // ägs av react-native-screen-transitions, se components/product/productTransition.ts. Delar som bara används här (erbjudanderad, faktarad, Spara-knapp)
 // bor i components/product/ tills de behövs på fler ställen.
 import { useMemo, useRef, useState } from 'react';
-import { Linking, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import * as WebBrowser from 'expo-web-browser';
 import Reanimated, {
   Extrapolation,
   interpolate,
@@ -50,12 +51,16 @@ import { useBrandFollowItem } from '../../hooks/useBrandFollowItem';
 import OfferRow from '../../components/product/OfferRow';
 import Icon from '../../components/Icon';
 import { LoadError, ScreenPlaceholder } from '../../components/LoadState';
-import { useProduct, useRetailers } from '../../lib/db/hooks';
+import { useCollections, useProduct, useRetailers } from '../../lib/db/hooks';
+import { useFollowedCollections } from '../../context/FollowedCollectionsContext';
+import { useFollowToggle } from '../../hooks/useFollowToggle';
+import { getRetailerFollowKey } from '../../lib/collections';
+import { conditionGradeChipLabel } from '../../lib/conditionGrade';
 import { useProductList } from '../../lib/db/list';
 import { EMPTY_FILTER_STATE } from '../../lib/productFilters';
 import { categorySlugOf } from '../../lib/db/map';
 import { clickOffer } from '../../lib/db/clicks';
-import type { Offer } from '../../types/catalog';
+import type { Offer, Retailer } from '../../types/catalog';
 
 // Lokala layoutmått: hero 4:5 (referensen 390 × 500), liknande-kort 140 × 176.
 const HERO_ASPECT = 4 / 5;
@@ -119,6 +124,10 @@ export default function ProductScreen() {
   const retailers = retailersQuery.data;
   // Alla varumärken har en sida (brief 112), även de utan ägare.
   const brands = useBrands().data;
+  // Erbjudanderaden (brief 113): följ butiken och dess sida.
+  const collections = useCollections().data?.collections;
+  const { isFollowed, toggleFollowed } = useFollowedCollections();
+  const followToggle = useFollowToggle();
   const followItem = useBrandFollowItem(product?.brand ?? '');
   const heroHeight = width / HERO_ASPECT;
   // Toppen byter till nedscrollat läge när hero har passerat under toppbaren.
@@ -225,7 +234,8 @@ export default function ProductScreen() {
       if (clicking.current) return;
       clicking.current = true;
       clickOffer(offer.offerId, 'product_detail')
-        .then((url) => Linking.openURL(url))
+        // I appen (brief 113): SFSafariViewController på iOS, Custom Tabs på Android.
+        .then((url) => WebBrowser.openBrowserAsync(url))
         .catch(() => snackbar.show({ icon: 'error', text: 'Det gick inte att öppna butiken. Försök igen.' }))
         .finally(() => {
           clicking.current = false;
@@ -234,6 +244,45 @@ export default function ProductScreen() {
     }
     // Seedens dummyerbjudanden: ingen utlänk, bara en bekräftelse.
     snackbar.show({ icon: 'external', text: `Du skulle nu gå till ${name}` });
+  };
+
+  // Erbjudanderadens öppnade del och meny (brief 113): bara det som finns, i
+  // ordningen frakt, lager, skick, butikens hållbarhetsindex och Visa butikens sida.
+  const offerRowExtras = (offer: Offer, retailer: Retailer | undefined) => {
+    const service = retailer?.retailerType === 'secondhand';
+    const facts: Fact[] = [];
+    if (offer.shipping) facts.push({ label: 'Frakt och leverans', value: offer.shipping });
+    facts.push({ label: 'Lager', value: STOCK_LABEL[offer.stock] });
+    if (offer.condition === 'used') {
+      const grade = offer.conditionGrade && offer.conditionGrade !== 'F' ? conditionGradeChipLabel(offer.conditionGrade) : undefined;
+      const value = grade ?? offer.conditionNote;
+      if (value) facts.push({ label: 'Skick', value, note: grade && offer.conditionNote ? offer.conditionNote : undefined });
+    }
+    if (!retailer) return { facts, menuItems: [] };
+    facts.push(
+      indexFact(
+        retailer.sustainabilityIndex,
+        service
+          ? 'Tjänsten har inte redovisat sin hållbarhet hos Kroona än.'
+          : 'Butiken har inte redovisat sin hållbarhet hos Kroona än.',
+        retailer.sustainabilityIndex !== undefined ? () => openIndexSheet(retailer.sustainabilityIndex!, retailer.id) : undefined,
+      ),
+    );
+    const pageLabel = service ? 'Visa tjänstens sida' : 'Visa butikens sida';
+    const openPage = () => router.push({ pathname: '/partner/[id]', params: { id: retailer.id } });
+    facts.push({ label: pageLabel, value: '', onPress: openPage, hint: `Öppnar ${retailer.name}` });
+    const menuItems: ContextMenuItem[] = [];
+    if (retailers && collections) {
+      const key = getRetailerFollowKey(retailer.id, retailers, collections);
+      const followed = isFollowed(key);
+      menuItems.push({
+        label: followed ? `Sluta följa ${retailer.name}` : `Följ ${retailer.name}`,
+        icon: followed ? 'company-check' : 'company-add',
+        onPress: () => followToggle({ followed, company: true, name: retailer.name, toggle: () => toggleFollowed(key) }),
+      });
+    }
+    menuItems.push({ label: pageLabel, icon: 'chevron-right', navigation: true, onPress: openPage });
+    return { facts, menuItems };
   };
 
   // Laddar (ingen produkt i cachen än): lugn platshållare. Fel: text och Försök igen.
@@ -424,8 +473,8 @@ export default function ProductScreen() {
                         .filter(Boolean)
                         .join(' · ')}
                       price={offer.price}
-                      stock={STOCK_LABEL[offer.stock]}
-                      onPress={() => onOffer(offer)}
+                      onBuy={() => onOffer(offer)}
+                      {...offerRowExtras(offer, group.retailer)}
                     />
                   ))}
               </View>
@@ -454,8 +503,8 @@ export default function ProductScreen() {
                       name={retailer?.name ?? ''}
                       detail={`Ny · ${offer.shipping}`}
                       price={offer.price}
-                      stock={STOCK_LABEL[offer.stock]}
-                      onPress={() => onOffer(offer)}
+                      onBuy={() => onOffer(offer)}
+                      {...offerRowExtras(offer, retailer)}
                     />
                   );
                 })}
