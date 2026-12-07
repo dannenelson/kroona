@@ -19,6 +19,9 @@ import { useFollowedCollections } from '../../context/FollowedCollectionsContext
 import { useFollowedPeople } from '../../context/FollowedPeopleContext';
 import { ALL_SAVED_ID, ALL_SAVED_NAME, useUserCollections } from '../../context/UserCollectionsContext';
 import { useAreas, useCollections, usePeople, useProductsBySlugs, useRetailers } from '../../lib/db/hooks';
+import { useBrands } from '../../lib/db/brands';
+import { getBrandOrRetailerPage } from '../../lib/brandPages';
+import { brandFollowKey } from '../../hooks/useBrandFollowItem';
 import { useAreaSummaries, useCollectionSummaries, type Summary } from '../../lib/db/home';
 import { useListTotals } from '../../lib/db/list';
 import { currentSlug } from '../../data/productSlugs';
@@ -27,11 +30,10 @@ import { sortByName } from '../../lib/sortByName';
 import {
   getCurator,
   getRetailerCollections,
-  getRetailerFollowKey,
   getRetailerIdForBrandCollection,
 } from '../../lib/collections';
 import type { Collection } from '../../types/catalog';
-import { cardImage, getRetailer } from '../../lib/catalog';
+import { cardImage } from '../../lib/catalog';
 import type { Area, Person, Retailer, UserCollection } from '../../types/catalog';
 import { tabBarSpace } from '../../components/CustomTabBar';
 import { ProductGridPlaceholder } from '../../components/LoadState';
@@ -323,12 +325,15 @@ function FollowingTab() {
   const collectionsQuery = useCollections();
   const areasQuery = useAreas();
   const peopleQuery = usePeople();
+  // Varumärken utan ägare (brief 112) följs med sin slug.
+  const brandsQuery = useBrands();
   const collectionSummaries = useCollectionSummaries().data;
   const areaSummaries = useAreaSummaries().data;
   const catalog = useMemo(
     () =>
-      retailersQuery.data && collectionsQuery.data && areasQuery.data && peopleQuery.data
+      retailersQuery.data && collectionsQuery.data && areasQuery.data && peopleQuery.data && brandsQuery.data
         ? {
+            brands: brandsQuery.data,
             retailers: retailersQuery.data,
             collections: collectionsQuery.data.collections,
             retailerCollections: collectionsQuery.data.retailerCollections,
@@ -337,7 +342,7 @@ function FollowingTab() {
             people: peopleQuery.data,
           }
         : undefined,
-    [retailersQuery.data, collectionsQuery.data, areasQuery.data, peopleQuery.data],
+    [retailersQuery.data, collectionsQuery.data, areasQuery.data, peopleQuery.data, brandsQuery.data],
   );
   const people = useMemo(
     () =>
@@ -368,7 +373,7 @@ function FollowingTab() {
         continue;
       }
       const retailerId = c ? getRetailerIdForBrandCollection(c, catalog.retailers) : key;
-      const r = retailerId ? getRetailer(retailerId, catalog.retailers) : undefined;
+      const r = retailerId ? getBrandOrRetailerPage(retailerId, catalog.retailers, catalog.brands) : undefined;
       if (r && r.retailerType === 'brand') brandMap.set(r.id, r);
     }
     // A–Ö (brief 42); "Visa alla" visar då de tre första alfabetiskt först.
@@ -413,7 +418,7 @@ function FollowingTab() {
                   followed: true,
                   company: true,
                   name: r.name,
-                  toggle: () => toggleFollowed(getRetailerFollowKey(r.id, catalog.retailers, catalog.collections)),
+                  toggle: () => toggleFollowed(brandFollowKey(r, catalog.retailers, catalog.collections)),
                 })
               }
             />

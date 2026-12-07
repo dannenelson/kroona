@@ -97,7 +97,7 @@ En och samma användartabell för alla, byggd på Supabase-inloggningen. Konsume
 Användare × Organisation × roll (`admin` · `medlem`). En användare kan tillhöra flera organisationer, till exempel en byrå (D4). Tabellen och några påhittade rader finns i 0.5 så att åtkomstreglerna kan skrivas rätt från början. Inloggning till portalen och inbjudningar kommer i Fas 1.
 
 **Varumärke** — *0.5*
-Har en egen sida som går att följa, med eller utan ägare. Utan ägare visar sidan namn, logga (om Kroona har den), produkterna och vilka butiker som säljer dem. Med ägare får sidan också den information som ägaren lägger in (beskrivning, hållbarhet, samlingar).
+Har en egen sida som går att följa, med eller utan ägare. Utan ägare visar sidan namn, logga (om Kroona har den), produkterna och vilka butiker som säljer dem. Med ägare får sidan också den information som ägaren lägger in (beskrivning, hållbarhet, samlingar). **Byggt (brief 112):** sidan nås med varumärkets slug (`/partner/<slug>`); med ägare med organisationens slug som förut. Följs i `follows` med `target_type` brand och varumärkets id, i appen med sluggen som nyckel, och Följer-flödet (`private.feed_source`) ger varumärkets produkter för den. Får varumärket en ägare pekar samma följning på ägarens profil.
 
 | Fält | Kommentar | Fas |
 |---|---|---|

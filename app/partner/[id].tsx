@@ -17,14 +17,14 @@ import Reanimated, {
 import { useScreenAnimation } from 'react-native-screen-transitions';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { makeStyles, typography, spacing, touchTarget, edgeBlur, motion, logo, profileHero, filterList, sectionTitleIcon } from '../../theme';
+import { makeStyles, typography, spacing, touchTarget, edgeBlur, motion, logo, profileHero, filterList, sectionTitleIcon, listRow } from '../../theme';
 import BrandLogo from '../../components/BrandLogo';
 import { getRetailer } from '../../lib/catalog';
-import {
-  getRetailerCoverImage,
-  getRetailerCollections,
-  getRetailerFollowKey,
-} from '../../lib/collections';
+import { getRetailerCoverImage, getRetailerCollections } from '../../lib/collections';
+import { getBrandOrRetailerPage } from '../../lib/brandPages';
+import { useBrands } from '../../lib/db/brands';
+import { brandFollowKey } from '../../hooks/useBrandFollowItem';
+import ListRow from '../../components/ListRow';
 import { useAreas, useCollections, useRetailers } from '../../lib/db/hooks';
 import { useListTotals, useProductFacets, useProductList, type ListSelection } from '../../lib/db/list';
 import { EMPTY_FILTER_STATE } from '../../lib/productFilters';
@@ -44,7 +44,7 @@ import PartnerCard from '../../components/PartnerCard';
 import FilteredProducts from '../../components/FilteredProducts';
 import { useListFilters } from '../../hooks/useProductFilters';
 import ProfileHero from '../../components/ProfileHero';
-import SustainabilitySection from '../../components/partner/SustainabilitySection';
+import SustainabilitySection, { MISSING_NOTE_UNOWNED_BRAND } from '../../components/partner/SustainabilitySection';
 
 
 export default function PartnerScreen() {
@@ -65,7 +65,10 @@ export default function PartnerScreen() {
   const retailersQuery = useRetailers();
   const collectionsQuery = useCollections();
   const allAreas = useAreas().data;
-  const retailer = retailersQuery.data ? getRetailer(id, retailersQuery.data) : undefined;
+  // Varumärken utan ägare (brief 112): sidan byggs ur varumärket (id = dess slug).
+  const brandsQuery = useBrands();
+  const retailer =
+    retailersQuery.data && brandsQuery.data ? getBrandOrRetailerPage(id, retailersQuery.data, brandsQuery.data) : undefined;
   const selection = useMemo(
     (): ListSelection =>
       retailer?.retailerType === 'brand' ? { brand: retailer.brandName } : { seller: retailer?.id },
@@ -125,7 +128,7 @@ export default function PartnerScreen() {
 
   const back = () => router.back();
 
-  if (retailersQuery.isLoading || collectionsQuery.isLoading) {
+  if (retailersQuery.isLoading || collectionsQuery.isLoading || brandsQuery.isLoading) {
     return (
       <View style={styles.container}>
         <ScreenPlaceholder />
@@ -135,7 +138,7 @@ export default function PartnerScreen() {
       </View>
     );
   }
-  if (retailersQuery.isError || collectionsQuery.isError) {
+  if (retailersQuery.isError || collectionsQuery.isError || brandsQuery.isError) {
     return (
       <View style={[styles.container, { paddingTop: insets.top }]}>
         <TopBar tone="plain" left={{ name: 'back-arrow', accessibilityLabel: 'Tillbaka', onPress: back }} />
@@ -143,6 +146,7 @@ export default function PartnerScreen() {
           onRetry={() => {
             retailersQuery.refetch();
             collectionsQuery.refetch();
+            brandsQuery.refetch();
           }}
         />
       </View>
@@ -158,8 +162,8 @@ export default function PartnerScreen() {
     );
   }
 
-  // Följ-målet är varumärket ({ kind: 'retailer' }), se getRetailerFollowKey.
-  const followKey = getRetailerFollowKey(retailer.id, retailersQuery.data ?? [], collectionsQuery.data?.collections ?? []);
+  // Varumärken utan ägare följs med sin slug (brief 112).
+  const followKey = brandFollowKey(retailer, retailersQuery.data ?? [], collectionsQuery.data?.collections ?? []);
   const followed = isFollowed(followKey);
   // Områden härleds ur företagets produkter (lib/retailerAreas.ts).
   const retailerAreas = getRetailerAreas(retailer, baseFacets?.picks.categories ?? {}, areaNames);
@@ -178,6 +182,16 @@ export default function PartnerScreen() {
         { label: 'Dela', icon: 'share', onPress: () => snackbar.show({ icon: 'share', text: 'Delning kommer senare', thumbUri: coverUrl }) },
       ],
     });
+  // Säljs hos (varumärken utan ägare, brief 112): butikerna som säljer varumärkets
+  // produkter, ur listans fasett Butik (synliga säljare), tryckbara till butikens
+  // sida. Varumärken med ägare ser ut som förut.
+  const sellers =
+    retailer.unowned
+      ? (baseFacets?.lists.retailers ?? []).flatMap((v) => {
+          const r = getRetailer(v.value, retailersQuery.data ?? []);
+          return r && r.id !== retailer.id ? [r] : [];
+        })
+      : [];
   const presence = [
     ...(retailer.presence.online ? ['E-handel'] : []),
     ...(retailer.presence.stores.length > 0 ? [`Butiker: ${retailer.presence.stores.join(', ')}`] : []),
@@ -217,6 +231,9 @@ export default function PartnerScreen() {
 
         <Reanimated.View style={[styles.body, revealStyle]}>
 
+          {/* Varumärke utan ägare (brief 112): ingen Om, det som saknas syns som frånvaro. */}
+          {!retailer.unowned && (
+          <>
           <SectionTitle
             title={
               retailer.retailerType === 'brand'
@@ -232,9 +249,33 @@ export default function PartnerScreen() {
             <Text style={styles.paragraph}>{retailer.description}</Text>
             <Text style={styles.paragraph}>{retailer.values}</Text>
           </View>
+          </>
+          )}
 
           {/* Hållbarhet (brief 69–70): alltid; "Ej redovisat" utan index, certifikat och initiativ bara när de finns. */}
-          <SustainabilitySection retailer={retailer} indexSeed={retailer.id} titleStyle={styles.sectionTitle} />
+          <SustainabilitySection
+            retailer={retailer}
+            indexSeed={retailer.id}
+            titleStyle={styles.sectionTitle}
+            missingNote={retailer.unowned ? MISSING_NOTE_UNOWNED_BRAND : undefined}
+          />
+
+          {sellers.length > 0 && (
+            <>
+              <SectionTitle title="Säljs hos" leadingIcon="shopping-bag" style={styles.sectionTitle} />
+              {/* Samma rader som Varumärken i Sparat → Följer: logotyp eller initialer, namn. */}
+              {sellers.map((r) => (
+                <ListRow
+                  key={r.id}
+                  title={r.name}
+                  compact
+                  thumb={<BrandLogo retailerId={r.id} initial={r.initial} size={listRow.compactThumb} />}
+                  thumbRadius={listRow.compactThumb / 2}
+                  onPress={() => router.push({ pathname: '/partner/[id]', params: { id: r.id } })}
+                />
+              ))}
+            </>
+          )}
 
           {presence.length > 0 && (
             <>

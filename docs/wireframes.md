@@ -61,6 +61,8 @@ Nästan varje kort i alla flikar pekar mot en detaljvy, så detaljvyerna wirefra
 5. **Samlingar · N**: hylla med kollektioner
 6. **Produkter** (rubrik utan antal, brief 78): filterrad, resultatrad med "N produkter" och produktgrid (§10)
 
+**Varumärke utan ägare (brief 112):** alla varumärken har en sida (`/partner/<varumärkets slug>`), även de som bara finns i en butiks fil. Samma komponent och hierarkirörelse. Hero med första produktens bild (Rekommenderat), initialavatar, namn, områden och Följ med antal (dummy). ⋯: Följ/Sluta följa, Dela. Sedan **Hållbarhet** ("Ej redovisat", "Varumärket har inte redovisat sin hållbarhet hos Kroona än."), **Säljs hos** (butikerna som säljer märket, rader som Varumärken i Sparat, tryck öppnar butikens sida) och **Produkter** med filter (Varumärke och Butik visas inte). Ingen Om, inga tomma rutor för logotyp, certifikat eller initiativ: det som saknas syns som frånvaro. Märket på Produktdetalj öppnar sidan för alla produkter. Följs med varumärkets slug och syns i Sparat → Följer → Varumärken och i Följer-flödet. Ett varumärke med ägare ser ut som förut.
+
 **Sedan brief 73:** rubrikerna har en liten ikon framför texten: Om … (info), Hållbarhet (löv), Finns (kartnål), Samlingar (mappar), Produkter (produkt). Följ-pillen i hero får ingen snackbar; den byter själv till "Följer".
 
 ---

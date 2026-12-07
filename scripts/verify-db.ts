@@ -16,6 +16,7 @@ import { checkMatchQueue } from './verify-match';
 import { checkFieldSources } from './verify-fields';
 import { checkSizeFacets, checkSizes } from './verify-sizes';
 import { checkUnavailable } from './verify-unavailable';
+import { checkBrandPages } from './verify-brands';
 import { resetTestGuest, testGuest } from './lib/test-guest';
 
 /**
@@ -553,6 +554,10 @@ async function main() {
     // --- Säljs inte längre (brief 111) ----------------------------------------------
     console.log('\nSäljs inte längre (brief 111)');
     await checkUnavailable(pg, report);
+
+    // --- Varumärkessidor (brief 112) -------------------------------------------------
+    console.log('\nVarumärkessidor (brief 112)');
+    await checkBrandPages(pg, report);
 
     // --- Constraints (i en transaktion som rullas tillbaka) ------------------
     console.log('\nConstraints');

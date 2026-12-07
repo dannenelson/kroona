@@ -21,13 +21,19 @@ type Props = {
   indexSeed?: string;
   /** Rubrikens stil, samma som skärmens övriga avsnitt. */
   titleStyle?: StyleProp<ViewStyle>;
+  /** Den neutrala raden under "Ej redovisat" (varumärken utan ägare har en egen, brief 112). */
+  missingNote?: string;
 };
+
+export const MISSING_NOTE_COMPANY = 'Företaget har inte redovisat sin hållbarhet.';
+/** Varumärke utan ägare (brief 112): "än" säger att det går att ändra. */
+export const MISSING_NOTE_UNOWNED_BRAND = 'Varumärket har inte redovisat sin hållbarhet hos Kroona än.';
 
 export function hasSustainability({ sustainabilityIndex, certifications, initiatives }: Props['retailer']) {
   return sustainabilityIndex !== undefined || !!certifications?.length || !!initiatives?.length;
 }
 
-export default function SustainabilitySection({ retailer, titleStyle, indexSeed = '' }: Props) {
+export default function SustainabilitySection({ retailer, titleStyle, indexSeed = '', missingNote = MISSING_NOTE_COMPANY }: Props) {
   const styles = useStyles();
   const { colors } = useTheme();
   const sheet = useSheet();
@@ -58,7 +64,7 @@ export default function SustainabilitySection({ retailer, titleStyle, indexSeed 
           facts={[
             indexFact(
               sustainabilityIndex,
-              'Företaget har inte redovisat sin hållbarhet.',
+              missingNote,
               sustainabilityIndex !== undefined ? () => openIndexSheet(sustainabilityIndex, indexSeed) : undefined,
             ),
           ]}

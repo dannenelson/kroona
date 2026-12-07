@@ -102,6 +102,9 @@ export interface Retailer {
   certifications?: Certification[];
   /** Hållbara initiativ (brief 69). */
   initiatives?: SustainabilityInitiative[];
+  /** Varumärke utan ägare (brief 112): sidan byggs ur varumärket (`id` = varumärkets slug),
+   *  utan Om, logotyp, certifikat och initiativ; Hållbarhet visar "inte redovisat … än". */
+  unowned?: boolean;
 }
 
 export type OfferCondition = 'new' | 'used';

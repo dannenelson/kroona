@@ -73,15 +73,16 @@ function followTargets(): Promise<FollowIndex> {
       supabase.from('collections').select('id, slug').eq('visibility', 'public'),
       supabase.from('areas').select('id, slug'),
       supabase.from('organizations').select('id, slug, profile_type'),
-      supabase.from('brands').select('id, owner_organization_id').not('owner_organization_id', 'is', null),
+      supabase.from('brands').select('id, slug, owner_organization_id'),
       supabase.from('profiles').select('id, slug').not('slug', 'is', null),
     ]);
     const byKey = new Map<string, Target>();
     for (const c of must(collections) as { id: string; slug: string }[]) byKey.set(c.slug, { type: 'collection', id: c.id });
     for (const a of must(areas) as { id: string; slug: string }[]) byKey.set(a.slug, { type: 'area', id: a.id });
-    const ownedBrand = new Map(
-      (must(brands) as { id: string; owner_organization_id: string }[]).map((b) => [b.owner_organization_id, b.id]),
-    );
+    const brandRows = must(brands) as { id: string; slug: string; owner_organization_id: string | null }[];
+    const ownedBrand = new Map(brandRows.flatMap((b) => (b.owner_organization_id ? [[b.owner_organization_id, b.id] as const] : [])));
+    // Varumärken utan ägare (brief 112) följs med sin slug.
+    for (const b of brandRows) if (!b.owner_organization_id) byKey.set(b.slug, { type: 'brand', id: b.id });
     for (const o of must(organizations) as { id: string; slug: string; profile_type: string }[]) {
       if (o.profile_type === 'brand') {
         const brandId = ownedBrand.get(o.id);

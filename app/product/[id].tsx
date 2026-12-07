@@ -29,9 +29,10 @@ import {
   getProductImages,
   getNewOffers,
   getRetailer,
-  getRetailerForBrand,
   getUsedOffersByService,
 } from '../../lib/catalog';
+import { getBrandPage } from '../../lib/brandPages';
+import { useBrands } from '../../lib/db/brands';
 import { formatPrice, formatScore } from '../../utils/format';
 import { haptic } from '../../utils/haptic';
 import { useSnackbar } from '../../components/Snackbar';
@@ -116,6 +117,8 @@ export default function ProductScreen() {
   const similarQuery = useProductList(similarSelection, EMPTY_FILTER_STATE, 'recommended', !!product && !productQuery.data?.partial);
   const retailersQuery = useRetailers();
   const retailers = retailersQuery.data;
+  // Alla varumärken har en sida (brief 112), även de utan ägare.
+  const brands = useBrands().data;
   const followItem = useBrandFollowItem(product?.brand ?? '');
   const heroHeight = width / HERO_ASPECT;
   // Toppen byter till nedscrollat läge när hero har passerat under toppbaren.
@@ -267,7 +270,8 @@ export default function ProductScreen() {
     );
   }
 
-  const brandProfile = getRetailerForBrand(product.brand, retailers ?? []);
+  // Märket öppnar varumärkets sida: ägarens profil, annars varumärkets egen (brief 112).
+  const brandProfile = getBrandPage(product.brand, retailers ?? [], brands ?? []);
 
   // Scrollar så att rubriken Liknande hamnar under toppbaren (mer-menyn och
   // `scrollTo=similar` från kortmenyn). När innehållet är kort stannar det vid botten.
