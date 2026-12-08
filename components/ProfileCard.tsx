@@ -48,7 +48,7 @@ export default function ProfileCard({ name, initial, partnerId, personId }: Prop
   // Varumärke med logotyp (brief 47): logotypen på mörk platta i stället för initialer.
   const hasLogo = !!useBrandLogoUrl(partnerId);
   const circle = hasLogo ? (
-    <BrandLogo retailerId={partnerId} size={SIZE} style={styles.logoCircle} />
+    <BrandLogo retailerId={partnerId} initial={initial} size={SIZE} style={styles.logoCircle} />
   ) : (
     <View style={styles.circle}>
       <Text style={styles.initial}>{initial}</Text>

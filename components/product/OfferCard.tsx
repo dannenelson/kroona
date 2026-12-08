@@ -2,16 +2,13 @@ import { useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import Reanimated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { GestureDetector } from 'react-native-gesture-handler';
-import { makeStyles, useTheme, typography, fonts, spacing, radius, touchTarget, iconSize, motion, offerRow, overlay, logo } from '../../theme';
+import { makeStyles, useTheme, typography, fonts, spacing, radius, touchTarget, iconSize, motion, offerRow } from '../../theme';
 import { usePressAnimation } from '../../hooks/usePressAnimation';
 import { useLongPressMenu } from '../../hooks/useLongPressMenu';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
-import { useSvg } from '../../lib/db/hooks';
-import { LOGO_ASPECT, RETAILER_LOGO_FILL, isWhiteLogo } from '../../lib/db/logos';
 import { formatPrice } from '../../utils/format';
 import Icon, { type IconName } from '../Icon';
-import { useBrandLogoUrl } from '../BrandLogo';
-import { logoFromUrl } from '../RemoteLogo';
+import BrandLogo from '../BrandLogo';
 import type { ContextMenuItem } from '../ProductContextMenu';
 
 /** En signal under logotypen. `key` efter typ, inte text: två signaler kan ha samma text (betyg 4,2 och index 4,2). */
@@ -43,36 +40,6 @@ type Props = {
 };
 
 const HIT = (touchTarget - offerRow.expand) / 2;
-/** Logotypens längsta sida på plattan: `logo.plateShare` av plattans höjd gånger proportionen. */
-const LOGO_BOX = offerRow.plateHeight * logo.plateShare * LOGO_ASPECT;
-
-/**
- * Logotypplattan (brief 117): 112 × 40, ljus i båda lägena med logotypen i
- * mörk variant; i ljust läge en hårlinje så att den inte smälter in i kortet.
- * Vita logotyper står kvar på den mörka plattan. Saknas logotyp: namnet i
- * versaler (`label` 600) på den ljusa plattan.
- */
-function LogoPlate({ retailerId, name }: { retailerId?: string; name: string }) {
-  const styles = useStyles();
-  const { scheme } = useTheme();
-  const url = useBrandLogoUrl(retailerId);
-  const xml = useSvg(url).data;
-  const Logo = logoFromUrl(url);
-  const dark = isWhiteLogo(xml);
-  const w = Math.min(offerRow.plateWidth, LOGO_BOX / (RETAILER_LOGO_FILL[retailerId ?? ''] ?? 1));
-  return (
-    <View style={[styles.plate, dark ? styles.plateDark : styles.plateLight, !dark && scheme === 'light' && styles.plateEdge]}>
-      {Logo ? (
-        <Logo width={w} height={w / LOGO_ASPECT} />
-      ) : (
-        <Text style={styles.plateName} numberOfLines={1}>
-          {name.toUpperCase()}
-        </Text>
-      )}
-    </View>
-  );
-}
-
 /**
  * Butikskortet på Produktdetalj (brief 117, enligt canvasen "Kroona –
  * butiksraden på Produktdetalj"; lager, sortering och "Inkl. frakt" från
@@ -122,7 +89,17 @@ export default function OfferCard({
   const bodyStyle = useAnimatedStyle(() => ({ height: contentHeight.value * progress.value }));
   const chevronStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${progress.value * 180}deg` }] }));
 
-  const plate = <LogoPlate retailerId={retailerId} name={name} />;
+  // Logotypen enligt regelverket (brief 118): ljus platta, samma optiska yta, namnet på en rad utan logotyp.
+  const plate = (
+    <BrandLogo
+      retailerId={retailerId}
+      name={name}
+      shape="plate"
+      size={offerRow.plateWidth}
+      height={offerRow.plateHeight}
+      style={styles.plate}
+    />
+  );
   const menu = useLongPressMenu({ items: menuItems, radius: radius.tile, renderOverlay: () => plate });
   const priceText = `${formatPrice(price)} kronor`;
 
@@ -297,33 +274,9 @@ const useStyles = makeStyles((t) => ({
   expandPressed: {
     backgroundColor: t.colors.pressed,
   },
+  // Plattans radie som i brief 117 (`radius.tile`); resten följer regelverket i BrandLogo.
   plate: {
-    width: offerRow.plateWidth,
-    height: offerRow.plateHeight,
     borderRadius: radius.tile,
-    borderCurve: 'continuous',
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-    paddingHorizontal: spacing.sm,
-  },
-  plateLight: {
-    backgroundColor: overlay.logoPlateLight,
-  },
-  plateDark: {
-    backgroundColor: overlay.logoPlate,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: overlay.logoPlateEdge,
-  },
-  // Ljust läge: hårlinje så att den ljusa plattan inte smälter in i kortet.
-  plateEdge: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: t.colors.border,
-  },
-  plateName: {
-    ...typography.label,
-    fontFamily: fonts.ui600,
-    color: overlay.logoPlateInk,
   },
   priceRow: {
     flex: 1,

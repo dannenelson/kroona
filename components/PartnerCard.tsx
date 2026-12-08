@@ -97,7 +97,7 @@ export default function PartnerCard({ id, name, tag, itemCount, imageUrl, varian
         // Har varumärket en logotyp (brief 47) ersätter den namnet, på platta;
         // namnet är kvar som tillgänglighetsetikett på kortet.
         hasLogo ? (
-          <BrandLogo retailerId={partnerId} size={width * logo.plateShare} shape="plate" />
+          <BrandLogo retailerId={partnerId} name={name} size={width * logo.plateShare} shape="plate" />
         ) : (
           <Text style={styles.brandName}>{name}</Text>
         )

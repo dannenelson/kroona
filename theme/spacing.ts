@@ -137,10 +137,21 @@ export const editorialCard = {
   chipAvatar: 20,
 } as const;
 
-/** Logotyper (brief 47). Återförsäljare: logotypens längsta SYNLIGA sida tar
- *  `plateShare` av cirkelns diameter / plattans bredd (brief 65, uppmätt per fil). Samlingar på EditorialCard: `largeShare` / `smallShare` av kortets
+/** Logotyper (brief 47). Återförsäljare: regelverket i brief 118 (nedan). Samlingar på EditorialCard: `largeShare` / `smallShare` av kortets
  *  bredd, högst `maxHeight` hög. */
 export const logo = {
+  /** Regelverket för butikslogotyper (brief 118): plattans inre luft (6 uppe/nere,
+   *  10 på sidorna), målytan som andel av plattans innerruta (alla logotyper
+   *  täcker ungefär lika stor yta; breda begränsas av bredden, kvadratiska av
+   *  höjden), cirkelns inre ruta (kvadrat, `circleInset` luft per sida av
+   *  diametern) och dess målyta, och minsta textstorlek för namnet på plattan. */
+  platePaddingX: 10,
+  platePaddingY: 6,
+  plateArea: 0.42,
+  circleInset: 0.15,
+  circleArea: 0.32,
+  nameMinFont: 11,
+  /** Plattans bredd på varumärkeskortet (PartnerCard) som andel av kortets bredd. */
   plateShare: 0.6,
   largeShare: 0.65, // brief 51 (0,6 i brief 47)
   smallShare: 0.85, // brief 51 (0,75 i brief 47)

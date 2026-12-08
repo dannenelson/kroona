@@ -21,6 +21,7 @@ import { checkStock } from './verify-stock';
 import { checkColorSiblings } from './verify-colors';
 import { checkShipping } from './verify-shipping';
 import { checkOfferCard } from './verify-offer-card';
+import { checkLogos } from './verify-logos';
 import { resetTestGuest, testGuest } from './lib/test-guest';
 
 /**
@@ -578,6 +579,10 @@ async function main() {
     // --- Butikskortet (brief 117) -------------------------------------------------------
     console.log('\nButikskortet (brief 117)');
     await checkOfferCard(pg, report);
+
+    // --- Butikslogotyperna (brief 118) -----------------------------------------------
+    console.log('\nButikslogotyperna (brief 118)');
+    await checkLogos(pg, report);
 
     // --- Constraints (i en transaktion som rullas tillbaka) ------------------
     console.log('\nConstraints');

@@ -1,17 +1,22 @@
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { overlay, radius, logo } from '../theme';
-import { RETAILER_LOGO_FILL, LOGO_ASPECT } from '../lib/db/logos';
-import { useRetailers } from '../lib/db/hooks';
+import { useMemo } from 'react';
+import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { SvgXml } from 'react-native-svg';
+import { overlay, radius, logo, typography, fonts } from '../theme';
+import { useRetailers, useSvg } from '../lib/db/hooks';
+import { circleTarget, logoAspect, logoSize, plateTarget, prepareLogo } from '../lib/logoLayout';
 import Avatar from './Avatar';
-import { logoFromUrl } from './RemoteLogo';
 
 type Props = {
   retailerId?: string;
   /** Cirkelns diameter, eller plattans bredd (`shape="plate"`). */
   size: number;
-  /** Initialer när logotyp saknas (dagens initialavatar). Utan: inget ritas. */
+  /** Plattans höjd. Standard: halva bredden (2:1, t.ex. varumärkeskortet). */
+  height?: number;
+  /** Initialer i cirkeln när logotyp saknas. Utan: inget ritas. */
   initial?: string;
-  /** 'circle' (avatar) eller 'plate' (liggande platta 2:1, t.ex. på varumärkeskortet). */
+  /** Namnet på plattan när logotyp saknas (regel 5). Utan: inget ritas. */
+  name?: string;
+  /** 'circle' (avatar) eller 'plate' (liggande platta). */
   shape?: 'circle' | 'plate';
   style?: StyleProp<ViewStyle>;
 };
@@ -23,29 +28,59 @@ export function useBrandLogoUrl(retailerId?: string): string | undefined {
 }
 
 /**
- * Återförsäljarlogotyp (brief 47) på en mörk platta (`overlay.logoPlate`,
- * samma i båda teman) med 1 px kant, eftersom flera logotyper är vita.
- * Logotypens längsta synliga sida tar ca 60 % (`logo.plateShare`) av cirkelns
- * diameter eller plattans bredd (brief 65): ramen (90 × 45) skalas efter hur
- * mycket av den logotypen fyller (`RETAILER_LOGO_FILL`, uppmätt), centrerad,
- * bevarad proportion. Saknas logotyp: initialavatar.
+ * Butikslogotyp enligt regelverket i brief 118 (lib/logoLayout.ts), samma
+ * överallt: alltid den ljusa plattan (`overlay.logoPlateLight`) i båda lägena,
+ * ingen kant. Filen är beskuren till sin synliga form och skalas till samma
+ * optiska yta som de andra inom plattans eller cirkelns innerruta. En
+ * enfärgad ljus logotyp ritas i plattans mörka färg; flerfärgade ljusa och
+ * saknade logotyper visar namnet på plattan (en rad, krymper till
+ * `logo.nameMinFont`, sedan ellipsis) eller initialerna i cirkeln.
  */
-export default function BrandLogo({ retailerId, size, initial, shape = 'circle', style }: Props) {
-  // Logotypen hämtas från Storage och ritas med SvgXml (filens egna färger, brief 87).
-  const Logo = logoFromUrl(useBrandLogoUrl(retailerId));
-  if (!Logo) return initial ? <Avatar initial={initial} size={size} style={style} /> : null;
-  const w = (size * logo.plateShare) / (RETAILER_LOGO_FILL[retailerId!] ?? 1);
-  const plateHeight = shape === 'circle' ? size : size / LOGO_ASPECT;
+export default function BrandLogo({ retailerId, size, height, initial, name, shape = 'circle', style }: Props) {
+  const url = useBrandLogoUrl(retailerId);
+  const xml = useSvg(url).data;
+  const prepared = useMemo(() => (xml ? prepareLogo(xml, overlay.logoPlateInk) : undefined), [xml]);
+  const circle = shape === 'circle';
+  const plateHeight = circle ? size : (height ?? size / 2);
+  const showName = !url || prepared?.mode === 'name';
+
+  if (showName) {
+    if (circle) return initial ? <Avatar initial={initial} size={size} style={style} /> : null;
+    if (!name) return null;
+  }
+
+  const frame = [
+    styles.plate,
+    { width: size, height: plateHeight, borderRadius: circle ? radius.full : radius.control },
+    !circle && styles.squircle,
+    style,
+  ];
+
+  if (showName) {
+    return (
+      <View style={[frame, styles.namePlate]}>
+        <Text
+          style={styles.name}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={logo.nameMinFont / typography.label.fontSize}
+          ellipsizeMode="tail"
+        >
+          {name!.toUpperCase()}
+        </Text>
+      </View>
+    );
+  }
+
+  const aspect = prepared ? logoAspect(prepared.xml) : undefined;
+  const target = circle
+    ? circleTarget(size, logo.circleInset, logo.circleArea)
+    : plateTarget(size, plateHeight, logo.platePaddingX, logo.platePaddingY, logo.plateArea);
+  const box = aspect ? logoSize(aspect, target.inner, target.area) : undefined;
   return (
-    <View
-      style={[
-        styles.plate,
-        { width: size, height: plateHeight, borderRadius: shape === 'circle' ? radius.full : radius.control },
-        shape === 'plate' && styles.squircle,
-        style,
-      ]}
-    >
-      <Logo width={w} height={w / LOGO_ASPECT} />
+    <View style={frame}>
+      {/* Medan filen laddas: tom platta i samma storlek. */}
+      {prepared && box ? <SvgXml xml={prepared.xml} width={box.width} height={box.height} /> : null}
     </View>
   );
 }
@@ -54,12 +89,18 @@ const styles = StyleSheet.create({
   plate: {
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: overlay.logoPlate,
-    borderWidth: 1,
-    borderColor: overlay.logoPlateEdge,
+    backgroundColor: overlay.logoPlateLight,
     overflow: 'hidden',
   },
   squircle: {
     borderCurve: 'continuous',
+  },
+  namePlate: {
+    paddingHorizontal: logo.platePaddingX,
+  },
+  name: {
+    ...typography.label,
+    fontFamily: fonts.ui600,
+    color: overlay.logoPlateInk,
   },
 });
