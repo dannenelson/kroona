@@ -7,7 +7,6 @@ Klar 2026-12-07. Tre commitar, var och en efter grön tsc, Metro (`expo export -
   - Korten som i canvasen: chevron, platta och pris på en rad.
   - Utfällt: listan med ikoner och "<Butik> i Kroona ›", utan knapp.
   - "Inkl. frakt"-pillen.
-- **Filippa K:** finns Säljs hos? Se del 2, jag hittade inget fel.
 - **Hasta Kuddfodral Ljuva:**
   - Färgerna ska stå i samma ordning på alla fyra.
   - Inget vitt blink vid byte.
@@ -67,9 +66,7 @@ Klar 2026-12-07. Tre commitar, var och en efter grön tsc, Metro (`expo export -
 
 **Gjort:** en kontroll i `scripts/verify-brands.ts` som räknar Säljs hos för Filippa K med sidans urval, som anon, och kräver Återbruket och Budrummet. Den är grön.
 
-**Behövs från dig:**
-- Var du öppnade Filippa K: från Hem, Sparat, produktens varumärke, erbjudanderaden eller en samling.
-- Vad sidan visar mellan Hållbarhet och Finns.
+**Stängd (Daniel, 2026-12-08):** det var inget fel.
 
 ## Del 3: färgraden
 - **Fast ordning:**
@@ -89,8 +86,14 @@ Klar 2026-12-07. Tre commitar, var och en efter grön tsc, Metro (`expo export -
 - **Skick i den utfällda listan:** tjänstens egen skicktext (förut en egen rad) visas inte längre. Briefens lista har ingen skickrad, och skicket står redan i rad 2.
 - **Hållbarhetsindexet** är en tryckbar rad med chevron, eftersom canvasen inte visar hur "Så räknar vi" ska nås.
 - **Retur och betalning** visas inte, eftersom data saknas.
-- **Del 2 är inte löst,** se ovan.
 - **Inte testat på enhet.**
+
+## Rättning efter rapporten (2026-12-08)
+- **Signalerna och den utfällda listan i `OfferCard`** hade texten som React-nyckel. Två signaler kan ha samma text (betyg 4,2 och index 4,2), och då blev nyckeln dubbel.
+- Nu har varje signal och rad en egen nyckel efter typ:
+  - signaler: `rating`, `index`, `used`, `condition`, `auction`
+  - utfällda rader: `shipping`, `stock`, `rating`, `sustainability`
+- Inga andra listor i `OfferCard` har texten som nyckel.
 
 ## Dokument
 - `docs/wireframes.md` §1, `docs/design.md` §8b och `docs/designsystem.md` §27 (OfferCard): kortet enligt canvasen, med länk.

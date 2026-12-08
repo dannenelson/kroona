@@ -334,37 +334,39 @@ export default function ProductScreen() {
     const shippingNote = total.known ? shippingLabel(offer) : '+ frakt';
 
     const signals: OfferSignal[] = [];
-    if (retailer?.rating !== undefined) signals.push({ icon: 'star', text: formatScore(retailer.rating) });
+    if (retailer?.rating !== undefined) signals.push({ key: 'rating', icon: 'star', text: formatScore(retailer.rating) });
     if (retailer) {
-      signals.push({ icon: 'leaf', text: retailer.sustainabilityIndex !== undefined ? formatScore(retailer.sustainabilityIndex) : 'Ej redovisat' });
+      signals.push({ key: 'index', icon: 'leaf', text: retailer.sustainabilityIndex !== undefined ? formatScore(retailer.sustainabilityIndex) : 'Ej redovisat' });
     }
     if (offer.condition === 'used') {
-      signals.push({ text: 'Begagnat' });
+      signals.push({ key: 'used', text: 'Begagnat' });
       const grade = offer.conditionGrade && offer.conditionGrade !== 'F' ? conditionGradeChipLabel(offer.conditionGrade) : undefined;
       const condition = grade ?? offer.conditionNote;
-      if (condition) signals.push({ text: condition });
-      if (offer.pricing === 'auction') signals.push({ text: 'Auktion' });
+      if (condition) signals.push({ key: 'condition', text: condition });
+      if (offer.pricing === 'auction') signals.push({ key: 'auction', text: 'Auktion' });
     }
 
     const details: OfferDetail[] = [];
-    if (offer.shipping) details.push({ icon: 'truck', text: offer.shipping });
-    if (offer.stock) details.push({ icon: 'package', text: STOCK_LABEL[offer.stock] });
+    if (offer.shipping) details.push({ key: 'shipping', icon: 'truck', text: offer.shipping });
+    if (offer.stock) details.push({ key: 'stock', icon: 'package', text: STOCK_LABEL[offer.stock] });
     const name = retailer?.name ?? '';
     const price = total.price;
     if (!retailer) return { retailerId: undefined, name, signals, price, stockNote, shippingNote, details, menuItems: [] };
     if (retailer.rating !== undefined) {
       const reviews = retailer.reviewCount !== undefined ? ` (${formatPrice(retailer.reviewCount)} omdömen)` : '';
-      details.push({ icon: 'star', text: `Butiksbetyg ${formatScore(retailer.rating)} av 5${reviews}` });
+      details.push({ key: 'rating', icon: 'star', text: `Butiksbetyg ${formatScore(retailer.rating)} av 5${reviews}` });
     }
     details.push(
       retailer.sustainabilityIndex !== undefined
         ? {
+            key: 'sustainability',
             icon: 'leaf',
             text: `Hållbarhetsindex ${formatScore(retailer.sustainabilityIndex)} av 5`,
             onPress: () => openIndexSheet(retailer.sustainabilityIndex!, retailer.id),
             hint: 'Visar hur indexet räknas',
           }
         : {
+            key: 'sustainability',
             icon: 'leaf',
             text: `Hållbarhet ej redovisat. ${service ? 'Tjänsten' : 'Butiken'} har inte redovisat sin hållbarhet hos Kroona än.`,
           },

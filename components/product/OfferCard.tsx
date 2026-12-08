@@ -14,11 +14,11 @@ import { useBrandLogoUrl } from '../BrandLogo';
 import { logoFromUrl } from '../RemoteLogo';
 import type { ContextMenuItem } from '../ProductContextMenu';
 
-/** En signal under logotypen: butiksbetyg, hållbarhetsindex, Begagnat, skick. */
-export type OfferSignal = { icon?: IconName; text: string };
+/** En signal under logotypen. `key` efter typ, inte text: två signaler kan ha samma text (betyg 4,2 och index 4,2). */
+export type OfferSignal = { key: 'rating' | 'index' | 'used' | 'condition' | 'auction'; icon?: IconName; text: string };
 
-/** En rad i den utfällda listan: ikon och text; tryckbar (t.ex. "Så räknar vi") med chevron. */
-export type OfferDetail = { icon: IconName; text: string; onPress?: () => void; hint?: string };
+/** En rad i den utfällda listan: ikon och text; tryckbar (t.ex. "Så räknar vi") med chevron. `key` efter typ, inte text. */
+export type OfferDetail = { key: 'shipping' | 'stock' | 'rating' | 'sustainability'; icon: IconName; text: string; onPress?: () => void; hint?: string };
 
 type Props = {
   retailerId?: string;
@@ -172,7 +172,7 @@ export default function OfferCard({
             <View style={styles.line2}>
               <View style={styles.signals}>
                 {signals.map((s) => (
-                  <View key={s.text} style={styles.signal}>
+                  <View key={s.key} style={styles.signal}>
                     {s.icon ? <Icon name={s.icon} color={colors.textSecondary} size={offerRow.signalIcon} /> : null}
                     <Text style={styles.small} numberOfLines={1}>
                       {s.text}
@@ -224,7 +224,7 @@ export default function OfferCard({
                 );
                 return d.onPress ? (
                   <Pressable
-                    key={d.text}
+                    key={d.key}
                     accessibilityRole="button"
                     accessibilityLabel={d.text}
                     accessibilityHint={d.hint}
@@ -234,7 +234,7 @@ export default function OfferCard({
                     {row}
                   </Pressable>
                 ) : (
-                  <View key={d.text} style={styles.detail}>
+                  <View key={d.key} style={styles.detail}>
                     {row}
                   </View>
                 );
