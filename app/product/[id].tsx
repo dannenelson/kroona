@@ -55,7 +55,7 @@ import { useBrandFollowItem } from '../../hooks/useBrandFollowItem';
 import OfferCard, { type OfferDetail, type OfferSignal } from '../../components/product/OfferCard';
 import { offerTotal, shippingLabel, sortOfferGroups, sortOffers } from '../../lib/offerShipping';
 import { useIncludeShipping } from '../../hooks/useIncludeShipping';
-import Pill from '../../components/Pill';
+import Toggle from '../../components/Toggle';
 import Icon from '../../components/Icon';
 import { LoadError, ScreenPlaceholder } from '../../components/LoadState';
 import { useCollections, useProduct, useProducts, useRetailers } from '../../lib/db/hooks';
@@ -388,13 +388,14 @@ export default function ProductScreen() {
   };
 
   // Ordningen visas öppet (brief 115): ingen kan betala för att hamna överst.
-  // En rad ovanför den första erbjudandelistan; "Inkl. frakt" som pill (brief 117).
+  // En rad ovanför den första erbjudandelistan; "Inkl. frakt" som växel med etiketten till vänster.
   const sortRow = (
     <View style={styles.sortRow}>
       <Text style={styles.sortText}>{includeShipping ? 'Sorterat på lägsta pris inkl. frakt' : 'Sorterat på lägsta pris'}</Text>
-      <Pill size="filter" selected={includeShipping} haptics="selection" onPress={() => setIncludeShipping(!includeShipping)} accessibilityLabel="Inkl. frakt">
-        Inkl. frakt
-      </Pill>
+      <View style={styles.sortToggle}>
+        <Text style={styles.sortLabel}>Inkl. frakt</Text>
+        <Toggle value={includeShipping} onValueChange={setIncludeShipping} accessibilityLabel="Inkl. frakt" />
+      </View>
     </View>
   );
 
@@ -796,6 +797,15 @@ const useStyles = makeStyles((t) => ({
     ...typography.caption,
     color: t.colors.textSecondary,
     flexShrink: 1,
+  },
+  sortToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  sortLabel: {
+    ...typography.label,
+    color: t.colors.textPrimary,
   },
   // Ett kort per erbjudande, 8 mellan (brief 117).
   offerCards: {
