@@ -118,23 +118,30 @@ Ett typsnitt: Google Sans Flex ✅ (Daniel, 2026-12-09, brief 120; Familjen Grot
 
 **Regel:** hierarkin bärs av storlek, inte vikt. Rubriker sätts i 500, aldrig bold eller heavy som standard; stora steg får tät spärrning (tracking, px). Samma typsnitt i appen och portalen (§12).
 
+
+**Undantag från regeln** (brief 122, Daniel 2026-12-14, ett prov som bedöms på enheten):
+- **Text på foto får 600** för läsbarheten: titlarna på bildkort (`EditorialCard`: samlingskort, områdeskort, kategorikort i Kategorivyn och Hitta, idé- och mixkort) via `editorialLarge`/`Medium`/`Small` och `displayOnPhoto`. Det är ett uttalat undantag, ingen ny standard för rubriker. En stil som används både på foto och på ren yta ändras inte; den får en egen fotovariant (som `displayOnPhoto` för `display`).
+- **Priset får 600** (`price`), eftersom det är data att skanna och inte en rubrik. "kr" ärver prisets vikt. Produktnamnet står kvar på 400.
+- **Produktnamn** på produktkort har egna tokens med tätare radhöjd än `body`: `productName` 15/19 (små kort) och `productNameLarge` 17/21 (stora kort). `body` är oförändrad 15/22.
 | Stil | Typsnitt | Vikt | Storlek / radhöjd | Tracking | Status |
 |---|---|---|---|---|---|
 | `display` | Google Sans Flex | 500 | 34 / 38 | −0,8 | ✅ |
 | `title1` | Google Sans Flex | 500 | 26 / 30 | −0,5 | ✅ |
 | `title2` | Google Sans Flex | 500 | 20 / 24 | −0,3 | ✅ |
-| `greeting` | Google Sans Flex | 400 | 28 / 32 | −0,6 | ✅ |
+| `greeting` | Google Sans Flex | 500 (brief 122; 400 i brief 120) | 28 / 32 | −0,6 | ✅ |
 | `screenTitle` | Google Sans Flex | 500 | 28 / 32 | −0,6 | ✅ |
 | `headline` | Google Sans Flex | 500 | 17 / 22 | 0 | ✅ |
 | `body` | Google Sans Flex | 400 | 15 / 22 | | 🔵 |
 | `label` | Google Sans Flex | 500 | 13 / 18 | | 🔵 |
 | `caption` | Google Sans Flex | 400 | 12 / 16 | | 🔵 |
 | `micro` (täta kortetiketter, badges, overline) | Google Sans Flex | 500 | 10 / 14 | | 🔵 |
-| `price` | Google Sans Flex | 500 | enligt kontext | 0 | ✅ format |
-| `editorialLarge` / `Medium` / `Small` (titel på bildkort) | Google Sans Flex | 500 | 20/24, 18/22, 16/20 | | 🔵 |
+| `price` | Google Sans Flex | 600 (undantag, brief 122) | enligt kontext | 0 | ✅ format |
+| `editorialLarge` / `Medium` / `Small` (titel på bildkort, bara på foto) | Google Sans Flex | 600 (undantag, brief 122) | 20/24, 18/22, 16/20 | | 🔵 |
+| `displayOnPhoto` (stora samlingskort på foto) | Google Sans Flex | 600 (undantag, brief 122) | 34 / 38 | −0,8 | 🔵 |
+| `productName` / `productNameLarge` (produktnamn på produktkort) | Google Sans Flex | 400 | 15 / 19, 17 / 21 | | 🔵 |
 
 **Prisformat** ✅: `1 490 kr`, "kr" direkt efter siffran på samma rad och cirka 70 % av prisets storlek. **Betyg** ✅: ikon före värde, `★ 4,8 (312)` och `🍃 4,2`. Raden radbryts aldrig: får den inte plats på ett smalt kort utelämnas antalet omdömen (brief 60). Produkter utan betyg visar bara hållbarhet (stjärnan är kontur, som lövet, brief 61). **Produktdetalj** (brief 62, ersätter raden "Betyg" i faktalistan från brief 60): betyget står direkt under namn och pris, `star` 12 (kontur) + "4,6" (`caption`, `textSecondary`) + "(128 omdömen)" (`textTertiary`), samma dämpade stil som på kortet; ingen rad utan betyg, inte tryckbart. Faktalistan under Hållbarhet har bara hållbarhetsfakta.
-**Stora titlar på kort utan logotyp** ✅ (uppföljning brief 63, 2026-11-26): samlingskort (`EditorialCard` stort, `prominentTitle`) använder `display` 34/38 (500) med dess spärrning (−0,8, brief 120; tidigare 700 med −0,5), högst två rader, mjuka bindestreck (`lib/softHyphenate.ts`). Små kort (områden) använder `editorialSmall` 16/20, bryts bara mellan ord, ingen avstavning, ingen ellipsis; titeln växer uppåt från undertiteln.
+**Stora titlar på kort utan logotyp** ✅ (uppföljning brief 63, 2026-11-26): samlingskort (`EditorialCard` stort, `prominentTitle`) använder `displayOnPhoto` 34/38 (600, brief 122) med `display`s spärrning (−0,8, brief 120; tidigare 700 med −0,5), högst två rader, mjuka bindestreck (`lib/softHyphenate.ts`). Små kort (områden) använder `editorialSmall` 16/20, bryts bara mellan ord, ingen avstavning, ingen ellipsis; titeln växer uppåt från undertiteln.
 Textstorlek skalas med systemets inställning för text, och layouten måste tåla det. 🔵
 
 Referensen "Kroona Looken A" använder några storlekar utan egen stil (pill 14/500, flik och knapp 15/500, kortetikett 13/400, navigation 10,5/500). Koden använder närmaste stil (`label`, `caption`, `micro`) tills de eventuellt läggs till. 🟡

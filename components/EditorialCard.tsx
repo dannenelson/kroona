@@ -311,9 +311,10 @@ const useStyles = makeStyles((t) => ({
     ...typography.editorialSmall,
     ...onPhotoText,
   },
-  // Stora kort: tydligt mer uttrycksfull än små, `display` 34/38 med dess täta spärrning (brief 120).
+  // Stora kort: tydligt mer uttrycksfull än små, `display` 34/38 med dess täta spärrning,
+  // i fotovarianten 600 (brief 122).
   titleProminent: {
-    ...typography.display,
+    ...typography.displayOnPhoto,
     ...onPhotoText,
   },
   // Små kort: största steget där längsta ordet ("Vardagsuniform", 115 av 126 px,

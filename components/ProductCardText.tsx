@@ -1,7 +1,9 @@
 // Produktkortets textblock (brief 68): ETT block för alla produktkort. Stilen
-// (vikt, färg) är gemensam: namnet 400, priset 600, "kr" mindre. Storleken är
-// en variant (`size` M/L) som bara byter storlek och radhöjd: M = `body`
-// (15/22), "kr" `micro`; L = `headline`-storleken (17/22), "kr" `caption`.
+// (vikt, färg) är gemensam: namnet 400, priset 600 (`typography.price`), "kr"
+// mindre i prisets vikt. Storleken är en variant (`size` M/L) som bara byter
+// storlek och radhöjd: M = namnet `productName` (15/19), priset `body`-storleken
+// (15/22), "kr" `micro`; L = namnet `productNameLarge` (17/21), priset
+// `headline`-storleken (17/22), "kr" `caption` (brief 122).
 // Märket står överst. Med `showSave` (stora kort, en-kolumn i Följer) står den
 // runda spara-knappen på namnraden, överjusterad med namnet, precis som på
 // Produktdetalj (gemensam `NameWithSave`). Namnet radbryter före knappen,
@@ -153,12 +155,12 @@ export default function ProductCardText({
  *  "kr" ≈ 70 % av prisets storlek (design.md §4): M 15 → micro 10, L 17 → caption 12. */
 const TEXT_SIZES = {
   M: {
-    name: { fontSize: typography.body.fontSize, lineHeight: typography.body.lineHeight },
+    name: { fontSize: typography.productName.fontSize, lineHeight: typography.productName.lineHeight },
     price: { fontSize: typography.body.fontSize, lineHeight: typography.body.lineHeight },
     currency: { fontSize: typography.micro.fontSize },
   },
   L: {
-    name: { fontSize: typography.headline.fontSize, lineHeight: typography.headline.lineHeight },
+    name: { fontSize: typography.productNameLarge.fontSize, lineHeight: typography.productNameLarge.lineHeight },
     price: { fontSize: typography.headline.fontSize, lineHeight: typography.headline.lineHeight },
     currency: { fontSize: typography.caption.fontSize },
   },
@@ -178,7 +180,7 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.textSecondary,
   },
   name: {
-    ...typography.body,
+    ...typography.productName,
     color: t.colors.textPrimary,
   },
   price: {

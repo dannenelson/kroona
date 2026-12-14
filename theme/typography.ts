@@ -30,17 +30,24 @@ export const typography = {
   /** Butikskortets utfällda lista (brief 117): 14/20. */
   bodySmall: { fontFamily: fonts.ui400, fontSize: 14, lineHeight: 20 },
   micro: { fontFamily: fonts.ui500, fontSize: 10, lineHeight: 14 },
-  price: { fontFamily: fonts.ui500 },
+  /** Pris: 600, eftersom det är data att skanna och inte en rubrik (brief 122; 500 i brief 120). "kr" ärver vikten. */
+  price: { fontFamily: fonts.ui600 },
+  /** Produktnamn på produktkort (brief 122): tätare radhöjd än `body`. Små kort 15/19, stora 17/21. */
+  productName: { fontFamily: fonts.ui400, fontSize: 15, lineHeight: 19 },
+  productNameLarge: { fontFamily: fonts.ui400, fontSize: 17, lineHeight: 21 },
   /** Titel under bilden på flerbildskort (kollage, brief 52): 14/500. */
   cardTitle: { fontFamily: fonts.ui500, fontSize: 14, lineHeight: 18 },
   /** Hälsningen på Hem (brief 46). */
-  greeting: { fontFamily: fonts.ui400, fontSize: 28, lineHeight: 32, letterSpacing: -0.6 },
+  greeting: { fontFamily: fonts.ui500, fontSize: 28, lineHeight: 32, letterSpacing: -0.6 },
   /** Rubrik i list- och filtervyer utan bild (kategori, område, listor; brief 54): 28/32. */
   screenTitle: { fontFamily: fonts.ui500, fontSize: 28, lineHeight: 32, letterSpacing: -0.6 },
-  /** Redaktionella kort (brief 43): titel på bild, stor stående / liggande / liten. Vikt 500 som rubrikerna (brief 120). */
-  editorialLarge: { fontFamily: fonts.ui500, fontSize: 20, lineHeight: 24 }, // 22/26 före brief 51
-  editorialMedium: { fontFamily: fonts.ui500, fontSize: 18, lineHeight: 22 },
-  editorialSmall: { fontFamily: fonts.ui500, fontSize: 16, lineHeight: 20 },
+  /** Redaktionella kort (brief 43): titel på bild, stor stående / liggande / liten. Används bara
+   *  på foto, därför 600 (brief 122: uttalat undantag för läsbarheten, ingen ny standard). */
+  editorialLarge: { fontFamily: fonts.ui600, fontSize: 20, lineHeight: 24 }, // 22/26 före brief 51
+  editorialMedium: { fontFamily: fonts.ui600, fontSize: 18, lineHeight: 22 },
+  editorialSmall: { fontFamily: fonts.ui600, fontSize: 16, lineHeight: 20 },
+  /** `display` på foto (stora samlingskort utan logotyp): samma mått och spärrning, 600 (brief 122). */
+  displayOnPhoto: { fontFamily: fonts.ui600, fontSize: 34, lineHeight: 38, letterSpacing: -0.8 },
 } satisfies Record<string, TypeStyle>;
 
 export const letterSpacing = {
