@@ -352,6 +352,15 @@ Skärmarna i `wireframes.md` §10, mått i `design.md` §8n, beslut i `spec-fors
 - **Finns i N färger (brief 114):** direkt under pris och betyg, före Hållbarhet. Rubrikrad "Finns i N färger" (`label`, `textSecondary`) och en rad runda miniatyrer (44, tumnageln, 1 px `imageEdge`) av modellens färger, i modellens fasta ordning (slug, samma på alla färger, brief 117), den aktuella markerad där den står med en ring på 2 px i `textPrimary` med 2 px luft (`colorSiblings`); raden skrollar så att den aktuella syns. Raden skrollar i sidled ut till skärmkanten, `spacing.sm` mellan bilderna. Etikett: färgnamnet ur datan ("Svart, vald"). Tryck på en annan färg byter produkten på samma skärm (`setParams`, tillbaka går dit man kom ifrån), `selection`-haptik, ingen zoom, korstoning mellan den gamla och den nya produkten utan att passera bakgrunden (brief 115: en ögonblicksbild av den gamla tonas ut över den nya, `motion.duration.base`; Minska rörelse: direkt byte). Inget vitt blink (brief 117): den nya produktens bild förladdas före bytet (högst `motion.swapPrefetchMs`) och heron ritas utan intoning efter bytet. Visas bara när modellen har minst två produkter som säljs. Bilder, inte färgprover.
 - Data: `fetchProducts({ model })` (modellens produkter, utan dem som inte säljs) och `Product.modelId`.
 
+## 29. Avatar: personer med färg och initial (tillagt 2026-12-14, brief 123)
+- `components/Avatar.tsx`. **Personavatar** när `personId` (användarens id, `profiles.id`) skickas, med `name`, `handle` och `imageUrl` (`profiles.avatar_url`). Ordning:
+  1. **Egen bild** (`imageUrl`) med `expo-image`, med avatarfärgen som bakgrund medan den laddar.
+  2. **Genererad avatar:** platt färg ur `avatarPalette` (design.md §2) och **en** initial i vitt (`avatarInk`), 600, i samma storlekssteg som förut (`micro` under 32, `body` för små, `title1` från 64). Initialen är första bokstaven eller siffran i visningsnamnet, med versal; tecken som "@" och emoji hoppas över; namnet saknas: handle.
+  3. **Personikonen** (`user` på `surfaceRaised`) för gäst (`anonymous`), eller när varken namn eller handle ger en initial.
+- **Färg ur id, inte namn:** `avatarColorIndex(id, 8)` i `lib/avatar.ts` (FNV-1a 32 bitar modulo antalet färger). Byter någon visningsnamn byter avataren initial men inte färg. Enhetstest i `scripts/verify-avatar.ts` (körs av `db:verify`); ändras hashen byter alla användare färg.
+- **Bara personer:** Hem-toppen (40), Profil (96), Profildetalj (96), Sparat → Följer (personrader) och kuratorchippet på samlingskort (20); även förhandsvisningen i "Gör profilen publik" (32). **Varumärken och butiker** (utan `personId`: `BrandLogo`s initialcirkel, `ProfileCard`) är neutrala som förut: `surfaceRaised` med initialerna i `textPrimary`. `ProfileCard` visar också personer i "Fler i din stil" och är ännu neutral där (ingen `Avatar`, inte med i brief 123).
+- Ingen Gravatar och ingen uppladdning ännu (egna briefer).
+
 ## Öppna frågor — sammanfattat
 
 1. `#ccc8c0` (ProductCard-pris) — ny färgtoken eller konsolidera till `textSecondary`?

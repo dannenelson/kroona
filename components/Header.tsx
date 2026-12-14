@@ -11,7 +11,7 @@ import NotificationIcon from './NotificationIcon';
 
 /**
  * Hem-toppen (brief 46): toppraden 44 med avatar (brief 90: personikon för en
- * gäst, initialen för ett riktigt konto, samma källa som Profil), Kroona-logotypen
+ * gäst; för ett riktigt konto personavataren från brief 123, samma källa som Profil), Kroona-logotypen
  * absolut centrerad (oberoende av sidoelementens bredd) och notisikonen i en
  * 44 × 44 träffyta, sedan hälsningen efter tid på dygnet.
  */
@@ -19,7 +19,7 @@ export default function Header() {
   const styles = useStyles();
   const router = useRouter();
   const { hasUnread } = useNotifications();
-  const { guest, name, initial, firstName } = useProfileDisplay();
+  const { guest, name, firstName, avatar } = useProfileDisplay();
   return (
     <View style={styles.wrapper}>
       <View style={styles.row}>
@@ -35,7 +35,7 @@ export default function Header() {
           hitSlop={(touchTarget - homeHeader.avatar) / 2}
           onPress={() => router.push('/me')}
         >
-          <Avatar initial={initial} anonymous={guest} size={homeHeader.avatar} initialStyle={styles.initials} />
+          <Avatar {...avatar} anonymous={guest} size={homeHeader.avatar} initialStyle={styles.initials} />
         </Pressable>
         {/* Notiser (brief 64), glider in från höger. Prick när det finns olästa. */}
         <Pressable

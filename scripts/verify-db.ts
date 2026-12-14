@@ -22,6 +22,7 @@ import { checkColorSiblings } from './verify-colors';
 import { checkShipping } from './verify-shipping';
 import { checkOfferCard } from './verify-offer-card';
 import { checkLogos } from './verify-logos';
+import { checkAvatar } from './verify-avatar';
 import { resetTestGuest, testGuest } from './lib/test-guest';
 
 /**
@@ -583,6 +584,10 @@ async function main() {
     // --- Butikslogotyperna (brief 118) -----------------------------------------------
     console.log('\nButikslogotyperna (brief 118)');
     await checkLogos(pg, report);
+
+    // --- Personavatarer (brief 123) -------------------------------------------------
+    console.log('\nPersonavatarer (brief 123)');
+    checkAvatar(report);
 
     // --- Constraints (i en transaktion som rullas tillbaka) ------------------
     console.log('\nConstraints');

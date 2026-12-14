@@ -77,6 +77,8 @@ Kodens rollnamn behölls i brief 04. Kolumnen "§0" visar vilket §0-namn rollen
 
 **Ingen accent.** `accent`, `accentText`, `onAccent` och `cta`/`onCta` är borttagna. Vald = `textPrimary` som yta och `bg` som text.
 
+**Personavatarer** ✅ (brief 123, Daniel 2026-12-14, variant E på canvasen "Avatarer – ljust/mörkt"): `avatarPalette` i `theme/colors.ts`, samma i båda temana, åtta platta och dämpade färger med en vit initial (`avatarInk`): `#5B7FA6` `#628E6E` `#B07A5A` `#8A6FA8` `#9E7C46` `#548C8C` `#A8687A` `#7A8794`. Alla bär vit text för stor text (3,6–4,3:1, AA stor text; ingen når 4,5). Det är **det enda stället med färg utanför innehållet**, med motiveringen att användare är innehåll. Färgen väljs ur användarens id, inte namnet (se `designsystem.md` §29). Varumärken och butiker har ingen färg.
+
 **Kontrast:** `mute` på `bg` ger 6,2 (mörkt) och 4,75 (ljust), båda AA.
 
 **Scrim på foto är fast och identisk i båda teman** ✅ (glas på foto följer däremot temat, se §3): scrim enligt `scrimStops` nedan, mjuk och lång utfasning. Hero-rubriker på foto är det enda medvetna AA-undantaget. Knappar, pillar och priser ska alltid klara AA.

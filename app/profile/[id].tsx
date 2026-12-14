@@ -97,7 +97,7 @@ export default function ProfileScreen() {
         <View style={styles.head}>
           {/* Avataren är målet för zoomen från raden/kortet. */}
           <Transition.Boundary id={b ?? person.id} group={PROFILE_BOUNDARY_GROUP}>
-            <Avatar initial={person.initial} size={profileAvatar} />
+            <Avatar personId={person.userId ?? person.id} name={person.name} handle={person.handle} imageUrl={person.avatarUrl} size={profileAvatar} />
           </Transition.Boundary>
           <Reanimated.View style={[styles.headText, revealStyle]}>
             <Text style={styles.name}>{person.name}</Text>

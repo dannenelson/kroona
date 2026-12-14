@@ -200,8 +200,12 @@ export interface Person {
   /** Utan @. */
   handle: string;
   bio: string;
-  /** Initial(er) som avatar tills riktiga bilder finns. */
+  /** Initial(er) som avatar tills riktiga bilder finns (används inte av personavataren sedan brief 123). */
   initial: string;
+  /** Användarens id (profiles.id): avatarens färg väljs ur det (brief 123). */
+  userId?: string;
+  /** Egen bild (profiles.avatar_url). */
+  avatarUrl?: string;
   /** Antal följare (dummy). */
   followers: number;
 }

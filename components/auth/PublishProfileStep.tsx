@@ -11,6 +11,7 @@ import Button from '../Button';
 import Avatar from '../Avatar';
 import { useProfileActions, type OwnProfile, PROFILE_NAME_TEXT } from '../../lib/db/profile';
 import { LOGIN_ERROR_TEXT } from '../../lib/auth';
+import { useSession } from '../../lib/session';
 
 /** Texterna i arket; går att byta här. */
 export const PUBLISH_TEXT = {
@@ -29,6 +30,7 @@ function PublishProfileStep({ profile, onConfirmed }: { profile: OwnProfile; onC
   const router = useRouter();
   const sheet = useSheet();
   const { setPublic } = useProfileActions();
+  const { userId } = useSession();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const name = profile.name || PROFILE_NAME_TEXT.noName;
@@ -57,7 +59,7 @@ function PublishProfileStep({ profile, onConfirmed }: { profile: OwnProfile; onC
     >
       <Text style={styles.intro}>{PUBLISH_TEXT.intro}</Text>
       <View style={styles.card}>
-        <Avatar initial={name.charAt(0).toUpperCase()} size={spacing.xxl} />
+        <Avatar personId={userId ?? undefined} name={profile.name} handle={profile.handle} imageUrl={profile.avatarUrl} size={spacing.xxl} />
         <View style={styles.names}>
           <Text style={styles.name}>{name}</Text>
           {profile.handle ? <Text style={styles.handle}>@{profile.handle}</Text> : null}

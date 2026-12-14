@@ -79,7 +79,13 @@ function CollageCard({ collection, summary, people }: { collection: Collection; 
             {person ? (
               <View style={styles.chipSlot} pointerEvents="none">
                 <Glass tone="photo" style={styles.chip}>
-                  <Avatar initial={person.initial} size={editorialCard.chipAvatar} />
+                  <Avatar
+                    personId={person.userId ?? person.id}
+                    name={person.name}
+                    handle={person.handle}
+                    imageUrl={person.avatarUrl}
+                    size={editorialCard.chipAvatar}
+                  />
                   <Text style={[styles.chipName, { color: glass.content }]} numberOfLines={1}>
                     {person.name}
                   </Text>

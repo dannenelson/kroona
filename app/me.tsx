@@ -37,7 +37,7 @@ export default function MeScreen() {
   const { followedPeopleIds } = useFollowedPeople();
   const following = followedCollectionIds.length + followedPeopleIds.length;
   const { isAnonymous, email } = useSession();
-  const { guest, loading, profile, name, initial } = useProfileDisplay();
+  const { guest, loading, profile, name, avatar } = useProfileDisplay();
   const sheet = useSheet();
   const snackbar = useSnackbar();
   const [signingOut, setSigningOut] = useState(false);
@@ -72,7 +72,7 @@ export default function MeScreen() {
       >
         <View style={styles.content}>
           <View style={styles.head}>
-            <Avatar initial={initial} anonymous={guest} size={profileAvatar} />
+            <Avatar {...avatar} anonymous={guest} size={profileAvatar} />
             <View style={styles.names}>
               {loading ? (
                 // Platshållare medan profilen hämtas (brief 91), i namnradens höjd.

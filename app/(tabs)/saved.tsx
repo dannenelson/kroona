@@ -578,7 +578,7 @@ function PersonRow({ person, onUnfollow }: { person: Person; onUnfollow: () => v
       title={person.name}
       subtitle={`@${person.handle}`}
       compact
-      thumb={<Avatar initial={person.initial} size={size} />}
+      thumb={<Avatar personId={person.userId ?? person.id} name={person.name} handle={person.handle} imageUrl={person.avatarUrl} size={size} />}
       thumbRadius={size / 2}
       boundary={{ id: b, group: PROFILE_BOUNDARY_GROUP }}
       onPress={() => router.push({ pathname: '/profile/[id]', params: { id: person.id, b } })}

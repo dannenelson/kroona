@@ -1,5 +1,5 @@
 // Enda ingången till temat. Importera härifrån, inte från enskilda filer.
-export { darkColors, lightColors, overlay, edgeFadeStops, withAlpha, type ColorRoles } from './colors';
+export { darkColors, lightColors, overlay, edgeFadeStops, withAlpha, avatarPalette, avatarInk, type ColorRoles } from './colors';
 export { fonts, typography, letterSpacing } from './typography';
 export { spacing, touchTarget, iconSize, icon, pagerDots, control, snackbar, listRow, segmented, profileAvatar, sheetCard, editorialCard, tabBar, homeHeader, logo, sectionLink, sectionTitleIcon, findCards, followFeed, productCard, toggle, profileHero, filterList, dialogInput, typingDots, screenHeader, tabHeader, savedList, colorSiblings, offerRow } from './spacing';
 export { radius } from './radius';

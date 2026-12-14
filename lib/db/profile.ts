@@ -6,17 +6,17 @@ import { supabase } from '../supabase';
 import { useSession } from '../session';
 import { userKeys } from './userHooks';
 
-export type OwnProfile = { name: string; handle: string | null; isPublic: boolean };
+export type OwnProfile = { name: string; handle: string | null; isPublic: boolean; avatarUrl: string | null };
 
 /** Giltigt handle: 2–30 tecken, a–z och 0–9 (samma regel som i databasen). */
 export const HANDLE_PATTERN = /^[a-z0-9]{2,30}$/;
 
 export async function fetchOwnProfile(userId: string): Promise<OwnProfile | null> {
-  const { data, error } = await supabase.from('profiles').select('name, handle, is_public').eq('id', userId).maybeSingle();
+  const { data, error } = await supabase.from('profiles').select('name, handle, is_public, avatar_url').eq('id', userId).maybeSingle();
   if (error) throw new Error(error.message);
   if (!data) return null;
-  const row = data as { name: string; handle: string | null; is_public: boolean };
-  return { name: row.name, handle: row.handle, isPublic: row.is_public };
+  const row = data as { name: string; handle: string | null; is_public: boolean; avatar_url: string | null };
+  return { name: row.name, handle: row.handle, isPublic: row.is_public, avatarUrl: row.avatar_url };
 }
 
 /** Den inloggades profil (null för gäster och tills den hämtats). */
@@ -77,7 +77,7 @@ export const PROFILE_NAME_TEXT = {
  * riktigt konto, namnet, initialen och förnamnet (för hälsningen, null utan namn).
  */
 export function useProfileDisplay() {
-  const { isAnonymous, ready } = useSession();
+  const { isAnonymous, ready, userId } = useSession();
   const profile = useOwnProfile();
   // Riktigt konto vars profil inte hämtats än (brief 91): varken gäst eller namn,
   // så att "Gäst" inte blinkar förbi. Visas som en lugn platshållare.
@@ -92,5 +92,12 @@ export function useProfileDisplay() {
     name,
     initial: name.charAt(0).toUpperCase(),
     firstName: realName ? realName.split(/\s+/)[0] : null,
+    /** Personavatarens underlag (brief 123): färg ur id, initial ur namnet eller handle, egen bild. */
+    avatar: {
+      personId: userId ?? undefined,
+      name: realName,
+      handle: profile && !isAnonymous ? profile.handle : null,
+      imageUrl: profile && !isAnonymous ? profile.avatarUrl : null,
+    },
   };
 }

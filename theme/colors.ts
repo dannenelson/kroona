@@ -131,6 +131,16 @@ export const lightColors: ColorRoles = {
   danger: raw.redLight,
 };
 
+/**
+ * Personavatarer (brief 123, design.md §2): platta, dämpade färger för personer
+ * utan egen bild, valda ur användarens id (`lib/avatar.ts`). Samma i båda
+ * temana; alla bär vit text (AA för stor text, minst 3:1). Det enda stället med
+ * färg utanför innehållet: användare är innehåll.
+ */
+export const avatarPalette = ['#5B7FA6', '#628E6E', '#B07A5A', '#8A6FA8', '#9E7C46', '#548C8C', '#A8687A', '#7A8794'] as const;
+/** Initialen på en genererad avatar. */
+export const avatarInk = raw.white;
+
 // Foto-overlayer: fasta och identiska i båda teman (design.md §2).
 // Innehåll på foto är alltid vitt (onPhoto).
 export const overlay = {

@@ -166,9 +166,10 @@ export type ProfileRow = {
   handle: string | null;
   bio: string | null;
   initial: string | null;
+  avatar_url: string | null;
 };
 
-export const PROFILE_SELECT = 'id, slug, name, handle, bio, initial';
+export const PROFILE_SELECT = 'id, slug, name, handle, bio, initial, avatar_url';
 
 export type AreaRow = {
   slug: string;
@@ -409,6 +410,8 @@ export function toPerson(row: ProfileRow): Person {
     handle: row.handle ?? '',
     bio: row.bio ?? '',
     initial: row.initial ?? '',
+    userId: row.id,
+    ...(row.avatar_url ? { avatarUrl: row.avatar_url } : {}),
     // DUMMY: riktiga siffror Fas 1
     followers: PERSON_FOLLOWERS[row.slug ?? ''] ?? 0,
   };
