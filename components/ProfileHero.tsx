@@ -8,7 +8,7 @@
 // Brief 74: undertexten kan ha en liten ikon före (lås för privat samling) och
 // vara tryckbar (kuratorns profil på Samlingsdetalj).
 import type { ReactNode } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import Reanimated from 'react-native-reanimated';
 import Transition from 'react-native-screen-transitions';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -57,10 +57,18 @@ export default function ProfileHero({
 }: Props) {
   const styles = useStyles();
   const logoHeight = logoTokens.maxHeight;
+  // Klippytan når en skärmhöjd ovanför heron (överscrollen drar bilden uppåt)
+  // men slutar vid heroens nederkant.
+  const { height: windowHeight } = useWindowDimensions();
   return (
     <Transition.Boundary id={boundary.id} group={boundary.group} style={[styles.cover, { width, height }]}>
-      {/* Parallax: bilden glider bakom innehållet och skalas vid överscroll. */}
-      <Reanimated.View style={[{ width, height }, parallaxStyle]}>{cover}</Reanimated.View>
+      {/* Parallax: bilden rör sig långsammare än innehållet och skalas vid
+          överscroll. Den klipps vid heroens nederkant (brief 124), så att den
+          aldrig syns bakom listan under heron: listans filterrad och kort är
+          genomskinliga (FlashList, brief 95), så innehållets bakgrund räcker inte. */}
+      <View pointerEvents="none" style={[styles.parallaxClip, { height: height + windowHeight }]}>
+        <Reanimated.View style={[{ width, height }, parallaxStyle]}>{cover}</Reanimated.View>
+      </View>
       <LinearGradient
         colors={overlay.heroScrimSoft.colors}
         locations={overlay.heroScrimSoft.locations}
@@ -117,6 +125,15 @@ export default function ProfileHero({
 const useStyles = makeStyles((t) => ({
   cover: {
     backgroundColor: t.colors.placeholder,
+  },
+  // Bilden ligger i botten av klippytan, alltså exakt i heron.
+  parallaxClip: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    overflow: 'hidden',
+    justifyContent: 'flex-end',
   },
   // Svagare toning (fast, mörk i båda teman), texten i fast ljus färg ovanpå.
   // Rad: text vänster, Följ höger, linjerade i botten.

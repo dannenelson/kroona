@@ -109,14 +109,22 @@ export function hierarchyScreenOptions(group: string): BlankStackNavigationOptio
     gestureDirection: ['vertical', { gesture: 'horizontal', area: motion.dismissEdgeWidth }],
     // Hur mycket släpphastigheten väger in i stängningsbeslutet (se motion.ts).
     gestureVelocityImpact: motion.dismissVelocityImpact,
-    screenStyleInterpolator: ({ bounds, active, insets, stackProgress }) => {
+    screenStyleInterpolator: ({ bounds, active, current, focused, insets, stackProgress }) => {
       'worklet';
       // Kortinstansens boundary-id (param `b`), annars skärmens id (t.ex. djuplänk).
       const params = active.route.params as { id?: string; b?: string } | undefined;
       const id = params?.b ?? params?.id;
       if (!id) return withDepthVisibility({}, stackProgress);
+      const scoped = bounds({ id, group });
+      // Ingen källa att zooma från (brief 124): skärmen öppnades utan kort, t.ex.
+      // från varumärkesraden på Produktdetalj eller Säljs hos. Zoomen ger då
+      // ingen stil alls, så skärmen stod still under gesten och försvann först
+      // vid släpp. I stället en egen rörelse som följer fingret.
+      if (!scoped.link()?.source?.bounds) {
+        return withDepthVisibility(focused ? noSourceStyle(current) : {}, stackProgress);
+      }
       return withDepthVisibility(
-        bounds({ id, group }).navigation.zoom({
+        scoped.navigation.zoom({
           borderRadius: screenCornerRadius(insets.top),
           backgroundScale: motion.zoomBackgroundScale,
           backdropOpacity: motion.zoomBackdropOpacity,
@@ -125,6 +133,33 @@ export function hierarchyScreenOptions(group: string): BlankStackNavigationOptio
       );
     },
     transitionSpec: { open: motion.zoomSpec.open, close: motion.zoomSpec.close },
+  };
+}
+
+/**
+ * Detaljvy utan källa (brief 124): tonas in från lätt förminskad
+ * (`motion.detailNoSourceFromScale`), följer fingret under stäng-gesten
+ * (drag nedåt eller kantswipe) och tonas ut. Skärmen bakom ligger still.
+ * Minska rörelse: bara opacitet.
+ */
+function noSourceStyle(current: {
+  progress: number;
+  gesture: { x: number; y: number };
+}): TransitionInterpolatedStyle {
+  'worklet';
+  const p = Math.min(1, Math.max(0, current.progress));
+  if (reduceMotionShared.value) return { content: { style: { opacity: p } } };
+  return {
+    content: {
+      style: {
+        opacity: p,
+        transform: [
+          { translateX: current.gesture.x },
+          { translateY: current.gesture.y },
+          { scale: interpolate(p, [0, 1], [motion.detailNoSourceFromScale, 1], 'clamp') },
+        ],
+      },
+    },
   };
 }
 

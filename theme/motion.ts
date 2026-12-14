@@ -80,6 +80,10 @@ export const motion = {
    *  tillbaka mot 1 när man drar/stänger). Dämpningen är mörkare än
    *  bibliotekets standard (0,9375 utzoomad, svart 0,45), närmare Pinterest. */
   zoomBackgroundScale: 1.05,
+  /** Detaljvy utan källa att zooma från (brief 124), t.ex. varumärkesraden på
+   *  Produktdetalj eller Säljs hos: skärmen tonas in från lätt förminskad, följer
+   *  fingret under stäng-gesten och tonas ut. Minska rörelse: bara opacitet. */
+  detailNoSourceFromScale: 0.96,
   zoomBackdropOpacity: 0.65,
   /** Remsa vid vänsterkanten där kantswipe stänger Produktdetalj. */
   dismissEdgeWidth: 24,

@@ -5,11 +5,32 @@
 // ovanför (rubrik, filterrad, pillar) skickas som `header` och skrollar med;
 // nästa sida hämtas när man närmar sig slutet. Används av FilteredProducts
 // (listor med filter) och Följer.
-import { createContext, memo, useCallback, useContext, useEffect, type ComponentProps, type ReactElement, type ReactNode } from 'react';
-import { ActivityIndicator, View, type RefreshControlProps, type StyleProp, type ViewStyle } from 'react-native';
+import {
+  createContext,
+  forwardRef,
+  memo,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  type ComponentProps,
+  type ComponentRef,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
+import {
+  ActivityIndicator,
+  ScrollView,
+  View,
+  type RefreshControlProps,
+  type ScrollViewProps,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 import { FlashList, type ListRenderItemInfo } from '@shopify/flash-list';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Reanimated, { useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
-import Transition from 'react-native-screen-transitions';
+import Transition, { useScreenGesture } from 'react-native-screen-transitions';
 import { makeStyles, useTheme, spacing, followFeed, motion } from '../theme';
 import ProductCard from './ProductCard';
 import type { ViewMode } from '../hooks/useSessionViewMode';
@@ -20,6 +41,30 @@ const AnimatedFlashList = Reanimated.createAnimatedComponent(FlashList<CardItem>
 /** Samma lista i detaljvyer med skärmövergång (Partner, Samling): skrollen
  *  samarbetar med stäng-gesten som Transition.ScrollView. */
 const TransitionFlashList = Transition.createTransitionAwareComponent(FlashList<CardItem>, { isScrollable: true });
+
+/**
+ * FlashLists egen skrollvy i detaljvyerna (brief 124). Biblioteket kopplar sin
+ * skroll-gest till komponentens yttersta vy. För Transition.ScrollView är det
+ * själva skrollvyn, men FlashList v2 har en vanlig View ytterst. Där blev det
+ * en gest utan koppling till skrollvyn, så skrollvyns drag väntade aldrig på
+ * stäng-gesten (som det gör på Profildetalj). Här får den riktiga skrollvyn
+ * samma regel: den skrollar först när stäng-gesten har avstått, och stäng-gesten
+ * avstår när listan inte står överst. Skrollhändelserna (FlashLists egna,
+ * skärmens och bibliotekets skrollposition) går som förut.
+ */
+const ScreenAwareScrollView = forwardRef<ComponentRef<typeof ScrollView>, ScrollViewProps>(function ScreenAwareScrollView(props, ref) {
+  const screenGesture = useScreenGesture();
+  // Detektorn ligger alltid kvar (annars monteras skrollvyn om när gesten byts).
+  const native = useMemo(
+    () => (screenGesture ? Gesture.Native().requireExternalGestureToFail(screenGesture) : Gesture.Native()),
+    [screenGesture],
+  );
+  return (
+    <GestureDetector gesture={native}>
+      <ScrollView ref={ref} {...props} />
+    </GestureDetector>
+  );
+});
 
 /** Kortens opacitet (nedtonade medan ett nytt resultat hämtas). Ett delat
  *  värde, så att korten (memo) inte ritas om när det ändras. */
@@ -108,6 +153,7 @@ export default function ProductList({
         // dit. Listan växer bara nedåt (nästa sida), så förankringen behövs inte.
         maintainVisibleContentPosition={{ disabled: true }}
         refreshControl={refreshControl}
+        renderScrollComponent={transitionAware ? ScreenAwareScrollView : undefined}
         ListHeaderComponent={<>{header}</>}
         ListHeaderComponentStyle={styles.fullWidth}
         ListEmptyComponent={empty ? <View style={styles.fullWidth}>{empty}</View> : null}

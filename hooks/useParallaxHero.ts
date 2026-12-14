@@ -2,8 +2,9 @@
 // Bilden rör sig långsammare än innehållet vid scroll (`motion.parallax`, 0,5:
 // den flyttas ned med halva scrollen, så den syns röra sig med halva farten)
 // och skalas upp från överkanten vid överscroll, så att den fyller glappet.
-// Innehållet under hero måste ha temats bakgrund, så att bilden glider in
-// bakom det. Minska rörelse: ingen parallax eller skalning.
+// ProfileHero klipper bilden vid heroens nederkant (brief 124), så att den
+// aldrig syns under heron, även där listan nedanför är genomskinlig.
+// Minska rörelse: ingen parallax eller skalning.
 import { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { motion } from '../theme';
 import { useReduceMotion } from './useReduceMotion';
