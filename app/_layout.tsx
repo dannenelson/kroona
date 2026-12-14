@@ -17,10 +17,6 @@ import { installReduceMotionSync } from '../lib/lightboxStore';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
 import {
-  FamiljenGrotesk_600SemiBold,
-  FamiljenGrotesk_700Bold,
-} from '@expo-google-fonts/familjen-grotesk';
-import {
   GoogleSansFlex_400Regular,
   GoogleSansFlex_500Medium,
   GoogleSansFlex_600SemiBold,
@@ -45,8 +41,6 @@ import { AnchoredMenuProvider } from '../components/AnchoredMenu';
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
-    FamiljenGrotesk_600SemiBold,
-    FamiljenGrotesk_700Bold,
     GoogleSansFlex_400Regular,
     GoogleSansFlex_500Medium,
     GoogleSansFlex_600SemiBold,

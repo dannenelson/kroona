@@ -5,8 +5,7 @@
 import { darkColors, lightColors, type ColorRoles } from '../../theme/colors';
 import { spacing } from '../../theme/spacing';
 import { radius } from '../../theme/radius';
-import { fonts, typography } from '../../theme/typography';
-import familjen700 from '../../node_modules/@expo-google-fonts/familjen-grotesk/700Bold/FamiljenGrotesk_700Bold.ttf?url';
+import { fontWeights, typography } from '../../theme/typography';
 import sans400 from '../../node_modules/@expo-google-fonts/google-sans-flex/400Regular/GoogleSansFlex_400Regular.ttf?url';
 import sans500 from '../../node_modules/@expo-google-fonts/google-sans-flex/500Medium/GoogleSansFlex_500Medium.ttf?url';
 import sans600 from '../../node_modules/@expo-google-fonts/google-sans-flex/600SemiBold/GoogleSansFlex_600SemiBold.ttf?url';
@@ -19,18 +18,18 @@ function face(family: string, url: string, weight: number) {
   return `@font-face { font-family: '${family}'; src: url('${url}') format('truetype'); font-weight: ${weight}; font-display: swap; }`;
 }
 
+// Storlek, radhöjd, vikt och spärrning ur appens stilar (bara Google Sans Flex, brief 120).
 const type = (name: keyof typeof typography) => {
-  const t = typography[name] as { fontSize?: number; lineHeight?: number };
-  return `--type-${kebab(name)}-size: ${px(t.fontSize ?? 15)}; --type-${kebab(name)}-line: ${px(t.lineHeight ?? 22)};`;
+  const t = typography[name] as { fontFamily: keyof typeof fontWeights; fontSize?: number; lineHeight?: number; letterSpacing?: number };
+  const k = kebab(name);
+  return `--type-${k}-size: ${px(t.fontSize ?? 15)}; --type-${k}-line: ${px(t.lineHeight ?? 22)}; --type-${k}-weight: ${fontWeights[t.fontFamily]}; --type-${k}-tracking: ${px(t.letterSpacing ?? 0)};`;
 };
 
 export const themeCss = `
-${face(fonts.display700, familjen700, 700)}
 ${face('Google Sans Flex', sans400, 400)}
 ${face('Google Sans Flex', sans500, 500)}
 ${face('Google Sans Flex', sans600, 600)}
 :root {
-  --font-display: '${fonts.display700}', 'Google Sans Flex', system-ui, sans-serif;
   --font-ui: 'Google Sans Flex', system-ui, -apple-system, sans-serif;
   ${type('display')}
   ${type('headline')}

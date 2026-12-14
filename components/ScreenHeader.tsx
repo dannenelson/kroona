@@ -13,7 +13,7 @@ type Props = {
 
 /**
  * Stor rubrik överst i innehållet på skärmar under flikarna (brief 54, 84):
- * `screenTitle` (Familjen Grotesk 28) som skrollar med innehållet. Tillbaka och
+ * `screenTitle` (28/32, 500) som skrollar med innehållet. Tillbaka och
  * den lilla rubriken som tonar in ligger i ScreenTop (samma mönster som
  * Produktdetalj); innehållet börjar under toppbaren (`TOP_BAR_HEIGHT`).
  */

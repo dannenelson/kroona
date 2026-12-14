@@ -8,7 +8,6 @@ import { useCardPress } from '../hooks/useCardPress';
 import {
   makeStyles,
   typography,
-  letterSpacing,
   fonts,
   radius,
   overlay,
@@ -312,10 +311,9 @@ const useStyles = makeStyles((t) => ({
     ...typography.editorialSmall,
     ...onPhotoText,
   },
-  // Stora kort: tydligt mer uttrycksfull än små, `display` 34/38 (700), tät spärrning.
+  // Stora kort: tydligt mer uttrycksfull än små, `display` 34/38 med dess täta spärrning (brief 120).
   titleProminent: {
     ...typography.display,
-    letterSpacing: letterSpacing.tight,
     ...onPhotoText,
   },
   // Små kort: största steget där längsta ordet ("Vardagsuniform", 115 av 126 px,
