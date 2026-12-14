@@ -52,7 +52,7 @@ import { useAnchoredMenu } from '../../components/AnchoredMenu';
 import type { ContextMenuItem } from '../../components/ProductContextMenu';
 import { useSaveActions } from '../../components/saved/SaveSheet';
 import { useBrandFollowItem } from '../../hooks/useBrandFollowItem';
-import OfferCard, { type OfferDetail, type OfferSignal } from '../../components/product/OfferCard';
+import OfferCard, { type OfferDetail, type OfferNote, type OfferSignal } from '../../components/product/OfferCard';
 import { offerTotal, shippingLabel, sortOfferGroups, sortOffers } from '../../lib/offerShipping';
 import { useIncludeShipping } from '../../hooks/useIncludeShipping';
 import Toggle from '../../components/Toggle';
@@ -318,9 +318,10 @@ export default function ProductScreen() {
     snackbar.show({ icon: 'external', text: `Du skulle nu gå till ${name}` });
   };
 
-  // Butikskortet (brief 117, canvasen "Kroona – butiksraden på Produktdetalj").
-  // Rad 2: butiksbetyg (DUMMYDATA), hållbarhetsindex, Begagnat och skick; under
-  // priset lagervarningen först och frakten efter när den ryms (brief 116).
+  // Butikskortet (brief 117, kompakt enligt brief 119, canvasen "Kroona –
+  // butiksraden på Produktdetalj"). Under logotypen butiksbetyg (DUMMYDATA) och
+  // hållbarhetsindex; under priset en rad: lager · begagnat · skick · auktion ·
+  // frakt (lagret behålls, resten kortas, brief 116 och 119).
   // Utfällt en lista med ikon och text, bara det som har data: leverans, lager,
   // butiksbetyg och hållbarhet; sist "<Butik> i Kroona ›". Retur, betalsätt och
   // pristrend saknar data i dag och visas inte.
@@ -338,20 +339,22 @@ export default function ProductScreen() {
     if (retailer) {
       signals.push({ key: 'index', icon: 'leaf', text: retailer.sustainabilityIndex !== undefined ? formatScore(retailer.sustainabilityIndex) : 'Ej redovisat' });
     }
+    const notes: OfferNote[] = [];
     if (offer.condition === 'used') {
-      signals.push({ key: 'used', text: 'Begagnat' });
+      notes.push({ key: 'used', text: 'Begagnat' });
       const grade = offer.conditionGrade && offer.conditionGrade !== 'F' ? conditionGradeChipLabel(offer.conditionGrade) : undefined;
       const condition = grade ?? offer.conditionNote;
-      if (condition) signals.push({ key: 'condition', text: condition });
-      if (offer.pricing === 'auction') signals.push({ key: 'auction', text: 'Auktion' });
+      if (condition) notes.push({ key: 'condition', text: condition });
+      if (offer.pricing === 'auction') notes.push({ key: 'auction', text: 'Auktion' });
     }
+    if (shippingNote) notes.push({ key: 'shipping', text: shippingNote });
 
     const details: OfferDetail[] = [];
     if (offer.shipping) details.push({ key: 'shipping', icon: 'truck', text: offer.shipping });
     if (offer.stock) details.push({ key: 'stock', icon: 'package', text: STOCK_LABEL[offer.stock] });
     const name = retailer?.name ?? '';
     const price = total.price;
-    if (!retailer) return { retailerId: undefined, name, signals, price, stockNote, shippingNote, details, menuItems: [] };
+    if (!retailer) return { retailerId: undefined, name, signals, price, stockNote, notes, details, menuItems: [] };
     if (retailer.rating !== undefined) {
       const reviews = retailer.reviewCount !== undefined ? ` (${formatPrice(retailer.reviewCount)} omdömen)` : '';
       details.push({ key: 'rating', icon: 'star', text: `Butiksbetyg ${formatScore(retailer.rating)} av 5${reviews}` });
@@ -384,7 +387,7 @@ export default function ProductScreen() {
       });
     }
     menuItems.push({ label: pageLabel, icon: 'chevron-right', navigation: true, onPress: openPage });
-    return { retailerId: retailer.id, name, signals, price, stockNote, shippingNote, details, onOpenPage: openPage, menuItems };
+    return { retailerId: retailer.id, name, signals, price, stockNote, notes, details, onOpenPage: openPage, menuItems };
   };
 
   // Ordningen visas öppet (brief 115): ingen kan betala för att hamna överst.

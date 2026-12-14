@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import Reanimated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { GestureDetector } from 'react-native-gesture-handler';
-import { makeStyles, useTheme, typography, fonts, spacing, radius, touchTarget, iconSize, motion, offerRow } from '../../theme';
+import { makeStyles, useTheme, typography, fonts, spacing, radius, touchTarget, iconSize, motion, offerRow, logo } from '../../theme';
+import { plateTarget } from '../../lib/logoLayout';
 import { usePressAnimation } from '../../hooks/usePressAnimation';
 import { useLongPressMenu } from '../../hooks/useLongPressMenu';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
@@ -11,24 +12,27 @@ import Icon, { type IconName } from '../Icon';
 import BrandLogo from '../BrandLogo';
 import type { ContextMenuItem } from '../ProductContextMenu';
 
-/** En signal under logotypen. `key` efter typ, inte text: två signaler kan ha samma text (betyg 4,2 och index 4,2). */
-export type OfferSignal = { key: 'rating' | 'index' | 'used' | 'condition' | 'auction'; icon?: IconName; text: string };
+/** En signal under logotypen: bara butiksbetyg och hållbarhetsindex (brief 119). `key` efter typ, inte text: två signaler kan ha samma text (betyg 4,2 och index 4,2). */
+export type OfferSignal = { key: 'rating' | 'index'; icon?: IconName; text: string };
+
+/** Information under priset efter lagret, i ordningen begagnat · skick · auktion · frakt (brief 119). `key` efter typ. */
+export type OfferNote = { key: 'used' | 'condition' | 'auction' | 'shipping'; text: string };
 
 /** En rad i den utfällda listan: ikon och text; tryckbar (t.ex. "Så räknar vi") med chevron. `key` efter typ, inte text. */
 export type OfferDetail = { key: 'shipping' | 'stock' | 'rating' | 'sustainability'; icon: IconName; text: string; onPress?: () => void; hint?: string };
 
 type Props = {
   retailerId?: string;
-  /** Butikens eller tjänstens namn: på plattan när logotyp saknas, i etiketter och navigeringsraden. */
+  /** Butikens eller tjänstens namn: i stället för logotypen när den saknas, i etiketter och navigeringsraden. */
   name: string;
-  /** Små signaler under logotypen, i samma ordning på alla kort. Tomt: ingen rad. */
+  /** Butiksbetyg och hållbarhetsindex under logotypen, med " · " emellan. Tomt: ingen rad. */
   signals: readonly OfferSignal[];
   /** Priset som visas (med frakt när "Inkl. frakt" är på, brief 115). */
   price: number;
-  /** Lagervarning under priset ("Slut i lager", "Få kvar"): står först och vinner (brief 116). */
+  /** Lagervarning ("Slut i lager", "Få kvar"): först i informationsraden och behålls alltid (brief 116). */
   stockNote?: string;
-  /** Frakten under priset ("Fri frakt", "Frakt 49 kr", "+ frakt"), efter lagret när den ryms. */
-  shippingNote?: string;
+  /** Resten av informationsraden under priset, efter lagret; kortas med ellipsis när den inte ryms. */
+  notes: readonly OfferNote[];
   /** Köp: tryck var som helst på kortet utom chevron-knappen (go-flödet, webbläsare i appen). */
   onBuy: () => void;
   /** Den utfällda listan: bara det som har data. */
@@ -40,15 +44,21 @@ type Props = {
 };
 
 const HIT = (touchTarget - offerRow.expand) / 2;
+/** Logotypens optiska yta i båda lägena: samma som på plattan 112 × 40 i brief 118. */
+const LOGO_AREA = plateTarget(offerRow.logoWidth, offerRow.logoHeight, 0, 0, logo.plateArea).area;
+const SEP = ' · ';
+
 /**
- * Butikskortet på Produktdetalj (brief 117, enligt canvasen "Kroona –
- * butiksraden på Produktdetalj"; lager, sortering och "Inkl. frakt" från
- * brief 115–116). Ett eget kort per erbjudande. Rad 1: chevron-knappen,
- * logotypplattan och priset med link-external. Rad 2: signalerna under plattan
- * och frakt/lager högerställt under priset. Hela kortet köper utom
- * chevron-knappen. Utfällt: en lista med ikon och text (bara det som har data)
- * och sist navigeringsraden "<Butik> i Kroona ›". Höjden animeras (Minska
- * rörelse: direkt).
+ * Butikskortet på Produktdetalj, kompakt (brief 119, canvasen "Kroona –
+ * butiksraden på Produktdetalj", artboard "Kompakt – ljust/mörkt"; utfällt
+ * enligt brief 117, lager, sortering och "Inkl. frakt" från brief 115–116).
+ * En rad, vertikalt centrerad: chevron-knappen; logotypen med butiksbetyg och
+ * hållbarhetsindex under; till höger priset och direkt under en högerställd
+ * informationsrad (lager · begagnat · skick · auktion · frakt). Lagret
+ * behålls, resten kortas med ellipsis. Logotypen utan platta i ljust läge, på
+ * en tät ljus platta i mörkt. Hela kortet köper utom chevron-knappen.
+ * Utfällt: en lista med ikon och text (bara det som har data) och sist
+ * navigeringsraden "<Butik> i Kroona ›". Höjden animeras (Minska rörelse: direkt).
  */
 export default function OfferCard({
   retailerId,
@@ -56,13 +66,13 @@ export default function OfferCard({
   signals,
   price,
   stockNote,
-  shippingNote,
+  notes,
   onBuy,
   details,
   onOpenPage,
   menuItems = [],
 }: Props) {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const styles = useStyles();
   const cardPress = usePressAnimation(1);
   const expandPress = usePressAnimation(1);
@@ -72,11 +82,7 @@ export default function OfferCard({
   const progress = useSharedValue(0);
   const contentHeight = useSharedValue(0);
 
-  // Lager före frakt (brief 116): båda på en rad när de ryms inom
-  // `offerRow.noteMaxWidth` (mäts med en dold rad), annars bara lagret.
-  const bothNote = stockNote && shippingNote ? `${stockNote} · ${shippingNote}` : undefined;
-  const [bothFit, setBothFit] = useState(false);
-  const priceNote = bothNote && bothFit ? bothNote : (stockNote ?? shippingNote);
+  const rest = notes.map((n) => n.text).join(SEP);
 
   const toggle = () => {
     const next = !open;
@@ -89,15 +95,28 @@ export default function OfferCard({
   const bodyStyle = useAnimatedStyle(() => ({ height: contentHeight.value * progress.value }));
   const chevronStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${progress.value * 180}deg` }] }));
 
-  // Logotypen enligt regelverket (brief 118): ljus platta, samma optiska yta, namnet på en rad utan logotyp.
-  const plate = (
+  // Logotypen (brief 118–119): ljust läge utan platta, mörkt läge en tät ljus platta.
+  const dark = scheme === 'dark';
+  const plate = dark ? (
     <BrandLogo
       retailerId={retailerId}
       name={name}
       shape="plate"
-      size={offerRow.plateWidth}
+      size={offerRow.logoWidth + 2 * offerRow.platePadding}
       height={offerRow.plateHeight}
+      padding={offerRow.platePadding}
+      area={LOGO_AREA}
       style={styles.plate}
+    />
+  ) : (
+    <BrandLogo
+      retailerId={retailerId}
+      name={name}
+      shape="plate"
+      bare
+      size={offerRow.logoWidth}
+      height={offerRow.logoHeight}
+      area={LOGO_AREA}
     />
   );
   const menu = useLongPressMenu({ items: menuItems, radius: radius.tile, renderOverlay: () => plate });
@@ -108,7 +127,7 @@ export default function OfferCard({
       <GestureDetector gesture={menu.gesture}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Köp hos ${name}, ${priceText}${[stockNote, shippingNote].filter(Boolean).map((n) => `, ${n}`).join('')}`}
+          accessibilityLabel={`Köp hos ${name}, ${priceText}${[stockNote, ...notes.map((n) => n.text)].filter(Boolean).map((n) => `, ${n}`).join('')}`}
           accessibilityHint={['Öppnar butiken i appen', menuItems.length ? 'Håll in för fler val' : ''].filter(Boolean).join('. ')}
           onPress={onBuy}
           onPressIn={cardPress.onPressIn}
@@ -116,40 +135,31 @@ export default function OfferCard({
           style={styles.head}
         >
           <Animated.View style={[StyleSheet.absoluteFill, styles.pressed, { opacity: cardPress.progress }]} />
-          {/* Rad 1: chevron, platta och pris, centrerade i höjd. */}
-          <View style={styles.line1}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={open ? `Visa mindre om ${name}` : `Visa mer om ${name}`}
-              accessibilityState={{ expanded: open }}
-              hitSlop={HIT}
-              onPress={toggle}
-              onPressIn={expandPress.onPressIn}
-              onPressOut={expandPress.onPressOut}
-              style={styles.expand}
-            >
-              <Animated.View style={[StyleSheet.absoluteFill, styles.expandPressed, { opacity: expandPress.progress }]} />
-              <Reanimated.View style={chevronStyle}>
-                <Icon name="chevron-down" color={colors.textSecondary} size={iconSize.chevron} />
-              </Reanimated.View>
-            </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={open ? `Visa mindre om ${name}` : `Visa mer om ${name}`}
+            accessibilityState={{ expanded: open }}
+            hitSlop={HIT}
+            onPress={toggle}
+            onPressIn={expandPress.onPressIn}
+            onPressOut={expandPress.onPressOut}
+            style={styles.expand}
+          >
+            <Animated.View style={[StyleSheet.absoluteFill, styles.expandPressed, { opacity: expandPress.progress }]} />
+            <Reanimated.View style={chevronStyle}>
+              <Icon name="chevron-down" color={colors.textSecondary} size={iconSize.chevron} />
+            </Reanimated.View>
+          </Pressable>
+          {/* Vänster: logotypen och under den betyg · index. */}
+          <View style={styles.left}>
             <View ref={menu.ref} collapsable={false} style={menu.hidden && styles.hidden}>
               {plate}
             </View>
-            <View style={styles.priceRow}>
-              <Text style={styles.price}>
-                {formatPrice(price)}
-                <Text style={styles.currency}> kr</Text>
-              </Text>
-              <Icon name="link-external" color={colors.textSecondary} size={offerRow.linkIcon} />
-            </View>
-          </View>
-          {/* Rad 2: signalerna under plattan, frakt/lager under priset, samma baslinje. */}
-          {(signals.length > 0 || priceNote) && (
-            <View style={styles.line2}>
+            {signals.length > 0 && (
               <View style={styles.signals}>
-                {signals.map((s) => (
+                {signals.map((s, i) => (
                   <View key={s.key} style={styles.signal}>
+                    {i > 0 ? <Text style={styles.small}>·</Text> : null}
                     {s.icon ? <Icon name={s.icon} color={colors.textSecondary} size={offerRow.signalIcon} /> : null}
                     <Text style={styles.small} numberOfLines={1}>
                       {s.text}
@@ -157,22 +167,29 @@ export default function OfferCard({
                   </View>
                 ))}
               </View>
-              <View>
-                {bothNote ? (
-                  <View style={styles.measure} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                    <Text style={styles.small} onTextLayout={(e) => setBothFit(e.nativeEvent.lines.length === 1)}>
-                      {bothNote}
-                    </Text>
-                  </View>
+            )}
+          </View>
+          {/* Höger: en tät grupp, priset och direkt under informationsraden, högerställd. */}
+          <View style={styles.right}>
+            <Text style={styles.price}>
+              {formatPrice(price)}
+              <Text style={styles.currency}> kr</Text>
+            </Text>
+            {stockNote || rest ? (
+              <View style={styles.info}>
+                {stockNote ? (
+                  <Text style={[styles.small, styles.keep]} numberOfLines={1}>
+                    {stockNote}
+                  </Text>
                 ) : null}
-                {priceNote ? (
-                  <Text style={styles.small} numberOfLines={1}>
-                    {priceNote}
+                {rest ? (
+                  <Text style={styles.small} numberOfLines={1} ellipsizeMode="tail">
+                    {stockNote ? `${SEP}${rest}` : rest}
                   </Text>
                 ) : null}
               </View>
-            </View>
-          )}
+            ) : null}
+          </View>
           {/* Plats för pristrend ("Lägre än vanligt") när prishistorik finns. */}
         </Pressable>
       </GestureDetector>
@@ -247,20 +264,20 @@ const useStyles = makeStyles((t) => ({
     borderCurve: 'continuous',
     overflow: 'hidden',
   },
+  // Kompakt (brief 119): 12 upptill, nedtill och till vänster, 16 till höger.
   head: {
-    padding: spacing.lg,
-    gap: spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingVertical: spacing.md,
+    paddingLeft: spacing.md,
+    paddingRight: spacing.lg,
   },
   pressed: {
     backgroundColor: t.colors.pressed,
   },
   hidden: {
     opacity: 0,
-  },
-  line1: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
   },
   expand: {
     width: offerRow.expand,
@@ -274,38 +291,20 @@ const useStyles = makeStyles((t) => ({
   expandPressed: {
     backgroundColor: t.colors.pressed,
   },
-  // Plattans radie som i brief 117 (`radius.tile`); resten följer regelverket i BrandLogo.
+  // Plattans radie i mörkt läge som i brief 117 (`radius.tile`); resten följer regelverket i BrandLogo.
   plate: {
     borderRadius: radius.tile,
   },
-  priceRow: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    gap: spacing.xs,
-  },
-  price: {
-    ...typography.headline,
-    color: t.colors.textPrimary,
-  },
-  currency: {
-    fontSize: typography.caption.fontSize,
-  },
-  // Rad 2 börjar under plattan (efter chevron-knappen och mellanrummet).
-  line2: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.md,
-    paddingLeft: offerRow.expand + spacing.md,
-  },
-  signals: {
+  left: {
     flex: 1,
     minWidth: 0,
+    alignItems: 'flex-start',
+    gap: offerRow.logoGap,
+  },
+  signals: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
+    gap: spacing.xs,
     overflow: 'hidden',
   },
   signal: {
@@ -314,18 +313,30 @@ const useStyles = makeStyles((t) => ({
     gap: spacing.xs,
     flexShrink: 1,
   },
+  right: {
+    alignItems: 'flex-end',
+    gap: offerRow.noteGap,
+    maxWidth: offerRow.noteMaxWidth,
+  },
+  price: {
+    ...typography.headline,
+    color: t.colors.textPrimary,
+  },
+  currency: {
+    fontSize: typography.caption.fontSize,
+  },
+  info: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+  },
   small: {
     ...typography.caption,
     color: t.colors.textSecondary,
     flexShrink: 1,
   },
-  // Dold mätrad: lika bred som det högsta som får stå under priset.
-  measure: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    width: offerRow.noteMaxWidth,
-    opacity: 0,
+  // Lagret krymps aldrig: resten kortas först (brief 116, 119).
+  keep: {
+    flexShrink: 0,
   },
   body: {
     overflow: 'hidden',

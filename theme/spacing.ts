@@ -26,16 +26,24 @@ export const productCard = {
 } as const;
 /** "Finns i N färger" på Produktdetalj (brief 114): runda miniatyrer 44 (en
  *  tryckyta), vald med en ring på 2 och 2 luft mellan ring och bild. */
-/** Butikskortet (brief 115–117, canvasen "Kroona – butiksraden på Produktdetalj"):
- *  expandera-knappen 32 (träffyta 44), logotypplattan 112 × 40 (radie `radius.tile`),
- *  signalikoner 12, link-external 14, ikonkolumnen i den utfällda listan 20.
- *  `noteMaxWidth`: lager och frakt på en rad under priset bara inom denna bredd (brief 116). */
+/** Butikskortet (brief 115–119, canvasen "Kroona – butiksraden på Produktdetalj",
+ *  artboard "Kompakt"): expandera-knappen 32 (träffyta 44). Logotypen (brief 119):
+ *  i ljust läge utan platta i en ruta `logoWidth` × `logoHeight` (samma innerruta
+ *  och optiska yta som plattan 112 × 40 i brief 118); i mörkt läge en tät ljus
+ *  platta `plateHeight` hög med `platePadding` luft runt logotypen.
+ *  `logoGap` mellan logotypen och signalraden, `noteGap` mellan priset och
+ *  informationsraden under det. Signalikoner 12, ikonkolumnen i den utfällda
+ *  listan 20. `noteMaxWidth`: informationsraden under priset kortas med ellipsis
+ *  inom denna bredd (brief 116, 119). */
 export const offerRow = {
   expand: 32,
-  plateWidth: 112,
-  plateHeight: 40,
+  logoWidth: 92,
+  logoHeight: 28,
+  plateHeight: 32,
+  platePadding: 6,
+  logoGap: 6,
+  noteGap: 2,
   signalIcon: 12,
-  linkIcon: 14,
   detailIcon: 20,
   noteMaxWidth: 160,
 } as const;

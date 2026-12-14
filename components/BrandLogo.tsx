@@ -18,6 +18,12 @@ type Props = {
   name?: string;
   /** 'circle' (avatar) eller 'plate' (liggande platta). */
   shape?: 'circle' | 'plate';
+  /** Platta: ingen bakgrund, logotypen vänsterställd i rutan (butikskortet i ljust läge, brief 119). */
+  bare?: boolean;
+  /** Platta: luft runt logotypen på alla sidor. Standard: `logo.platePaddingX`/`platePaddingY`. */
+  padding?: number;
+  /** Platta: målytan i px². Standard: `logo.plateArea` av innerrutan. */
+  area?: number;
   style?: StyleProp<ViewStyle>;
 };
 
@@ -35,8 +41,9 @@ export function useBrandLogoUrl(retailerId?: string): string | undefined {
  * enfärgad ljus logotyp ritas i plattans mörka färg; flerfärgade ljusa och
  * saknade logotyper visar namnet på plattan (en rad, krymper till
  * `logo.nameMinFont`, sedan ellipsis) eller initialerna i cirkeln.
+ * Undantag (brief 119): `bare` ritar ingen platta (butikskortet i ljust läge).
  */
-export default function BrandLogo({ retailerId, size, height, initial, name, shape = 'circle', style }: Props) {
+export default function BrandLogo({ retailerId, size, height, initial, name, shape = 'circle', bare = false, padding, area, style }: Props) {
   const url = useBrandLogoUrl(retailerId);
   const xml = useSvg(url).data;
   const prepared = useMemo(() => (xml ? prepareLogo(xml, overlay.logoPlateInk) : undefined), [xml]);
@@ -53,12 +60,13 @@ export default function BrandLogo({ retailerId, size, height, initial, name, sha
     styles.plate,
     { width: size, height: plateHeight, borderRadius: circle ? radius.full : radius.control },
     !circle && styles.squircle,
+    bare && styles.bare,
     style,
   ];
 
   if (showName) {
     return (
-      <View style={[frame, styles.namePlate]}>
+      <View style={[frame, { paddingHorizontal: bare ? 0 : (padding ?? logo.platePaddingX) }]}>
         <Text
           style={styles.name}
           numberOfLines={1}
@@ -75,8 +83,10 @@ export default function BrandLogo({ retailerId, size, height, initial, name, sha
   const aspect = prepared ? logoAspect(prepared.xml) : undefined;
   const target = circle
     ? circleTarget(size, logo.circleInset, logo.circleArea)
-    : plateTarget(size, plateHeight, logo.platePaddingX, logo.platePaddingY, logo.plateArea);
-  const box = aspect ? logoSize(aspect, target.inner, target.area) : undefined;
+    : bare
+      ? plateTarget(size, plateHeight, 0, 0, logo.plateArea)
+      : plateTarget(size, plateHeight, padding ?? logo.platePaddingX, padding ?? logo.platePaddingY, logo.plateArea);
+  const box = aspect ? logoSize(aspect, target.inner, area ?? target.area) : undefined;
   return (
     <View style={frame}>
       {/* Medan filen laddas: tom platta i samma storlek. */}
@@ -95,8 +105,10 @@ const styles = StyleSheet.create({
   squircle: {
     borderCurve: 'continuous',
   },
-  namePlate: {
-    paddingHorizontal: logo.platePaddingX,
+  bare: {
+    backgroundColor: 'transparent',
+    alignItems: 'flex-start',
+    paddingHorizontal: 0,
   },
   name: {
     ...typography.label,

@@ -1,8 +1,9 @@
 /// <reference types="node" />
 // Kontroller för butikslogotyperna (brief 118), körs av db:verify.
 // - Filerna är beskurna till sin synliga form (ingen tom luft).
-// - Den optiska ytan (bredd × höjd) på butikskortets platta hamnar inom några
-//   procent av målet, eller begränsas av plattans innerruta.
+// - Den optiska ytan (bredd × höjd) på butikskortet (ljust utan platta, mörkt
+//   på tät platta, brief 119) hamnar inom några procent av målet, eller
+//   begränsas av innerrutan.
 // - Regel 4: enfärgade ljusa ritas mörka, flerfärgade ljusa blir namn.
 // - Storage har samma (beskurna) filer som repot.
 import './lib/node-hooks';
@@ -29,18 +30,33 @@ export async function checkLogos(pg: Client, report: Report) {
   }
   report(uncropped.length === 0, `${files.length} logotyper är beskurna till sin synliga form`, uncropped.join(', '));
 
-  const { inner, area } = plateTarget(offerRow.plateWidth, offerRow.plateHeight, logo.platePaddingX, logo.platePaddingY, logo.plateArea);
-  const off: string[] = [];
-  const lines: string[] = [];
-  for (const f of files) {
-    const size = logoSize(logoAspect(f.svg)!, inner, area);
-    const a = size.width * size.height;
-    const limited = size.width >= inner.width - 0.01 || size.height >= inner.height - 0.01;
-    const dev = a / area - 1;
-    lines.push(`${f.slug} ${Math.round(size.width)}×${Math.round(size.height)} (${dev >= 0 ? '+' : ''}${Math.round(dev * 100)} %${limited && Math.abs(dev) > AREA_TOLERANCE ? ', begränsad' : ''})`);
-    if (Math.abs(dev) > AREA_TOLERANCE && !limited) off.push(f.slug);
+  // Butikskortet (brief 119): ljust läge utan platta i rutan logoWidth × logoHeight,
+  // mörkt läge på en tät platta (platePadding runt). Samma målyta i båda, och
+  // den ska vara densamma som på plattan 112 × 40 i brief 118.
+  const area = plateTarget(offerRow.logoWidth, offerRow.logoHeight, 0, 0, logo.plateArea).area;
+  const brief118 = plateTarget(112, 40, logo.platePaddingX, logo.platePaddingY, logo.plateArea).area;
+  report(Math.abs(area - brief118) < 0.5, `butikskortets målyta ${Math.round(area)} px² är densamma som i brief 118 (${Math.round(brief118)} px²)`);
+  const plateW = offerRow.logoWidth + 2 * offerRow.platePadding;
+  const boxes = [
+    { label: `ljust, utan platta ${offerRow.logoWidth} × ${offerRow.logoHeight}`, inner: { width: offerRow.logoWidth, height: offerRow.logoHeight } },
+    {
+      label: `mörkt, platta ${plateW} × ${offerRow.plateHeight}`,
+      inner: plateTarget(plateW, offerRow.plateHeight, offerRow.platePadding, offerRow.platePadding, logo.plateArea).inner,
+    },
+  ];
+  for (const { label, inner } of boxes) {
+    const off: string[] = [];
+    const lines: string[] = [];
+    for (const f of files) {
+      const size = logoSize(logoAspect(f.svg)!, inner, area);
+      const a = size.width * size.height;
+      const limited = size.width >= inner.width - 0.01 || size.height >= inner.height - 0.01;
+      const dev = a / area - 1;
+      lines.push(`${f.slug} ${Math.round(size.width)}×${Math.round(size.height)} (${dev >= 0 ? '+' : ''}${Math.round(dev * 100)} %${limited && Math.abs(dev) > AREA_TOLERANCE ? ', begränsad' : ''})`);
+      if (Math.abs(dev) > AREA_TOLERANCE && !limited) off.push(f.slug);
+    }
+    report(off.length === 0, `optisk yta, ${label}: inom ${AREA_TOLERANCE * 100} % av målet ${Math.round(area)} px² eller begränsad av rutan`, lines.join('; '));
   }
-  report(off.length === 0, `optisk yta på plattan ${offerRow.plateWidth} × ${offerRow.plateHeight}: inom ${AREA_TOLERANCE * 100} % av målet ${Math.round(area)} px² eller begränsad av plattan`, lines.join('; '));
 
   const ink = overlay.logoPlateInk;
   const modes = files.map((f) => `${f.slug}:${prepareLogo(f.svg, ink).mode}`).join(' ');
