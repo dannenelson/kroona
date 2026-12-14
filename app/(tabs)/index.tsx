@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState, type ComponentRef } from 'react';
 import { View, ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, spacing } from '../../theme';
@@ -14,6 +14,7 @@ import AreasRow from '../../components/AreasRow';
 import PopularCollectionsRow from '../../components/PopularCollectionsRow';
 import RecommendedProductsRow from '../../components/RecommendedProductsRow';
 import { tabBarSpace } from '../../components/CustomTabBar';
+import { useScrollToTopOnTabPress } from '../../hooks/useScrollToTopOnTabPress';
 
 // Rent visuell filterrad (pillar sedan brief 46): byter bara vald pill och
 // filtrerar ingenting ännu.
@@ -25,10 +26,14 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const styles = useStyles();
   const [filter, setFilter] = useState<Filter>('Allt');
+  // Tryck på Hem när Hem redan visas: till toppen (brief 126).
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  useScrollToTopOnTabPress(scrollRef);
 
   return (
     <View style={styles.container}>
       <ScrollView
+        ref={scrollRef}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{
           paddingTop: insets.top,

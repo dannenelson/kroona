@@ -4,6 +4,7 @@
 // Alla tre hyllor har "Visa fler" (Idéer, Alla kategorier, Alla områden; brief 54).
 // Dialogen (tidigare chatten här) är en egen stackskärm: app/dialog.tsx.
 // Brief 66: hyllan "Tidigare" (senaste dialoger och sökningar, Visa fler → Arkiv).
+import { useRef, type ComponentRef } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,6 +17,7 @@ import EditorialCard from '../../components/EditorialCard';
 import IdeaCard from '../../components/IdeaCard';
 import AreaGrid from '../../components/AreaGrid';
 import { tabBarSpace } from '../../components/CustomTabBar';
+import { useScrollToTopOnTabPress } from '../../hooks/useScrollToTopOnTabPress';
 import { IDEAS } from '../../data/ideas';
 import { useCategoryCardList } from '../../lib/db/hooks';
 import { useArchive } from '../../context/ArchiveContext';
@@ -38,10 +40,14 @@ export default function FindScreen() {
   const styles = useStyles();
   const { entries } = useArchive();
   const recent = entries.slice(0, RECENT_SHOWN);
+  // Tryck på Hitta när Hitta redan visas: till toppen (brief 126).
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  useScrollToTopOnTabPress(scrollRef);
 
   return (
     <View style={styles.container}>
       <ScrollView
+        ref={scrollRef}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingTop: insets.top, paddingBottom: tabBarSpace(insets.bottom) + spacing.xxl }}
       >

@@ -16,6 +16,7 @@ import {
   type ComponentRef,
   type ReactElement,
   type ReactNode,
+  type Ref,
 } from 'react';
 import {
   ActivityIndicator,
@@ -28,7 +29,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import { FlashList, type ListRenderItemInfo } from '@shopify/flash-list';
+import { FlashList, type FlashListRef, type ListRenderItemInfo } from '@shopify/flash-list';
 import Reanimated, {
   useAnimatedScrollHandler,
   useAnimatedStyle,
@@ -112,6 +113,8 @@ type Props = {
   refreshControl?: ReactElement<RefreshControlProps>;
   /** Egen lista (brief 111): tar bort en produkt som inte längre säljs (kortets meny). */
   onRemoveItem?: (id: string) => void;
+  /** Listan, för att skrolla till toppen vid tryck på aktiv flik (Följer, brief 126). */
+  listRef?: Ref<FlashListRef<CardItem>>;
   style?: StyleProp<ViewStyle>;
 };
 
@@ -128,6 +131,7 @@ export default function ProductList({
   transitionAware = false,
   refreshControl,
   onRemoveItem,
+  listRef,
   style,
 }: Props) {
   const styles = useStyles();
@@ -148,6 +152,7 @@ export default function ProductList({
     <DimContext.Provider value={dim}>
       <RemoveContext.Provider value={onRemoveItem}>
       <AnimatedFlashList
+        ref={listRef}
         // Samma lista i båda vyerna: FlashList byter layout (masonry/en kolumn)
         // själv, så skrollen står kvar när vyn byts (ingen `key`, brief 95).
         data={items}

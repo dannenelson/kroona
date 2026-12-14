@@ -1,7 +1,9 @@
-// Områdesdetalj (brief 54): rubrik, beskrivning, Följ (samma mekanism som
-// samlingar och varumärken: nyckeln är områdets id i FollowedCollectionsContext,
-// visas i Sparat → Följer → Områden) och produktlistan med filter (brief 77)
-// under. Nås från områdeskorten på Hem och Hitta och från Alla områden.
+// Områdesdetalj (brief 54): rubrik med Följ till höger (brief 126, samma
+// plats som "Fråga AI" på Kategorivyn), beskrivning och produktlistan med
+// filter (brief 77) under. Följ har samma mekanism som samlingar och
+// varumärken: nyckeln är områdets id i FollowedCollectionsContext, visas i
+// Sparat → Följer → Områden. Nås från områdeskorten på Hem och Hitta och
+// från Alla områden.
 import { useMemo } from 'react';
 import { Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
@@ -58,14 +60,16 @@ export default function AreaScreen() {
         contentBottom={insets.bottom + spacing.xxl}
         header={
           <>
-            <ScreenHeader title={area.name} />
-            <View style={styles.intro}>
-              <Text style={styles.description}>{area.description}</Text>
-              <View style={styles.metaRow}>
-                <Pill variant="filled" selected={followed} onPress={() => toggleFollowed(area.id)}>
+            <ScreenHeader
+              title={area.name}
+              action={
+                <Pill variant="filled" size="filter" selected={followed} onPress={() => toggleFollowed(area.id)}>
                   {followed ? 'Följer' : 'Följ'}
                 </Pill>
-              </View>
+              }
+            />
+            <View style={styles.intro}>
+              <Text style={styles.description}>{area.description}</Text>
             </View>
           </>
         }
@@ -80,19 +84,13 @@ const useStyles = makeStyles((t) => ({
     flex: 1,
     backgroundColor: t.colors.bg,
   },
-  // Beskrivning och Följ under rubriken (samma luft som i ScreenHeader tidigare).
+  // Beskrivningen under rubriken (samma luft som i ScreenHeader tidigare).
   intro: {
     paddingTop: spacing.md,
     paddingHorizontal: spacing.screenMargin,
-    gap: spacing.md,
   },
   description: {
     ...typography.body,
     color: t.colors.textSecondary,
-  },
-  // Följ står kvar under beskrivningen; antalet ligger nu i resultatraden (brief 77).
-  metaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
   },
 }));

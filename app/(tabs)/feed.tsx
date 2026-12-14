@@ -4,12 +4,15 @@
 // riktigt och ett tomläge med områden när man inte följer något. Ingen text
 // förklarar varför en produkt visas. Brief 96: flödet byggs i databasen
 // (follow_feed) och hämtas sida för sida i den virtualiserade listan.
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { RefreshControl, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, useTheme, typography, spacing } from '../../theme';
 import { tabBarSpace } from '../../components/CustomTabBar';
+import { useScrollToTopOnTabPress } from '../../hooks/useScrollToTopOnTabPress';
+import type { FlashListRef } from '@shopify/flash-list';
+import type { CardItem } from '../../lib/db/list';
 import { useFollowedCollections } from '../../context/FollowedCollectionsContext';
 import { useFollowedPeople } from '../../context/FollowedPeopleContext';
 import ProductList from '../../components/ProductList';
@@ -52,6 +55,9 @@ export default function FeedScreen() {
   const [seed, setSeed] = useState(newFeedSeed);
   const [refreshing, setRefreshing] = useState(false);
   const [selected, setSelected] = useState('Alla');
+  // Tryck på Följer när Följer redan visas: listan till toppen (brief 126).
+  const listRef = useRef<FlashListRef<CardItem>>(null);
+  useScrollToTopOnTabPress(listRef);
 
   const follow = useMemo(
     () => ({ followedKeys: followedCollectionIds, followedPeopleIds }),
@@ -115,6 +121,7 @@ export default function FeedScreen() {
   return (
     <View style={styles.container}>
       <ProductList
+        listRef={listRef}
         items={empty ? [] : (feed.items ?? [])}
         viewMode={viewMode}
         header={header}

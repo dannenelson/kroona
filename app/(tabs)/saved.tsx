@@ -7,7 +7,7 @@
 // - Följer: sektioner Varumärken, Personer (brief 37) och Samlingar som rader,
 //   max 3 med "Visa alla" (expanderar på plats). Långt tryck: Öppna, Sluta
 //   följa. Områden döljs (ingen följ-lagring för områden än).
-import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import ProductImage from '../../components/ProductImage';
 import { useRouter } from 'expo-router';
@@ -36,6 +36,7 @@ import type { Collection } from '../../types/catalog';
 import { cardImage } from '../../lib/catalog';
 import type { Area, Person, Retailer, UserCollection } from '../../types/catalog';
 import { tabBarSpace } from '../../components/CustomTabBar';
+import { useScrollToTopOnTabPress } from '../../hooks/useScrollToTopOnTabPress';
 import { ProductGridPlaceholder } from '../../components/LoadState';
 import {
   COLLECTION_BOUNDARY_GROUP,
@@ -157,10 +158,15 @@ export default function SavedScreen() {
     };
   };
   const savedSubtitle = countLabel(savedProducts.length, 'produkt', 'produkter');
+  // Tryck på Sparat när Sparat redan visas: till toppen (brief 126). Båda
+  // text-flikarna (Mina listor, Följer) ligger i samma skrollvy.
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  useScrollToTopOnTabPress(scrollRef);
 
   return (
     <View style={styles.container}>
       <ScrollView
+        ref={scrollRef}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingTop: insets.top, paddingBottom: tabBarSpace(insets.bottom), flexGrow: 1 }}
       >
