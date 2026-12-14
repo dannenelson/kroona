@@ -20,8 +20,11 @@ type Props = {
   shape?: 'circle' | 'plate';
   /** Platta: ingen bakgrund, logotypen vänsterställd i rutan (butikskortet i ljust läge, brief 119). */
   bare?: boolean;
-  /** Platta: luft runt logotypen på alla sidor. Standard: `logo.platePaddingX`/`platePaddingY`. */
-  padding?: number;
+  /** Platta som sluter tätt kring logotypen (butikskortet i mörkt läge, brief 121): logotypen
+   *  storleksätts som med `bare` i rutan `size` × `height`, och plattan läggs runt den med
+   *  `x` luft på sidorna och `y` uppe och nere. Höjden är fast (`height` + 2 × `y`), bredden
+   *  följer logotypen (eller namnet). */
+  hug?: { x: number; y: number };
   /** Platta: målytan i px². Standard: `logo.plateArea` av innerrutan. */
   area?: number;
   style?: StyleProp<ViewStyle>;
@@ -41,9 +44,10 @@ export function useBrandLogoUrl(retailerId?: string): string | undefined {
  * enfärgad ljus logotyp ritas i plattans mörka färg; flerfärgade ljusa och
  * saknade logotyper visar namnet på plattan (en rad, krymper till
  * `logo.nameMinFont`, sedan ellipsis) eller initialerna i cirkeln.
- * Undantag (brief 119): `bare` ritar ingen platta (butikskortet i ljust läge).
+ * Undantag på butikskortet: `bare` ritar ingen platta (ljust läge, brief 119),
+ * `hug` en platta som sluter tätt kring logotypen (mörkt läge, brief 121).
  */
-export default function BrandLogo({ retailerId, size, height, initial, name, shape = 'circle', bare = false, padding, area, style }: Props) {
+export default function BrandLogo({ retailerId, size, height, initial, name, shape = 'circle', bare = false, hug, area, style }: Props) {
   const url = useBrandLogoUrl(retailerId);
   const xml = useSvg(url).data;
   const prepared = useMemo(() => (xml ? prepareLogo(xml, overlay.logoPlateInk) : undefined), [xml]);
@@ -56,9 +60,21 @@ export default function BrandLogo({ retailerId, size, height, initial, name, sha
     if (!name) return null;
   }
 
+  const hugging = !circle && !bare && hug;
+  const aspect = prepared && !showName ? logoAspect(prepared.xml) : undefined;
+  const target = circle
+    ? circleTarget(size, logo.circleInset, logo.circleArea)
+    : bare || hugging
+      ? plateTarget(size, plateHeight, 0, 0, logo.plateArea)
+      : plateTarget(size, plateHeight, logo.platePaddingX, logo.platePaddingY, logo.plateArea);
+  const box = aspect ? logoSize(aspect, target.inner, area ?? target.area) : undefined;
+
   const frame = [
     styles.plate,
-    { width: size, height: plateHeight, borderRadius: circle ? radius.full : radius.control },
+    hugging
+      ? // Fast höjd; bredden efter logotypen, eller namnet (högst rutan + luften). Medan filen laddas: full bredd.
+        { height: plateHeight + 2 * hug.y, borderRadius: radius.control, ...(showName ? { maxWidth: size + 2 * hug.x } : { width: (box?.width ?? size) + 2 * hug.x }) }
+      : { width: size, height: plateHeight, borderRadius: circle ? radius.full : radius.control },
     !circle && styles.squircle,
     bare && styles.bare,
     style,
@@ -66,7 +82,7 @@ export default function BrandLogo({ retailerId, size, height, initial, name, sha
 
   if (showName) {
     return (
-      <View style={[frame, { paddingHorizontal: bare ? 0 : (padding ?? logo.platePaddingX) }]}>
+      <View style={[frame, { paddingHorizontal: bare ? 0 : hugging ? hug.x : logo.platePaddingX }]}>
         <Text
           style={styles.name}
           numberOfLines={1}
@@ -80,13 +96,6 @@ export default function BrandLogo({ retailerId, size, height, initial, name, sha
     );
   }
 
-  const aspect = prepared ? logoAspect(prepared.xml) : undefined;
-  const target = circle
-    ? circleTarget(size, logo.circleInset, logo.circleArea)
-    : bare
-      ? plateTarget(size, plateHeight, 0, 0, logo.plateArea)
-      : plateTarget(size, plateHeight, padding ?? logo.platePaddingX, padding ?? logo.platePaddingY, logo.plateArea);
-  const box = aspect ? logoSize(aspect, target.inner, area ?? target.area) : undefined;
   return (
     <View style={frame}>
       {/* Medan filen laddas: tom platta i samma storlek. */}

@@ -29,8 +29,10 @@ export const productCard = {
 /** Butikskortet (brief 115–119, canvasen "Kroona – butiksraden på Produktdetalj",
  *  artboard "Kompakt"): expandera-knappen 32 (träffyta 44). Logotypen (brief 119):
  *  i ljust läge utan platta i en ruta `logoWidth` × `logoHeight` (samma innerruta
- *  och optiska yta som plattan 112 × 40 i brief 118); i mörkt läge en tät ljus
- *  platta `plateHeight` hög med `platePadding` luft runt logotypen.
+ *  och optiska yta som plattan 112 × 40 i brief 118). I mörkt läge har logotypen
+ *  samma storlek, och en ljus platta sluter tätt kring den (brief 121): bredden
+ *  logotypen + `platePaddingX` per sida, höjden fast `plateHeight` (rutans 28 +
+ *  `platePaddingY` uppe och nere).
  *  `logoGap` mellan logotypen och signalraden, `noteGap` mellan priset och
  *  informationsraden under det. Signalikoner 12, ikonkolumnen i den utfällda
  *  listan 20. `noteMaxWidth`: informationsraden under priset kortas med ellipsis
@@ -39,8 +41,9 @@ export const offerRow = {
   expand: 32,
   logoWidth: 92,
   logoHeight: 28,
-  plateHeight: 32,
-  platePadding: 6,
+  plateHeight: 36,
+  platePaddingX: 6,
+  platePaddingY: 4,
   logoGap: 6,
   noteGap: 2,
   signalIcon: 12,

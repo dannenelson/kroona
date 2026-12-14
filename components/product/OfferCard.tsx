@@ -56,7 +56,8 @@ const SEP = ' · ';
  * hållbarhetsindex under; till höger priset och direkt under en högerställd
  * informationsrad (lager · begagnat · skick · auktion · frakt). Lagret
  * behålls, resten kortas med ellipsis. Logotypen utan platta i ljust läge, på
- * en tät ljus platta i mörkt. Hela kortet köper utom chevron-knappen.
+ * en ljus platta tätt runt logotypen i mörkt (brief 121), vänsterställd och
+ * med samma logotypstorlek. Hela kortet köper utom chevron-knappen.
  * Utfällt: en lista med ikon och text (bara det som har data) och sist
  * navigeringsraden "<Butik> i Kroona ›". Höjden animeras (Minska rörelse: direkt).
  */
@@ -95,16 +96,17 @@ export default function OfferCard({
   const bodyStyle = useAnimatedStyle(() => ({ height: contentHeight.value * progress.value }));
   const chevronStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${progress.value * 180}deg` }] }));
 
-  // Logotypen (brief 118–119): ljust läge utan platta, mörkt läge en tät ljus platta.
+  // Logotypen (brief 118–121): samma storlek i båda lägena. Ljust utan platta; mörkt
+  // en ljus platta tätt runt logotypen (bredd efter logotypen, höjd `offerRow.plateHeight`).
   const dark = scheme === 'dark';
   const plate = dark ? (
     <BrandLogo
       retailerId={retailerId}
       name={name}
       shape="plate"
-      size={offerRow.logoWidth + 2 * offerRow.platePadding}
-      height={offerRow.plateHeight}
-      padding={offerRow.platePadding}
+      size={offerRow.logoWidth}
+      height={offerRow.logoHeight}
+      hug={{ x: offerRow.platePaddingX, y: offerRow.platePaddingY }}
       area={LOGO_AREA}
       style={styles.plate}
     />
