@@ -296,7 +296,9 @@ export default function ProductScreen() {
       clicking.current = true;
       clickOffer(offer.offerId, 'product_detail')
         // I appen (brief 113): SFSafariViewController på iOS, Custom Tabs på Android.
-        .then((url) => WebBrowser.openBrowserAsync(url))
+        .then((url) =>
+          WebBrowser.openBrowserAsync(url, { toolbarColor: colors.bg, controlsColor: colors.textPrimary }),
+        )
         .catch(() => snackbar.show({ icon: 'error', text: 'Det gick inte att öppna butiken. Försök igen.' }))
         .finally(() => {
           clicking.current = false;
@@ -805,8 +807,11 @@ const useStyles = makeStyles((t) => ({
   firstSectionTitle: {
     paddingTop: spacing.xl,
   },
+  // Egen bakgrund (brief 132): ögonblicksbilden är jpg och saknar genomskinlighet,
+  // så utan den får sidans yta fel färg medan bilden tonas ut.
   content: {
     flex: 1,
+    backgroundColor: t.colors.bg,
   },
   crossfade: {
     position: 'absolute',

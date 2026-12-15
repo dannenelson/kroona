@@ -6,9 +6,9 @@ import type { TransitionInterpolatedStyle } from 'react-native-screen-transition
 import type { BlankStackNavigationOptions } from 'react-native-screen-transitions/expo-router';
 import { scheduleOnUI } from 'react-native-worklets';
 import { Easing, ReduceMotion, interpolate } from 'react-native-reanimated';
-import { motion, overlay, radius, spacing } from '../../theme';
+import { motion, radius, spacing } from '../../theme';
+import LightboxBackdrop from './LightboxBackdrop';
 import {
-  lightboxBackdrop,
   lightboxGestureLock,
   lightboxHeroIndex,
   lightboxIndex,
@@ -182,10 +182,11 @@ const lightboxCloseEasing = Easing.bezierFn(...motion.lightboxFade.closeEasing);
  * (`motion.lightboxBackdropOpacity`, enda mörka lagret); detaljvyn bakom ligger
  * still. Swipe ned/upp är lightboxens egen gest (app/lightbox), så biblioteket
  * har bara kantswipen, som stängs av när bilden är inzoomad eller nyps.
- * `lightboxBackdrop` tonar backdropen under den egna gesten. Minska rörelse:
- * bara opacitet.
+ * Backdropen ritas av `LightboxBackdrop`, som följer den egna gesten via
+ * `lightboxBackdrop` (brief 132). Minska rörelse: bara opacitet.
  */
 export const lightboxScreenOptions: BlankStackNavigationOptions = {
+  backdropComponent: LightboxBackdrop,
   gestureEnabled: true,
   gestureDirection: { gesture: 'horizontal', area: motion.dismissEdgeWidth },
   gestureVelocityImpact: motion.dismissVelocityImpact,
@@ -206,10 +207,7 @@ export const lightboxScreenOptions: BlankStackNavigationOptions = {
       ...withDepthVisibility(
         {
           backdrop: {
-            style: {
-              backgroundColor: overlay.lightboxBg,
-              opacity: motion.lightboxBackdropOpacity * backdrop * lightboxBackdrop.value,
-            },
+            style: { opacity: motion.lightboxBackdropOpacity * backdrop },
           },
           content: {
             style: {

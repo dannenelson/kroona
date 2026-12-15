@@ -34,6 +34,7 @@ import { ContextMenuProvider } from '../components/ProductContextMenu';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from '../lib/db/hooks';
 import { SnackbarProvider } from '../components/Snackbar';
+import SystemAppearance from '../components/SystemAppearance';
 import UserDataErrors from '../components/UserDataErrors';
 import { removeObsoleteKeys } from '../lib/localData';
 import { SheetProvider } from '../components/Sheet';
@@ -51,6 +52,7 @@ export default function RootLayout() {
     <GestureHandlerRootView style={StyleSheet.absoluteFill}>
       {/* Tema (brief 64): Ljust / Mörkt / System väljs i Inställningar och sparas lokalt. */}
       <ThemeProvider defaultPreference="dark">
+        <SystemAppearance />
         <ThemeGate fontsLoaded={fontsLoaded} />
       </ThemeProvider>
     </GestureHandlerRootView>
