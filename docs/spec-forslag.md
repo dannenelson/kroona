@@ -240,3 +240,13 @@ Hela trädet, med Googles kategori-id per kategori, ligger i `fas05-datamodell.m
 Ingen konstgjord knapphet eller brådska. Lager och rabatter visas bara som källan anger dem. "Få kvar" visas bara när butikens egen data säger det (status low, eller ett lagerantal på högst 3), "Slut i lager" när erbjudandet är slut, och saknar källan lageruppgift står inget om lagret. Inget härleds eller hittas på (brief 114). Spec: skriv in som princip för produktdata och erbjudanden (§3 och §9).
 
 Sorteringen visas öppet (brief 115): ovanför erbjudandena står "Sorterat på lägsta pris" ("inkl. frakt" när växeln är på), så att det syns att ordningen är neutral och att ingen kan betala för att hamna överst. Pristrend ("Lägre än vanligt") visas bara när prishistorik bevisar den, som text, utan pil eller färg.
+
+## K. Delade önskelistor före lansering (Daniel, 2026-12-15, ej infört)
+Ändrar wireframes.md ("Delning är Fas 1+"). Önskelistor ska kunna delas, och det ska finnas på plats när appen lanseras. Motivering (Daniel): folk måste se maximalt värde i appen från dag ett, annars används den inte.
+- Skaparen delar en önskelista med andra via en länk.
+- Mottagare med konto ser listan i sin app (förslag: "Delat med mig" i Sparat) och kan **reservera** produkter.
+- **Skaparen ser inte vem som reserverat eller vad.** Överraskningen ska finnas kvar.
+- En mottagare **utan konto** öppnar länken som en webbsida och kan läsa listan utan krav på konto. Sidan uppmuntrar till att ladda ner appen och skapa konto för att kunna reservera och få mer.
+- Infotexten i Sparat (brief 129) beskriver redan funktionen.
+- Öppet: designen (egen tråd), datamodell och integritetsregler för reservationer (fas05-datamodell.md), var webbsidan hostas (kroona.com eller egen underdomän) och i vilket steg av Fas 0.5 det byggs.
+

@@ -15,7 +15,9 @@ Rubrik: **Samlingar och önskelistor**
 För att samla produkter kring en idé, ett rum eller en stil. Håll den privat eller gör den publik, så kan andra hitta och följa den. Bra för inspiration och för att jämföra alternativ innan du bestämmer dig.
 
 **Önskelista**
-För saker du själv önskar dig, till exempel inför en födelsedag eller jul. Önskelistor är alltid privata.
+För saker du själv önskar dig, till exempel inför en födelsedag, jul eller ett bröllop. Listan är privat, men du kan dela den med vänner och familj. De kan reservera det de tänker köpa utan att du ser vad, så överraskningen finns kvar.
+
+*(Daniel 2026-12-15: texten beskriver delning och reservation innan de är byggda; avsiktligt, funktionen prioriteras upp, se spec-forslag.md K.)*
 
 **Så sparar du**
 Tryck på bokmärket för att spara en produkt i Sparade produkter. Håll inne bokmärket eller välj Spara i … för att lägga den i en samling eller önskelista.
