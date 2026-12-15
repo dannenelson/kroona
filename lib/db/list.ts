@@ -38,6 +38,9 @@ export type ListSelection = {
   types?: string[];
   styles?: string[];
   new_only?: boolean;
+  /** Mer som (brief 127): produkter i samma kategorier eller från samma varumärken
+   *  som de här produkterna (slugs), utom produkterna själva. */
+  like_products?: string[];
 };
 
 /** Det som kortet visar, en rad per produkt. */

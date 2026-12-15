@@ -45,6 +45,7 @@ import EdgeFade from '../../components/EdgeFade';
 import ProfileHero from '../../components/ProfileHero';
 import { useSnackbar } from '../../components/Snackbar';
 import Button from '../../components/Button';
+import Pill from '../../components/Pill';
 import IconButton from '../../components/IconButton';
 import type { Product } from '../../types/product';
 import type { IconName } from '../../components/Icon';
@@ -368,6 +369,21 @@ export default function CollectionScreen() {
                   count: collection.followers + (followed ? 1 : 0),
                 }
               : undefined
+          }
+          // Hitta fler (brief 127): egna samlingar och önskelistor med innehåll.
+          action={
+            userCollection && products.length > 0 ? (
+              <Pill
+                variant="glass"
+                tone="photo"
+                size="filter"
+                icon="find"
+                accessibilityLabel={`Hitta fler produkter som ${collection.name}`}
+                onPress={() => router.push({ pathname: '/more-like/[id]', params: { id: collection.id } })}
+              >
+                Hitta fler
+              </Pill>
+            ) : undefined
           }
         />
 

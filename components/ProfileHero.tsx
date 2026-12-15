@@ -39,6 +39,8 @@ type Props = {
   onSubtitlePress?: () => void;
   /** Följ-knappen till höger; utelämnas för det som inte går att följa. */
   follow?: { followed: boolean; onPress: () => void; /** Visat antal följare (inkl. användaren). */ count?: number };
+  /** Till höger när `follow` saknas, t.ex. "Hitta fler" på egna listor (brief 127). */
+  action?: ReactNode;
 };
 
 export default function ProfileHero({
@@ -54,6 +56,7 @@ export default function ProfileHero({
   subtitleIcon,
   onSubtitlePress,
   follow,
+  action,
 }: Props) {
   const styles = useStyles();
   const logoHeight = logoTokens.maxHeight;
@@ -116,7 +119,9 @@ export default function ProfileHero({
               </Text>
             ) : null}
           </View>
-        ) : null}
+        ) : (
+          action
+        )}
       </LinearGradient>
     </Transition.Boundary>
   );

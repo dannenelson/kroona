@@ -129,6 +129,9 @@ function AppShell() {
               <BlankStack.Screen name="areas" options={pushScreenOptions} />
               <BlankStack.Screen name="area/[id]" options={pushScreenOptions} />
               <BlankStack.Screen name="ideas" options={pushScreenOptions} />
+              {/* Brief 127: "Mer som <samling>" och allt man följer av en typ. */}
+              <BlankStack.Screen name="more-like/[id]" options={pushScreenOptions} />
+              <BlankStack.Screen name="following/[type]" options={pushScreenOptions} />
               {/* Brief 64: egen profil (från avataren, glider in från vänster),
                   notiser (från klockan, från höger), inställningar, platshållare och dev-sidan. */}
               <BlankStack.Screen name="me" options={slideFromLeftScreenOptions} />

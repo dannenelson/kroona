@@ -17,6 +17,7 @@ import { checkFieldSources } from './verify-fields';
 import { checkSizeFacets, checkSizes } from './verify-sizes';
 import { checkUnavailable } from './verify-unavailable';
 import { checkBrandPages } from './verify-brands';
+import { checkFollowing } from './verify-following';
 import { checkStock } from './verify-stock';
 import { checkColorSiblings } from './verify-colors';
 import { checkShipping } from './verify-shipping';
@@ -564,6 +565,10 @@ async function main() {
     // --- Varumärkessidor (brief 112) -------------------------------------------------
     console.log('\nVarumärkessidor (brief 112)');
     await checkBrandPages(pg, report);
+
+    // --- Följer och Mer som (brief 127) ----------------------------------------------
+    console.log('\nFöljer och Mer som (brief 127)');
+    await checkFollowing(pg, report);
 
     // --- Lager bara från källan (brief 114) ------------------------------------------
     console.log('\nLager bara från källan (brief 114)');

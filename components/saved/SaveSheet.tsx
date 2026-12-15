@@ -6,8 +6,13 @@
 // - Långt tryck (eller menyvalet "Spara i …") = kortet "Spara i …" (Sheet
 //   presentation 'card'): rubrik med länken "Ny samling" till höger, och en
 //   lista där "Sparade produkter" alltid ligger överst följt av egna samlingar
-//   (tryck växlar direkt, flera går). Ny samling öppnar Skapa samling i samma
-//   kort; Spara där skapar samlingen och lägger produkten i den.
+//   och önskelistor. Ny samling öppnar Skapa samling i samma kort; Spara där
+//   skapar samlingen och lägger produkten i den.
+// - Två lägen (brief 127): **ett val** (standard): tryck på en lista sparar
+//   produkten där, stänger kortet och visar "Sparad i <lista> · Ändra".
+//   **Flerval** (från Ändra, eller när produkten redan ligger i någon lista):
+//   val-cirklarna växlar direkt och flera går. Raden Sparade produkter växlar
+//   alltid utan att stänga.
 // När kortet stängs visas en snackbar om produkten lagts till någonstans
 // ("<produkt> lades till i <samling>" eller "… i N samlingar"); bara
 // borttagningar ger ingen snackbar.
@@ -38,6 +43,9 @@ export type ProductSummary = { name: string; imageUrl: string };
 /** Samlingar (inkl. Sparade produkter) produkten lagts till i under ett öppet kort (id → namn). */
 type Session = Map<string, string>;
 
+/** Valet i ett-val-läget: listan som trycktes (brief 127). */
+type Picked = { current?: { id: string; name: string } };
+
 const countLabel = (n: number) => `${n} ${n === 1 ? 'produkt' : 'produkter'}`;
 
 /** Sant om produkten ligger i Sparade produkter eller i någon egen samling (fylld Spara-ikon). */
@@ -53,14 +61,17 @@ export function useOpenSaveSheet() {
   const requireAccount = useRequireAccount();
   const snackbar = useSnackbar();
   const router = useRouter();
-  const { addProductToCollection } = useUserCollections();
+  const { userCollections, addProductToCollection } = useUserCollections();
   // Namn och bild från kortet, annars ur listan man står i (redan hämtad).
   // Brief 95: läser inte hela katalogen (kroken finns på varje produktkort).
   const client = useQueryClient();
-  return (productId: string, info?: ProductSummary) => {
+  const openSaveSheet = (productId: string, info?: ProductSummary, forceMulti = false) => {
     const product = info ?? cachedProductSummary(client, productId);
     if (!product) return;
     const session: Session = new Map();
+    const picked: Picked = {};
+    // Läget bestäms när kortet öppnas och ligger fast medan det är öppet.
+    const multi = forceMulti || userCollections.some((c) => c.productIds.includes(productId));
     sheet.open({
       title: 'Spara i …',
       presentation: 'card',
@@ -83,8 +94,19 @@ export function useOpenSaveSheet() {
             { mode: 'push' },
           ),
       },
-      render: () => <SaveSheetStep productId={productId} session={session} />,
+      render: () => <SaveSheetStep productId={productId} session={session} picked={picked} multi={multi} />,
       onClose: () => {
+        if (picked.current) {
+          snackbar.show({
+            icon: 'saved',
+            text: 'Sparad i',
+            object: picked.current.name,
+            thumbUri: product.imageUrl,
+            badge: 'add',
+            action: { label: 'Ändra', onPress: () => openSaveSheet(productId, product, true) },
+          });
+          return;
+        }
         if (session.size === 0) return;
         const [[id, name]] = [...session.entries()];
         const visa = { label: 'Visa', onPress: () => router.push({ pathname: '/collection/[id]', params: { id } }) };
@@ -105,12 +127,15 @@ export function useOpenSaveSheet() {
       },
     } satisfies SheetStep);
   };
+  return openSaveSheet;
 }
 
-function SaveSheetStep({ productId, session }: { productId: string; session: Session }) {
+type StepProps = { productId: string; session: Session; picked: Picked; multi: boolean };
+
+function SaveSheetStep(props: StepProps) {
   return (
     <SheetContent edgeToEdge>
-      <SaveList productId={productId} session={session} />
+      <SaveList {...props} />
     </SheetContent>
   );
 }
@@ -153,8 +178,9 @@ export function useSaveActions(productId: string, info?: ProductSummary) {
  * önskelistor (brief 75; en liten etikett före varje grupp när båda finns,
  * önskelistor med gåva). Skrollar med kortets gest.
  */
-function SaveList({ productId, session }: { productId: string; session: Session }) {
+function SaveList({ productId, session, picked, multi }: StepProps) {
   const styles = useStyles();
+  const sheet = useSheet();
   const insets = useSheetInsets();
   const { savedProducts, isSaved, toggleSaved } = useSavedProducts();
   const { userCollections, addProductToCollection, removeProductFromCollection } = useUserCollections();
@@ -230,6 +256,14 @@ function SaveList({ productId, session }: { productId: string; session: Session 
                 }
                 thumbRadius={radius.control}
                 onPress={() => {
+                  if (!multi) {
+                    // Ett val: spara och stäng. Ett andra tryck medan kortet glider ut räknas inte.
+                    if (picked.current) return;
+                    picked.current = { id: c.id, name: c.name };
+                    addProductToCollection(c.id, productId);
+                    sheet.close();
+                    return;
+                  }
                   if (added) {
                     removeProductFromCollection(c.id, productId);
                     session.delete(c.id);
@@ -238,9 +272,10 @@ function SaveList({ productId, session }: { productId: string; session: Session 
                     session.set(c.id, c.name);
                   }
                 }}
-                accessibilityLabel={`${c.name}, ${added ? 'tillagd' : 'inte tillagd'}`}
-                accessibilityState={{ checked: added }}
-                trailing={check(added)}
+                accessibilityLabel={multi ? `${c.name}, ${added ? 'tillagd' : 'inte tillagd'}` : `Spara i ${c.name}`}
+                accessibilityState={multi ? { checked: added } : undefined}
+                // Cirkeln betyder flerval; i ett-val-läget stänger trycket kortet.
+                trailing={multi ? check(added) : undefined}
               />
             );
           })}
