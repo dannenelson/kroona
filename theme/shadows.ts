@@ -8,12 +8,15 @@ export type Shadows = {
   menu: string;
   /** Glasknappar (brief 15): subtil, så klickytan syns mot ljus bakgrund. Knappt märkbar i mörkt. */
   glassButton: string;
+  /** Profilpanelen mot appen bakom (brief 135), samma i båda teman. */
+  panel: string;
 };
 
 export const darkShadows: Shadows = {
   lift: '0 30px 70px rgba(0,0,0,0.55)',
   menu: '0 20px 50px rgba(0,0,0,0.25)',
   glassButton: '0 1px 3px rgba(0,0,0,0.18)',
+  panel: '8px 0 32px rgba(0,0,0,0.25)',
 };
 
 export const lightShadows: Shadows = {
@@ -23,6 +26,7 @@ export const lightShadows: Shadows = {
   lift: '0 30px 70px rgba(21,23,27,0.22)',
   menu: '0 20px 50px rgba(0,0,0,0.25)',
   glassButton: '0 2px 8px rgba(21,23,27,0.14)',
+  panel: '8px 0 32px rgba(0,0,0,0.25)',
 };
 
 /** Skuggor för element direkt på foto, samma i båda teman (fotot bestämmer bakgrunden). */

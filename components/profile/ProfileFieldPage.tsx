@@ -1,11 +1,11 @@
-// Ett fält ur den egna profilen i ett ark: etikett, fält, rad under fältet och
+// Ett fält ur den egna profilen i profilpanelen: rubrik, fält, rad under fältet och
 // Spara. Delas av Visningsnamn (brief 134) och Användarnamn (brief 91).
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { Text, TextInput, View, type TextInputProps } from 'react-native';
 import { makeStyles, typography, fonts, spacing } from '../../theme';
-import { SheetContent } from '../Sheet';
 import Button from '../Button';
 import { useFieldStyles } from '../fieldStyles';
+import PanelPage from './PanelPage';
 
 type Props = {
   label: string;
@@ -24,52 +24,55 @@ type Props = {
   onSave: () => void;
 };
 
-export default function ProfileFieldStep({ label, value, onChangeText, autoCapitalize, prefix, hint, message, saveLabel, canSave, onSave }: Props) {
+export default function ProfileFieldPage({ label, value, onChangeText, autoCapitalize, prefix, hint, message, saveLabel, canSave, onSave }: Props) {
   const styles = useStyles();
   const fieldStyles = useFieldStyles();
-  const labelId = useId();
   const [focused, setFocused] = useState(false);
   return (
-    <SheetContent
+    <PanelPage
+      title={label}
+      ownFocus
       footer={
         <Button disabled={!canSave} onPress={onSave}>
           {saveLabel}
         </Button>
       }
     >
-      <Text style={fieldStyles.label} nativeID={labelId}>
-        {label}
-      </Text>
-      <View style={[fieldStyles.input, styles.field, focused && fieldStyles.inputFocused]}>
-        {prefix ? <Text style={styles.prefix}>{prefix}</Text> : null}
-        <TextInput
-          value={value}
-          onChangeText={onChangeText}
-          autoCapitalize={autoCapitalize}
-          autoCorrect={false}
-          autoFocus
-          returnKeyType="done"
-          onSubmitEditing={onSave}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
-          selectionColor={fieldStyles.input.color}
-          accessibilityLabelledBy={labelId}
-          accessibilityLabel={label}
-          accessibilityHint={hint}
-          style={[styles.input, { color: fieldStyles.input.color }]}
-        />
+      <View style={styles.content}>
+        <View style={[fieldStyles.input, styles.field, focused && fieldStyles.inputFocused]}>
+          {prefix ? <Text style={styles.prefix}>{prefix}</Text> : null}
+          <TextInput
+            value={value}
+            onChangeText={onChangeText}
+            autoCapitalize={autoCapitalize}
+            autoCorrect={false}
+            autoFocus
+            returnKeyType="done"
+            onSubmitEditing={onSave}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+            selectionColor={fieldStyles.input.color}
+            accessibilityLabel={label}
+            accessibilityHint={hint}
+            style={[styles.input, { color: fieldStyles.input.color }]}
+          />
+        </View>
+        {message ? (
+          <Text style={[styles.message, styles.active]} accessibilityLiveRegion="polite">
+            {message}
+          </Text>
+        ) : null}
+        {hint ? <Text style={styles.message}>{hint}</Text> : null}
       </View>
-      {message ? (
-        <Text style={[styles.message, styles.active]} accessibilityLiveRegion="polite">
-          {message}
-        </Text>
-      ) : null}
-      {hint ? <Text style={styles.message}>{hint}</Text> : null}
-    </SheetContent>
+    </PanelPage>
   );
 }
 
 const useStyles = makeStyles((t) => ({
+  content: {
+    paddingHorizontal: spacing.screenMargin,
+    paddingTop: spacing.lg,
+  },
   field: {
     flexDirection: 'row',
     alignItems: 'center',

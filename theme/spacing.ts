@@ -200,6 +200,12 @@ export const homeHeader = {
 /** Avatar på profilvyn (brief 37). Rader använder `listRow.compactThumb` (48). */
 export const profileAvatar = 96;
 
+/** Profilpanelen (brief 135): andel av skärmens bredd (332 på 390) och avataren överst. */
+export const profilePanel = {
+  widthRatio: 0.85,
+  avatar: 64,
+} as const;
+
 /** Vy-växlare (segmentkontroll med ikoner, brief 35): knapp 38 × 30, inre luft 3. */
 export const segmented = {
   itemWidth: 38,

@@ -4,13 +4,13 @@
 // användarnamnet ändras. Bekräftar man blir profilen publik och samlingen sparas.
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
 import { makeStyles, typography, fonts, spacing, radius } from '../../theme';
 import { SheetContent, useSheet, type SheetStep } from '../Sheet';
 import Button from '../Button';
 import Avatar from '../Avatar';
 import { useProfileActions, type OwnProfile, PROFILE_NAME_TEXT } from '../../lib/db/profile';
 import { LOGIN_ERROR_TEXT } from '../../lib/auth';
+import { openProfilePanel } from '../../lib/profilePanel';
 import { useSession } from '../../lib/session';
 
 /** Texterna i arket; går att byta här. */
@@ -27,7 +27,6 @@ export function makePublishProfileStep(profile: OwnProfile, onConfirmed: () => v
 
 function PublishProfileStep({ profile, onConfirmed }: { profile: OwnProfile; onConfirmed: () => void }) {
   const styles = useStyles();
-  const router = useRouter();
   const sheet = useSheet();
   const { setPublic } = useProfileActions();
   const { userId } = useSession();
@@ -46,7 +45,7 @@ function PublishProfileStep({ profile, onConfirmed }: { profile: OwnProfile; onC
 
   const openSettings = () => {
     sheet.close();
-    router.push('/settings');
+    openProfilePanel({ settings: true });
   };
 
   return (

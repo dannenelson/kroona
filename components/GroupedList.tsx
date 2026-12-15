@@ -1,15 +1,14 @@
-// Grupperade listor (brief 64): Profil, Inställningar. Samma språk som
-// faktalistan på Produktdetalj: rundad grupp på `surface`, hårlinje mellan
-// raderna, rader minst 44 höga. Valfri sektionsrubrik ovanför gruppen.
-import { Children, Fragment, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { makeStyles, useTheme, typography, fonts, spacing, radius, touchTarget, iconSize } from '../theme';
+// Grupperade listor i profilpanelen (brief 64, 135): platta rader direkt på
+// panelens yta, minst 52 höga, utan egen grupp-yta och utan hårlinjer. Valfri
+// sektionsrubrik ovanför.
+import type { ReactNode } from 'react';
+import { Pressable, Text, View } from 'react-native';
+import { makeStyles, useTheme, typography, fonts, spacing, touchTarget, iconSize } from '../theme';
 import Icon, { type IconName } from './Icon';
 
 /** En grupp rader, med valfri rubrik ("Utseende", "Notiser" …) och hjälptext under (brief 91). */
 export function GroupedSection({ title, footer, children }: { title?: string; footer?: string; children: ReactNode }) {
   const styles = useStyles();
-  const rows = Children.toArray(children).filter(Boolean);
   return (
     <View style={styles.section}>
       {title ? (
@@ -17,14 +16,7 @@ export function GroupedSection({ title, footer, children }: { title?: string; fo
           {title}
         </Text>
       ) : null}
-      <View style={styles.group}>
-        {rows.map((row, i) => (
-          <Fragment key={i}>
-            {i > 0 ? <View style={styles.divider} /> : null}
-            {row}
-          </Fragment>
-        ))}
-      </View>
+      <View>{children}</View>
       {footer ? <Text style={styles.sectionFooter}>{footer}</Text> : null}
     </View>
   );
@@ -76,34 +68,23 @@ export function GroupedRow({ label, icon, value, trailing, onPress }: RowProps) 
 
 const useStyles = makeStyles((t) => ({
   section: {
-    gap: spacing.sm,
+    gap: spacing.xs,
   },
   sectionTitle: {
     ...typography.label,
+    fontFamily: fonts.ui400,
     color: t.colors.textSecondary,
-    paddingHorizontal: spacing.screenMargin + spacing.lg,
+    paddingHorizontal: spacing.screenMargin,
   },
   sectionFooter: {
     ...typography.label,
     fontFamily: fonts.ui400,
     color: t.colors.textSecondary,
-    paddingHorizontal: spacing.screenMargin + spacing.lg,
-  },
-  group: {
-    marginHorizontal: spacing.screenMargin,
-    borderRadius: radius.card,
-    borderCurve: 'continuous',
-    overflow: 'hidden',
-    backgroundColor: t.colors.surface,
-  },
-  divider: {
-    height: StyleSheet.hairlineWidth,
-    marginLeft: spacing.lg,
-    backgroundColor: t.colors.sep,
+    paddingHorizontal: spacing.screenMargin,
   },
   row: {
     minHeight: touchTarget + spacing.sm,
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: spacing.screenMargin,
     paddingVertical: spacing.sm,
     flexDirection: 'row',
     alignItems: 'center',
@@ -113,7 +94,8 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.colors.pressed,
   },
   label: {
-    ...typography.body,
+    ...typography.headline,
+    fontFamily: fonts.ui400,
     color: t.colors.textPrimary,
   },
   labelFill: {

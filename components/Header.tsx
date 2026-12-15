@@ -1,7 +1,9 @@
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { useRef } from 'react';
+import { View, Text, Pressable, StyleSheet, type HostInstance } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useNotifications } from '../context/NotificationsContext';
 import { makeStyles, typography, spacing, touchTarget, homeHeader, tabBar, tabHeader } from '../theme';
+import { openProfilePanel } from '../lib/profilePanel';
 import { useProfileDisplay } from '../lib/db/profile';
 import { sessionGreetingFor } from '../lib/greetings';
 import Avatar from './Avatar';
@@ -20,6 +22,7 @@ export default function Header() {
   const router = useRouter();
   const { hasUnread } = useNotifications();
   const { guest, name, firstName, avatar } = useProfileDisplay();
+  const avatarRef = useRef<HostInstance>(null);
   return (
     <View style={styles.wrapper}>
       <View style={styles.row}>
@@ -27,13 +30,14 @@ export default function Header() {
         <View style={[StyleSheet.absoluteFill, styles.center]} pointerEvents="none">
           <KroonaLogo height={homeHeader.logoHeight} />
         </View>
-        {/* Avatar 44 (brief 83, tidigare 40), träffyta 44. Öppnar Profil, som glider
-            in från vänster (brief 64). */}
+        {/* Avatar 44 (brief 83, tidigare 40), träffyta 44. Öppnar profilpanelen
+            från vänster (brief 135). */}
         <Pressable
+          ref={avatarRef}
           accessibilityRole="button"
           accessibilityLabel={name ? `Profil, ${name}` : 'Profil'}
           hitSlop={(touchTarget - homeHeader.avatar) / 2}
-          onPress={() => router.push('/me')}
+          onPress={() => openProfilePanel({ opener: avatarRef.current })}
         >
           <Avatar {...avatar} anonymous={guest} size={homeHeader.avatar} initialStyle={styles.initials} />
         </Pressable>

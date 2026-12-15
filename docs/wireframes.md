@@ -174,9 +174,12 @@ Vid stängning i flerval, eller efter Ny samling, om något lagts till: snackbar
 ---
 
 ## 9. Profil, Notiser och Inställningar — ✅ Fas 0 dummy (brief 64)
-**Profil** (`app/me.tsx`, från avataren, glider in från vänster): avatar (tryck: menyn Ta foto · Välj från bilder · Ta bort bild, brief 133; en gäst loggar in först), namn (tryck: ändra visningsnamnet, brief 134, bara riktiga konton), @handle, räknare Följer/Sparade, rader Sparade produkter · Mina listor (brief 85) · Inställningar · Hjälp (platshållare "Kommer snart").
+**Profil** (profilpanelen, brief 135, `components/profile/`): panel från vänster, öppnas från avataren på Hem. 85 % av skärmens bredd, appen nedtonad bakom. Uppifrån: kryss till vänster (där avataren på Hem sitter) · avatar 64 (tryck: menyn Ta foto · Välj från bilder · Ta bort bild, brief 133; en gäst loggar in först) med namn (tryck: steget Visningsnamn, brief 134, bara riktiga konton), @handle och e-post till höger om · räknare Följer/Sparade på en rad · hårlinje · rader Sparade produkter · Mina listor · Inställningar · Hjälp (platshållare "Kommer snart") · Logga ut (gäst: Logga in eller skapa konto, överst).
+- **Stänger:** krysset, tryck utanför, drag åt vänster förbi halva vägen eller en flick.
+- **Undersidor** (Inställningar och dess steg, Hjälp) glider in från höger inne i panelen. Tillbakapil på kryssets plats, eller drag från panelens vänsterkant. Tryck utanför stänger hela panelen.
+- **Ut i appen:** Sparade produkter och Mina listor stänger panelen och öppnas sedan i full bredd.
 **Notiser** (`app/notifications.tsx`, från klockan, från höger): 7 dummynotiser, Idag / Tidigare, tomläge "Inga notiser än". Prick på klockan vid olästa, borta när sidan öppnats (gäller sessionen).
-**Inställningar** (`app/settings.tsx`): Utseende (Ljust / Mörkt / System, sparas, gäller direkt), Notiser (växlar i appens palett, dummy), Om (version), Konto för riktiga konton (Profilbild med liten avatar, samma meny som på Profil, brief 133 · Publik profil · Visningsnamn (brief 134: 1–40 tecken, allt utom tomt, inte unikt) · Användarnamn) och Radera konto, Utvecklare (Komponenter (dev), bara i utvecklingsläge).
+**Inställningar** (undersida i profilpanelen): Utseende (Ljust / Mörkt / System, sparas, gäller direkt), Notiser (växlar i appens palett, dummy), Om (version), Konto för riktiga konton (Profilbild med liten avatar, samma meny som på Profil, brief 133 · Visningsnamn (brief 134: 1–40 tecken, allt utom tomt, inte unikt) · Användarnamn · Publik profil med värdet På/Av, växeln ligger i steget) och Radera konto (steg med förklaring och knapp, sedan en sista fråga), Utvecklare (Komponenter (dev), bara i utvecklingsläge).
 
 **Fas 1+:** konto, redigera profil, riktiga notiser och push.
 

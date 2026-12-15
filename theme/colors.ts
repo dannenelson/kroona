@@ -62,6 +62,8 @@ export type ColorRoles = {
   sheetCard: string;
   /** Mörk overlay bakom kort-sheeten (brief 40), mörk i båda teman som YouTube/Instagram. */
   sheetCardScrim: string;
+  /** Den nedtonade appen bakom profilpanelen (brief 135). */
+  panelScrim: string;
   /** Inre kantlinje på bildkort med text på bilden (brief 43): vit 12 % / mörk 10 %. */
   imageEdge: string;
   /** Växel (Switch) på: spåret i textfärg, som vald pill (inverterad). */
@@ -94,6 +96,7 @@ export const darkColors: ColorRoles = {
   sheetScrim: 'rgba(8,9,11,0.88)', // 0.72 före brief 80
   sheetCard: 'rgba(31,34,39,0.96)', // ink850 vid 0,96
   sheetCardScrim: 'rgba(8,9,11,0.60)',
+  panelScrim: 'rgba(0,0,0,0.45)',
   imageEdge: 'rgba(255,255,255,0.12)',
   switchTrackOn: raw.paper50,
   switchTrackOff: raw.ink700,
@@ -122,6 +125,7 @@ export const lightColors: ColorRoles = {
   sheetScrim: 'rgba(245,246,248,0.90)', // 0.80 före brief 80
   sheetCard: 'rgba(255,255,255,0.96)', // white vid 0,96
   sheetCardScrim: 'rgba(21,23,27,0.40)',
+  panelScrim: 'rgba(21,23,27,0.35)',
   imageEdge: 'rgba(21,23,27,0.10)',
   switchTrackOn: raw.ink900,
   switchTrackOff: raw.paper100,

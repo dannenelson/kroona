@@ -4,13 +4,13 @@
 // databasen är sista spärren. Ett handle som användaren själv valt fylls
 // aldrig om automatiskt.
 import { useEffect, useState } from 'react';
-import { useSheet, type SheetStep } from '../Sheet';
 import { useSnackbar } from '../Snackbar';
-import ProfileFieldStep from './ProfileFieldStep';
-import { checkHandle, useProfileActions, type HandleCheck } from '../../lib/db/profile';
+import ProfileFieldPage from './ProfileFieldPage';
+import { usePanel } from './panelContext';
+import { checkHandle, useOwnProfile, useProfileActions, type HandleCheck } from '../../lib/db/profile';
 import { LOGIN_ERROR_TEXT } from '../../lib/auth';
 
-/** Texterna i arket; går att byta här. */
+/** Texterna; går att byta här. */
 export const HANDLE_TEXT = {
   title: 'Användarnamn',
   label: 'Användarnamn',
@@ -25,12 +25,11 @@ export const HANDLE_TEXT = {
 /** Paus innan databasen tillfrågas (ms). */
 const CHECK_DELAY = 400;
 
-export function makeHandleEditStep(current: string): SheetStep {
-  return { title: HANDLE_TEXT.title, render: () => <HandleEditStep current={current} /> };
-}
-
-function HandleEditStep({ current }: { current: string }) {
-  const sheet = useSheet();
+export default function HandlePage() {
+  const panel = usePanel();
+  // Värdet när sidan öppnades: det sparade värdet ändras inte under skrivandet.
+  const profile = useOwnProfile();
+  const [current] = useState(profile?.handle ?? '');
   const snackbar = useSnackbar();
   const { updateHandle } = useProfileActions();
   const [handle, setHandle] = useState(current);
@@ -71,7 +70,7 @@ function HandleEditStep({ current }: { current: string }) {
     const result = await updateHandle(handle);
     setBusy(false);
     if (result === 'ok') {
-      sheet.close();
+      panel.pop();
       snackbar.show({ icon: 'edited', text: HANDLE_TEXT.saved(handle) });
     } else if (result === 'taken') setStatus('taken');
     else if (result === 'invalid') setStatus('invalid');
@@ -91,7 +90,7 @@ function HandleEditStep({ current }: { current: string }) {
             : null);
 
   return (
-    <ProfileFieldStep
+    <ProfileFieldPage
       label={HANDLE_TEXT.label}
       prefix="@"
       value={handle}

@@ -1,4 +1,5 @@
-import { Animated, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import type { Ref } from 'react';
+import { Animated, Pressable, StyleSheet, View, type HostInstance, type StyleProp, type ViewStyle } from 'react-native';
 import { useTheme, motion, radius, touchTarget, iconSize } from '../theme';
 import Glass, { useGlass, type GlassTone } from './Glass';
 import Icon, { type IconName } from './Icon';
@@ -7,6 +8,8 @@ import { usePop } from '../hooks/usePop';
 import { haptic } from '../utils/haptic';
 
 type Props = {
+  /** För att flytta skärmläsarens fokus hit. */
+  ref?: Ref<HostInstance>;
   /** Ikonens namn i ikonsystemet (`Icon`, brief 57–58). Vald = `filled`. */
   name: IconName;
   accessibilityLabel: string;
@@ -31,6 +34,7 @@ type Props = {
  * disabled = 35 % opacitet. Lätt haptik vid tryck.
  */
 export default function IconButton({
+  ref,
   name,
   accessibilityLabel,
   onPress,
@@ -65,6 +69,7 @@ export default function IconButton({
 
   return (
     <Pressable
+      ref={ref}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}

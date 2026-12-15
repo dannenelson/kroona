@@ -10,7 +10,6 @@ import {
   productScreenOptions,
   pushScreenOptions,
   searchScreenOptions,
-  slideFromLeftScreenOptions,
   tabsScreenOptions,
 } from '../components/product/productTransition';
 import { installReduceMotionSync } from '../lib/lightboxStore';
@@ -38,6 +37,7 @@ import SystemAppearance from '../components/SystemAppearance';
 import UserDataErrors from '../components/UserDataErrors';
 import { removeObsoleteKeys } from '../lib/localData';
 import { SheetProvider } from '../components/Sheet';
+import ProfilePanelHost from '../components/profile/ProfilePanel';
 import { AnchoredMenuProvider } from '../components/AnchoredMenu';
 
 export default function RootLayout() {
@@ -110,6 +110,8 @@ function AppShell() {
           <AnchoredMenuProvider>
           {/* Helskärmslager för miniflöden (Sheet, brief 33). */}
           <SheetProvider>
+            {/* Profilpanelen (brief 135) från vänster: över skärmarna, under arken. */}
+            <ProfilePanelHost>
             {/* Spik (brief 18): blank stack från react-native-screen-transitions.
                 Skärmarna är JS-vyer, så föregående skärm finns kvar bakom när
                 Produktdetalj dras. Flikarna (skärm 1) behåller sin senaste bild
@@ -136,16 +138,13 @@ function AppShell() {
               {/* Brief 131: "Liknande <produkt>". */}
               <BlankStack.Screen name="similar/[id]" options={pushScreenOptions} />
               <BlankStack.Screen name="following/[type]" options={pushScreenOptions} />
-              {/* Brief 64: egen profil (från avataren, glider in från vänster),
-                  notiser (från klockan, från höger), inställningar, platshållare och dev-sidan. */}
-              <BlankStack.Screen name="me" options={slideFromLeftScreenOptions} />
+              {/* Brief 64: notiser (från klockan, från höger) och dev-sidan. */}
               <BlankStack.Screen name="notifications" options={pushScreenOptions} />
-              <BlankStack.Screen name="settings" options={pushScreenOptions} />
-              <BlankStack.Screen name="placeholder" options={pushScreenOptions} />
               <BlankStack.Screen name="components" options={pushScreenOptions} />
               {/* Brief 66: Arkiv över tidigare dialoger och sökningar (från Hitta). */}
               <BlankStack.Screen name="archive" options={pushScreenOptions} />
             </BlankStack>
+            </ProfilePanelHost>
           </SheetProvider>
           </AnchoredMenuProvider>
           </SnackbarProvider>

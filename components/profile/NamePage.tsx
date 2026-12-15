@@ -1,14 +1,14 @@
 // Visningsnamn (brief 134), från Inställningar → Konto och namnet på Profil.
 // Reglerna ligger i lib/displayName.ts och speglas i databasen.
 import { useState } from 'react';
-import { useSheet, type SheetStep } from '../Sheet';
 import { useSnackbar } from '../Snackbar';
-import ProfileFieldStep from './ProfileFieldStep';
-import { useProfileActions } from '../../lib/db/profile';
+import ProfileFieldPage from './ProfileFieldPage';
+import { usePanel } from './panelContext';
+import { useOwnProfile, useProfileActions } from '../../lib/db/profile';
 import { DISPLAY_NAME_MAX, checkDisplayName, normalizeDisplayName } from '../../lib/displayName';
 import { LOGIN_ERROR_TEXT } from '../../lib/auth';
 
-/** Texterna i arket; går att byta här. */
+/** Texterna; går att byta här. */
 export const NAME_TEXT = {
   title: 'Visningsnamn',
   hint: 'Visas på din profil och dina publika samlingar. Det kan vara ditt namn, ett smeknamn eller något du hittar på.',
@@ -18,12 +18,11 @@ export const NAME_TEXT = {
   saved: 'Visningsnamnet är ändrat',
 };
 
-export function makeNameEditStep(current: string): SheetStep {
-  return { title: NAME_TEXT.title, render: () => <NameEditStep current={current} /> };
-}
-
-function NameEditStep({ current }: { current: string }) {
-  const sheet = useSheet();
+export default function NamePage() {
+  const panel = usePanel();
+  // Värdet när sidan öppnades: det sparade värdet ändras inte under skrivandet.
+  const profile = useOwnProfile();
+  const [current] = useState(profile?.name ?? '');
   const snackbar = useSnackbar();
   const { updateName } = useProfileActions();
   const [name, setName] = useState(current);
@@ -44,12 +43,12 @@ function NameEditStep({ current }: { current: string }) {
       setFailed(true);
       return;
     }
-    sheet.close();
+    panel.pop();
     snackbar.show({ icon: 'edited', text: NAME_TEXT.saved });
   };
 
   return (
-    <ProfileFieldStep
+    <ProfileFieldPage
       label={NAME_TEXT.title}
       value={name}
       onChangeText={(text) => {
