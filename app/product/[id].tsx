@@ -555,10 +555,13 @@ export default function ProductScreen() {
                 )}
               </View>
             )}
-            {/* Färg · <namn> (brief 131) och modellens färger (brief 114): under pris och betyg. */}
-            <View style={styles.colorSiblings}>
-              <ColorSiblings current={product} products={siblings} onSelect={showSibling} />
-            </View>
+            {/* Färg · <namn> (brief 131) och modellens färger (brief 114): under pris och betyg.
+                Utan färgnamn och utan andra färger: ingen rad. */}
+            {(siblings.length > 0 || !!product.colors?.length) && (
+              <View style={styles.colorSiblings}>
+                <ColorSiblings current={product} products={siblings} onSelect={showSibling} />
+              </View>
+            )}
           </View>
 
           <SectionTitle title="Hållbarhet" leadingIcon="leaf" style={[styles.sectionTitle, styles.firstSectionTitle]} />

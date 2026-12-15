@@ -2,22 +2,15 @@
 
 *Claude Code, 2026-12-15.*
 
-## Daniel behöver köra en migration
-"Från" på produktkorten kräver ett nytt fält från databasen. Migrationen är skriven men **inte körd**: `supabase/migrations/20261215180000_card_price_is_from.sql`.
-
-```
-npx supabase db push --remote
-npm run db:verify
-```
-
-Tills den är körd visar korten i databasens listor inget "Från", precis som i dag. Produktdetalj och egna listor följer regeln redan nu.
+## Migrationen är körd
+Daniel körde `20261215180000_card_price_is_from.sql` i produktion 2026-12-15. `db:verify` gick igenom efteråt: databasens "Från" stämmer med appens regel på alla 495 produkter, och **59 kort visar "Från"**.
 
 ## Vad som gjordes
 1. **Lightbox:** när man drar för att stänga flyger bilden tillbaka till sin plats i karusellen och beskärs till dess form. Karusellen står på bilden man lämnade. Släpper man för tidigt fjädrar bilden tillbaka till helskärm. Med Minska rörelse tonar den bort.
 2. **Liknande:** ny listvy "Liknande <produktnamn>" med samma skärm som "Mer som". Den öppnas från Visa liknande i menyerna och från "Visa fler" vid sektionen Liknande.
 3. **"Från"** visas bara när erbjudandena har olika priser.
 4. **Mellanslaget** vid nedsatt pris är borta.
-5. **"Färg · <namn>"** står ovanför färgrutorna och byts med valet. Raden visas även när det bara finns en färg. Rutorna har färgnamnet som `accessibilityLabel`.
+5. **"Färg · <namn>"** står ovanför färgrutorna och byts med valet. Raden visas även när det bara finns en färg, om färgen har ett namn. Rutorna har färgnamnet som `accessibilityLabel`.
 
 Dokument: `ia-karta.md`, `wireframes.md`, `design.md`, `designsystem.md`.
 
@@ -36,7 +29,7 @@ Det överstrukna priset började med två mellanslag, och strecket drogs även g
 ## Var färgnamnen kommer ifrån
 Från `variants.color` i databasen, som fylls av fältet `colour` i butikens fil. Zara-stolen har Grön, Rosa, Blå och Grå bland färgerna som säljs.
 
-**Nio produkter saknar färgnamn, alla från HomeRoom.** De visar bara "Färg". Ingen av dem har flera färger att välja mellan:
+**Nio produkter saknar färgnamn, alla från HomeRoom.** De visar ingen färgrad, eftersom ingen av dem har flera färger att välja mellan:
 - `by-rydens-golvlampa-hermine`
 - `champion-nordic-vinoppnare-elektrisk`
 - `fiskars-bestickset-16-delar-i-gavoask`
@@ -52,9 +45,9 @@ Från `variants.color` i databasen, som fylls av fältet `colour` i butikens fil
 ## Kontroller
 - `npx tsc --noEmit`: OK.
 - Metro (`npx expo export --platform ios`): OK.
-- `npm run db:verify`: alla kontroller gick igenom, med nya kontroller för "Från". Databasens del hoppas över tills migrationen är körd.
+- `npm run db:verify`: alla kontroller gick igenom, med nya kontroller för "Från". Databasens del kördes efter migrationen och gick igenom.
 - `npm run feed:verify`: alla kontroller gick igenom.
-- **Migrationen** är provad i en tillfällig lokal Postgres med katalogens data och en förenklad kopia av tabellerna. Den gav samma svar som appens regel på alla 495 produkter och med sex olika filter. Övriga fält var oförändrade.
+- **Migrationen** provades först i en tillfällig lokal Postgres med katalogens data och en förenklad kopia av tabellerna. Den gav samma svar som appens regel på alla 495 produkter och med sex olika filter. Övriga fält var oförändrade.
 - **Simulator** (iPhone 17, mörkt läge): flygningen, färgraden, listvyn och priset med "Från" och överstruket pris såg rätt ut. Flygningen startades av tillfällig kod i en kopia och kördes i långsam takt. Priserna med "Från" och överstruket var påhittade i kopian.
 - **Inte provat:** riktiga drag och tryck, flygningen i rätt hastighet, Minska rörelse, ljust läge, färgbyte och "Visa fler" vid sektionen.
 
@@ -69,8 +62,8 @@ Från `variants.color` i databasen, som fylls av fältet `colour` i butikens fil
 - **"Från" utelämnas på nio kort trots olika priser.** Korten visar det lägsta nya priset, och på de nio finns ett billigare begagnat. "Från" hade då varit fel.
 - **Ingen hörnradie när bilden landar.** Karusellen på Produktdetalj har raka hörn.
 
-## Oklart
-- Ska de nio produkterna utan färgnamn visa bara "Färg", som nu, eller ingen rad alls? Ensamt säger ordet inte så mycket.
+## Tillägg 2026-12-15: ingen färgrad utan namn och val
+Daniel beslutade att raden "Färg" inte visas när färgnamnet saknas och det bara finns en färg. Det gäller de nio produkterna ovan. Finns det flera färger att välja mellan men namnet saknas står "Färg" kvar ovanför rutorna. tsc och Metro: OK efter ändringen.
 
 ## Testlista för Daniel
 1. **Lightbox:** öppna en produkt med flera bilder, bläddra till en annan bild och dra nedåt. Bilden ska flyga tillbaka, och karusellen ska stå på samma bild. Prova även uppåt, snabbt, och efter att ha skrollat sidan lite.
@@ -81,4 +74,5 @@ Från `variants.color` i databasen, som fylls av fältet `colour` i butikens fil
 6. **Pris på Produktdetalj:** Stol Zara ska visa "1 599 kr" utan "Från".
 7. **Nedsatt:** välj filtret Nedsatt i en kategori och kontrollera avståndet till det överstrukna priset.
 8. **Färg:** byt färg på Stol Zara. Namnet ska bytas.
-9. **Efter migrationen:** kort med olika priser ska visa "Från".
+9. **Kort med olika priser** ska visa "Från".
+10. **Produkt utan färgnamn**, till exempel Thermos Light Compact: ingen färgrad.

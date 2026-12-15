@@ -2,7 +2,8 @@
 // modellens färger (brief 99, 114) som runda miniatyrer av produkternas tumnaglar
 // i modellens fasta ordning (brief 117), den aktuella markerad med en ring där
 // den står; raden skrollar så att den syns. En enda färg: bara textraden. Namnet
-// är varianternas färg i databasen (butikens fält); saknas det står bara "Färg".
+// är varianternas färg i databasen (butikens fält); saknas det står bara "Färg"
+// ovanför rutorna, och utan rutor visas ingen rad alls (skärmen avgör).
 // Tryck på en annan färg byter produkt på samma plats i hierarkin (skärmen avgör hur).
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
