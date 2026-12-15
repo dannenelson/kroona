@@ -67,7 +67,8 @@ import { getRetailerFollowKey } from '../../lib/collections';
 import { conditionGradeChipLabel } from '../../lib/conditionGrade';
 import { useProductList } from '../../lib/db/list';
 import { EMPTY_FILTER_STATE } from '../../lib/productFilters';
-import { categorySlugOf } from '../../lib/db/map';
+import { isFromPrice } from '../../lib/cardProduct';
+import { similarSelection } from '../../lib/similar';
 import { clickOffer } from '../../lib/db/clicks';
 import type { Offer, Retailer } from '../../types/catalog';
 
@@ -97,8 +98,7 @@ const COLLAPSED_STOCK: Partial<Record<NonNullable<Offer['stock']>, string>> = {
 
 export default function ProductScreen() {
   // `b` = boundary-id för det kort man öppnade från (zoomen går från/till det).
-  // `scrollTo=similar` (brief 72): öppnad via "Visa liknande" i kortmenyn.
-  const { id, b, scrollTo } = useLocalSearchParams<{ id: string; b?: string; scrollTo?: 'similar' }>();
+  const { id, b } = useLocalSearchParams<{ id: string; b?: string }>();
   const router = useRouter();
   // "Så räknar vi" (brief 70): tryck på indexraden.
   const openIndexSheet = useOpenIndexSheet();
@@ -106,10 +106,6 @@ export default function ProductScreen() {
   // Mer-menyn (brief 71): samma val som kortets kontextmeny utom Spara.
   const save = useSaveActions(id ?? '');
   const scrollRef = useRef<any>(null);
-  // Liknande-sektionens läge i innehållet (för "Visa liknande").
-  const similarY = useRef<number | null>(null);
-  const bodyY = useRef(0);
-  const scrolledToSimilar = useRef(false);
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const styles = useStyles();
@@ -126,19 +122,10 @@ export default function ProductScreen() {
   // Säljs inte längre (brief 111): ingen butik har ett aktivt erbjudande. Sidan
   // öppnas som vanligt (bild, märke, namn, hållbarhet, fakta, Liknande).
   const unavailable = !!product?.unavailable;
-  // Produkten finns inte i listmotorn när den inte säljs, så Liknande tas då ur
-  // samma kategori (utan likhetsordningen, som kräver produkten i listmotorn).
-  const similarSelection = useMemo(
-    () =>
-      product
-        ? unavailable
-          ? { category: categorySlugOf(product), exclude_product: product.id }
-          : { similar_to: product.id, category: categorySlugOf(product) }
-        : {},
-    [product, unavailable],
-  );
+  // Samma urval som listvyn "Liknande <namn>" (brief 131).
+  const similar = useMemo(() => (product ? similarSelection(product) : {}), [product]);
   // Väntar på den riktiga produkten (förhandsdata ur ett kort saknar kategori).
-  const similarQuery = useProductList(similarSelection, EMPTY_FILTER_STATE, 'recommended', !!product && !productQuery.data?.partial);
+  const similarQuery = useProductList(similar, EMPTY_FILTER_STATE, 'recommended', !!product && !productQuery.data?.partial);
   const retailersQuery = useRetailers();
   const retailers = retailersQuery.data;
   // Alla varumärken har en sida (brief 112), även de utan ägare.
@@ -191,7 +178,7 @@ export default function ProductScreen() {
   const swapTo = (siblingId: string) => {
     setSwapped(true);
     scrollRef.current?.scrollTo?.({ y: 0, animated: false });
-    router.setParams({ id: siblingId, b: undefined, scrollTo: undefined });
+    router.setParams({ id: siblingId, b: undefined });
   };
   const showSibling = (siblingId: string) => {
     haptic.selection();
@@ -278,6 +265,8 @@ export default function ProductScreen() {
     const lowestNew = getLowestPrice(product.id, 'new', offers);
     return {
       lowest,
+      // "Från" bara när erbjudandena har olika priser (brief 131).
+      lowestIsFrom: lowest !== undefined && isFromPrice(lowest, offers.filter((o) => o.productId === product.id)),
       lowestIsUsed:
         lowestUsed !== undefined && (lowestNew === undefined || lowestUsed < lowestNew),
       used: getUsedOffersByService(product.id, offers, retailers),
@@ -439,13 +428,8 @@ export default function ProductScreen() {
   // Märket öppnar varumärkets sida: ägarens profil, annars varumärkets egen (brief 112).
   const brandProfile = getBrandPage(product.brand, retailers ?? [], brands ?? []);
 
-  // Scrollar så att rubriken Liknande hamnar under toppbaren (mer-menyn och
-  // `scrollTo=similar` från kortmenyn). När innehållet är kort stannar det vid botten.
-  const scrollToSimilar = () =>
-    similarY.current !== null &&
-    scrollRef.current?.scrollTo({
-      y: Math.max(0, bodyY.current + similarY.current - insets.top - barHeight),
-    });
+  // Listvyn "Liknande <namn>" (brief 131): Visa fler vid sektionen och Visa liknande i menyn.
+  const openSimilar = () => router.push({ pathname: '/similar/[id]', params: { id: product.id } });
 
   // Mer-menyn förankrad vid knappen (brief 70–71). Knappens läge i toppbaren
   // (TopBar: skärmmarginal, spacing.sm över, 44 × 44).
@@ -461,7 +445,7 @@ export default function ProductScreen() {
             {
               label: 'Visa liknande',
               icon: 'images',
-              onPress: scrollToSimilar,
+              onPress: openSimilar,
             } satisfies ContextMenuItem,
           ]
         : []),
@@ -527,7 +511,7 @@ export default function ProductScreen() {
           />
         </Transition.Boundary>
 
-        <Reanimated.View style={revealStyle} onLayout={(e) => (bodyY.current = e.nativeEvent.layout.y)}>
+        <Reanimated.View style={revealStyle}>
           <View style={styles.info}>
             {/* Märket öppnar varumärkets profil om det finns en (brief 65, tillägg). */}
             {brandProfile ? (
@@ -552,7 +536,7 @@ export default function ProductScreen() {
                   <Text style={styles.unavailablePrice}>{UNAVAILABLE_TEXT}</Text>
                 ) : data.lowest !== undefined && (
                   <Text style={styles.price}>
-                    <Text style={styles.from}>Från </Text>
+                    {data.lowestIsFrom ? <Text style={styles.from}>Från </Text> : null}
                     {formatPrice(data.lowest)}
                     <Text style={styles.currency}> kr</Text>
                   </Text>
@@ -571,12 +555,10 @@ export default function ProductScreen() {
                 )}
               </View>
             )}
-            {/* Finns i N färger (brief 114): under pris och betyg, före Hållbarhet. */}
-            {siblings.length >= 2 && (
-              <View style={styles.colorSiblings}>
-                <ColorSiblings products={siblings} currentId={product.id} onSelect={showSibling} />
-              </View>
-            )}
+            {/* Färg · <namn> (brief 131) och modellens färger (brief 114): under pris och betyg. */}
+            <View style={styles.colorSiblings}>
+              <ColorSiblings current={product} products={siblings} onSelect={showSibling} />
+            </View>
           </View>
 
           <SectionTitle title="Hållbarhet" leadingIcon="leaf" style={[styles.sectionTitle, styles.firstSectionTitle]} />
@@ -621,17 +603,8 @@ export default function ProductScreen() {
           )}
 
           {data.similar.length > 0 && (
-            <View
-              onLayout={(e) => {
-                similarY.current = e.nativeEvent.layout.y;
-                // Från kortmenyn: scrolla en gång när öppningen är klar (brief 72).
-                if (scrollTo === 'similar' && !scrolledToSimilar.current) {
-                  scrolledToSimilar.current = true;
-                  setTimeout(scrollToSimilar, motion.duration.slow);
-                }
-              }}
-            >
-              <SectionTitle title="Liknande" leadingIcon="images" style={styles.sectionTitle} />
+            <View>
+              <SectionTitle title="Liknande" leadingIcon="images" cta={{ onPress: openSimilar }} style={styles.sectionTitle} />
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}

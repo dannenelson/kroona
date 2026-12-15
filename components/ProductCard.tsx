@@ -22,6 +22,8 @@ type Props = {
   price: number;
   /** Se ProductCardText (brief 78): priset från ett begagnat erbjudande / ordinarie pris vid nedsatt. */
   priceIsUsed?: boolean;
+  /** "Från" före priset (brief 131): erbjudandena har olika priser. */
+  priceIsFrom?: boolean;
   originalPrice?: number;
   /** Kortets bild: tumnageln (~540 px, brief 97). */
   imageUrl: string;
@@ -73,6 +75,7 @@ function ProductCard({
   name,
   price,
   priceIsUsed,
+  priceIsFrom,
   originalPrice,
   imageUrl,
   fullImageUrl,
@@ -137,12 +140,12 @@ function ProductCard({
 
   // Följ <märke> (brief 72) bara när märket har en profil. Dela är en
   // platshållare (samma snackbar som övriga Dela-val). Visa liknande öppnar
-  // Produktdetalj scrollad till Liknande (`scrollTo=similar`).
+  // listvyn "Liknande <namn>" (brief 131).
   const followItem = useBrandFollowItem(brand);
   const showSimilar: ContextMenuItem = {
     label: 'Visa liknande',
     icon: 'images',
-    onPress: () => router.push({ pathname: '/product/[id]', params: { id, b: boundaryId, scrollTo: 'similar' } }),
+    onPress: () => router.push({ pathname: '/similar/[id]', params: { id } }),
   };
   // Säljs inte längre (brief 111): bara Ta bort ur listan och Visa liknande.
   const menuItems: ContextMenuItem[] = unavailable
@@ -152,7 +155,7 @@ function ProductCard({
     { label: 'Spara i …', icon: 'folder-add', onPress: save.openSheet },
     ...(followItem ? [followItem] : []),
     { label: 'Dela', icon: 'share', onPress: () => snackbar.show({ icon: 'share', text: 'Delning kommer senare', thumbUri: imageUrl }) },
-    // Visa liknande finns alltid (brief 95): Produktdetalj visar raden när det finns liknande.
+    // Visa liknande finns alltid (brief 95): listvyn säger till när det inte finns några.
     showSimilar,
   ];
 
@@ -274,6 +277,7 @@ function ProductCard({
               name={name}
               price={price}
               priceIsUsed={priceIsUsed}
+              priceIsFrom={priceIsFrom}
               originalPrice={originalPrice}
               rating={rating}
               reviewCount={reviewCount}

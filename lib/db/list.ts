@@ -61,6 +61,8 @@ export type CardItem = {
   isNew?: boolean;
   price: number;
   priceIsUsed?: boolean;
+  /** "Från" före priset (brief 131). Saknas tills migrationen card_price_is_from är körd: inget "Från". */
+  priceIsFrom?: boolean;
   originalPrice?: number;
   /** Säljs inte längre (brief 111, bara i egna listor): inget pris, nedtonad bild. */
   unavailable?: boolean;

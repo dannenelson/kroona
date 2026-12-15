@@ -310,6 +310,9 @@ export function toOffers(productSlug: string, rows: OfferRow[]): Offer[] {
         shipping: cheapest.shipping ?? '',
       };
       if (stock) offer.stock = stock;
+      // Varianterna (storlekarna) kan ha olika pris: "Från" (brief 131).
+      const highest = Math.max(...group.filter((g) => g.condition_grade !== 'F').map((g) => g.price_minor));
+      if (highest > cheapest.price_minor) offer.maxPrice = highest / 100;
       // Inläst erbjudande: klicket går via det billigaste erbjudandets id (brief 103).
       if (cheapest.source_id) {
         offer.external = true;

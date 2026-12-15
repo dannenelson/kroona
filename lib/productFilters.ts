@@ -6,6 +6,7 @@ import type { Area, IdeaFilter, Offer, OfferConditionGrade, Retailer } from '../
 import type { ClothingGender, FurnitureType, Product, ProductCategory, ProductStyle } from '../types/product';
 import { COLOR_ORDER } from '../data/colors';
 import { formatPrice } from '../utils/format';
+import { isFromPrice } from './cardProduct';
 import { VISIBLE_CONDITION_GRADES, conditionGradeChipLabel } from './conditionGrade';
 
 export type ProductFilter =
@@ -211,7 +212,7 @@ export function hasOfferFilter(state: ProductFilterState): boolean {
 }
 
 /** Priset kortet visar (brief 78) och sorteringen använder. */
-export type CardPrice = { price: number; used: boolean; originalPrice?: number };
+export type CardPrice = { price: number; used: boolean; originalPrice?: number; from?: boolean };
 
 /**
  * Kortets pris: med filter som rör erbjudandet det lägsta bland de matchande
@@ -219,10 +220,12 @@ export type CardPrice = { price: number; used: boolean; originalPrice?: number }
  * produktens vanliga pris (lägsta nya, annars lägsta begagnade).
  */
 export function cardPriceFor(product: Product, state: ProductFilterState, offers: readonly Offer[]): CardPrice {
-  if (!hasOfferFilter(state)) return { price: product.price, used: false };
-  const best = [...matchingOffers(product, state, offers)].sort((a, b) => a.price - b.price)[0];
-  if (!best) return { price: product.price, used: false };
-  return { price: best.price, used: best.condition === 'used', originalPrice: best.originalPrice };
+  const usual: CardPrice = { price: product.price, used: false, from: product.priceIsFrom };
+  if (!hasOfferFilter(state)) return usual;
+  const matching = matchingOffers(product, state, offers);
+  const best = [...matching].sort((x, y) => x.price - y.price)[0];
+  if (!best) return usual;
+  return { price: best.price, used: best.condition === 'used', originalPrice: best.originalPrice, from: isFromPrice(best.price, matching) };
 }
 
 /** Lägsta pris bland de matchande erbjudandena (undefined = inget matchar). */

@@ -126,6 +126,8 @@ export interface Offer {
   retailerId: string;
   /** Pris i kr. För auktion: lägsta bud. */
   price: number;
+  /** Högsta pris bland erbjudandets varianter (brief 131), bara när det är högre än `price`. */
+  maxPrice?: number;
   condition: OfferCondition;
   /** Bara begagnat. */
   conditionNote?: string;

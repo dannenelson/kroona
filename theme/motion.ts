@@ -119,8 +119,10 @@ export const motion = {
     /** Bakgrunden är borta (och bilden minst) vid denna andel av skärmhöjden. */
     fadeDistance: 0.4,
     minScale: 0.85,
-    /** Utfarten efter släpp (bilden fortsätter och tonar bort), ms. */
-    flyOutDuration: 220,
+    /** Efter släpp flyger bilden tillbaka till sin plats i heron (brief 131), ms. */
+    flyBackDuration: 340,
+    /** Minska rörelse, eller när heronens läge är okänt: bilden tonar bort på plats, ms. */
+    fadeDuration: 220,
   },
   /** Bläddring i lightboxen: släpp med minst denna fart (px/s) byter bild även under halva bredden. */
   pageFlickVelocity: 500,

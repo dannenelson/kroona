@@ -1,3 +1,4 @@
+import { useRef, type ComponentRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import ProductImage from '../ProductImage';
 import Reanimated, {
@@ -5,13 +6,14 @@ import Reanimated, {
   useAnimatedReaction,
   useAnimatedRef,
   useAnimatedScrollHandler,
+  useAnimatedStyle,
   useSharedValue,
 } from 'react-native-reanimated';
 import Transition from 'react-native-screen-transitions';
 import { Pressable } from 'react-native-gesture-handler';
 import { spacing } from '../../theme';
 import PagerDots from '../PagerDots';
-import { lightboxHero, lightboxHeroIndex, lightboxIndex } from '../../lib/lightboxStore';
+import { lightboxHero, lightboxHeroFrame, lightboxHeroHidden, lightboxHeroIndex, lightboxIndex } from '../../lib/lightboxStore';
 
 type Props = {
   images: string[];
@@ -54,6 +56,12 @@ export default function HeroPager({ images, thumb, heroKey, width, height, onOpe
     },
   );
 
+  // Tom medan bilden dras eller flyger tillbaka från lightboxen (brief 131).
+  const hiddenStyle = useAnimatedStyle(() => ({
+    opacity: lightboxHeroHidden.value === 1 && lightboxHero.value === heroKey ? 0 : 1,
+  }));
+  const frameRef = useRef<ComponentRef<typeof View>>(null);
+
   const page = (uri: string, index: number) => (
     <Pressable
       key={uri + index}
@@ -61,6 +69,10 @@ export default function HeroPager({ images, thumb, heroKey, width, height, onOpe
         lightboxHero.value = heroKey;
         lightboxIndex.value = index;
         lightboxHeroIndex.value = index;
+        // Detaljvyn ligger still bakom lightboxen, så läget gäller tills den stängs.
+        frameRef.current?.measureInWindow((x, y, w, h) => {
+          lightboxHeroFrame.value = { x, y, width: w, height: h };
+        });
         onOpen(index);
       }}
       accessibilityRole="imagebutton"
@@ -70,23 +82,31 @@ export default function HeroPager({ images, thumb, heroKey, width, height, onOpe
     </Pressable>
   );
 
-  if (images.length < 2) return images[0] ? page(images[0], 0) : null;
+  if (images.length === 0) return null;
 
   return (
-    <View style={{ width, height }}>
-      <Transition.ScrollView
-        ref={scrollRef as never}
-        horizontal
-        pagingEnabled
-        showsHorizontalScrollIndicator={false}
-        scrollEventThrottle={16}
-        onScroll={onScroll}
-      >
-        {images.map(page)}
-      </Transition.ScrollView>
-      <View pointerEvents="none" style={styles.dotsRow}>
-        <PagerDots count={images.length} position={position} onPhoto />
-      </View>
+    <View ref={frameRef} collapsable={false}>
+      <Reanimated.View style={[{ width, height }, hiddenStyle]}>
+        {images.length === 1 ? (
+          page(images[0], 0)
+        ) : (
+          <>
+            <Transition.ScrollView
+              ref={scrollRef as never}
+              horizontal
+              pagingEnabled
+              showsHorizontalScrollIndicator={false}
+              scrollEventThrottle={16}
+              onScroll={onScroll}
+            >
+              {images.map(page)}
+            </Transition.ScrollView>
+            <View pointerEvents="none" style={styles.dotsRow}>
+              <PagerDots count={images.length} position={position} onPhoto />
+            </View>
+          </>
+        )}
+      </Reanimated.View>
     </View>
   );
 }

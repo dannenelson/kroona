@@ -1,9 +1,9 @@
-// "Finns i N färger" på Produktdetalj (brief 114): modellens färger (brief 99)
-// som runda miniatyrer av produkternas tumnaglar i modellens fasta ordning
-// (brief 117), den aktuella markerad med en ring där den står; raden skrollar
-// så att den syns. Bilder, inte färgprover: färgnamnen i butikernas filer
-// är oregelbundna. Raden skrollar i sidled när den inte ryms. Tryck på en annan
-// färg byter produkt på samma plats i hierarkin (skärmen avgör hur).
+// Färgen på Produktdetalj: raden "Färg · <namn>" (brief 131) och under den
+// modellens färger (brief 99, 114) som runda miniatyrer av produkternas tumnaglar
+// i modellens fasta ordning (brief 117), den aktuella markerad med en ring där
+// den står; raden skrollar så att den syns. En enda färg: bara textraden. Namnet
+// är varianternas färg i databasen (butikens fält); saknas det står bara "Färg".
+// Tryck på en annan färg byter produkt på samma plats i hierarkin (skärmen avgör hur).
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { makeStyles, typography, spacing, radius, motion, colorSiblings } from '../../theme';
@@ -11,9 +11,10 @@ import ProductImage from '../ProductImage';
 import type { Product } from '../../types/product';
 
 type Props = {
-  /** Modellens synliga produkter i fast ordning (samma oavsett vilken som visas). */
+  /** Produkten som visas: dess färgnamn står i rubriken. */
+  current: Product;
+  /** Modellens synliga produkter i fast ordning (samma oavsett vilken som visas). Tomt: inga rutor. */
   products: readonly Product[];
-  currentId: string;
   onSelect: (id: string) => void;
 };
 
@@ -23,10 +24,15 @@ const OUTER = colorSiblings.size + 2 * RING_SPACE;
 /** spacing.sm mellan bilderna: ringens plats på båda sidor räknas in. */
 const GAP = Math.max(0, spacing.sm - 2 * RING_SPACE);
 
-export default function ColorSiblings({ products, currentId, onSelect }: Props) {
+/** Produktens färgnamn som källan skriver dem; undefined när källan inte anger någon. */
+const colorName = (p: Product) => p.colors?.join(', ');
+
+export default function ColorSiblings({ current, products, onSelect }: Props) {
   const styles = useStyles();
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const [viewWidth, setViewWidth] = useState(0);
+  const currentId = current.id;
+  const name = colorName(current);
   const index = products.findIndex((p) => p.id === currentId);
   // Den aktuella i mitten av raden när raden inte ryms (ScrollView stannar vid kanterna).
   useEffect(() => {
@@ -36,7 +42,16 @@ export default function ColorSiblings({ products, currentId, onSelect }: Props) 
   }, [index, viewWidth]);
   return (
     <View style={styles.block}>
-      <Text style={styles.title}>{`Finns i ${products.length} färger`}</Text>
+      <Text style={styles.title}>
+        Färg
+        {name ? (
+          <>
+            {' · '}
+            <Text style={styles.name}>{name}</Text>
+          </>
+        ) : null}
+      </Text>
+      {products.length > 0 && (
       <ScrollView
         ref={scrollRef}
         onLayout={(e) => setViewWidth(e.nativeEvent.layout.width)}
@@ -48,7 +63,7 @@ export default function ColorSiblings({ products, currentId, onSelect }: Props) 
       >
         {products.map((p) => {
           const selected = p.id === currentId;
-          const color = p.colors?.[0] ?? p.name;
+          const color = colorName(p) ?? p.name;
           return (
             <Pressable
               key={p.id}
@@ -67,6 +82,7 @@ export default function ColorSiblings({ products, currentId, onSelect }: Props) 
           );
         })}
       </ScrollView>
+      )}
     </View>
   );
 }
@@ -78,6 +94,9 @@ const useStyles = makeStyles((t) => ({
   title: {
     ...typography.label,
     color: t.colors.textSecondary,
+  },
+  name: {
+    color: t.colors.textPrimary,
   },
   // Blocket ligger inom skärmmarginalen; raden går ut till kanten och ringens
   // plats ligger utanför bildkanten, så att bilderna linjerar med texten.

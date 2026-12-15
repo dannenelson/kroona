@@ -10,8 +10,9 @@
 //   lämnas till kantswipen; upp/ned är swipe-stängning som i Apple Foto: bara
 //   den aktiva bilden följer fingret och krymper svagt, bakgrunden tonas med
 //   avståndet, kryss/punkter/grannbilder tonas bort. Släpp över tröskel: bilden
-//   fortsätter ut med släppfarten och tonar bort, sedan router.back(). Annars
-//   fjädrar den tillbaka.
+//   flyger tillbaka till sin plats i heron på Produktdetalj och beskärs till
+//   heronens form (brief 131), sedan router.back(). Annars fjädrar den tillbaka.
+//   Minska rörelse: bilden tonar bort på plats.
 // - Dubbeltryck växlar 1x ↔ 2,5x. Släpp under 1x fjädrar tillbaka.
 import { useEffect, useLayoutEffect } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
@@ -20,6 +21,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Reanimated, {
+  Easing,
   Extrapolation,
   cancelAnimation,
   interpolate,
@@ -46,6 +48,8 @@ import { getProductImages } from '../../lib/catalog';
 import {
   lightboxBackdrop,
   lightboxGestureLock,
+  lightboxHeroFrame,
+  lightboxHeroHidden,
   lightboxHeroIndex,
   lightboxIndex,
   reduceMotionShared,
@@ -60,6 +64,21 @@ const NONE = 0;
 const PAGE = 1;
 const DISMISS = 2;
 const ZOOM_PAN = 3;
+
+/** Flygningen tillbaka till heron, räknad vid släpp: bildens ram i helskärm, beskärningen och målet. */
+type Flight = {
+  /** Bildens synliga ram i helskärm (`contain`). */
+  fromWidth: number;
+  fromHeight: number;
+  /** Heronens ram i bildens egen skala, före `scale`. */
+  toWidth: number;
+  toHeight: number;
+  scale: number;
+  /** Heronens mitt, från skärmens mitt. */
+  x: number;
+  y: number;
+};
+const NO_FLIGHT: Flight = { fromWidth: 0, fromHeight: 0, toWidth: 0, toHeight: 0, scale: 1, x: 0, y: 0 };
 
 export default function LightboxScreen() {
   const params = useLocalSearchParams<{ id: string; index?: string }>();
@@ -95,10 +114,19 @@ export default function LightboxScreen() {
   const imageOpacity = useSharedValue(1);
   const chrome = useSharedValue(1);
   const d = motion.lightboxDismiss;
+  // Flygningen tillbaka till heron: 0 → 1 linjärt (0 = ingen flygning).
+  const fly = useSharedValue(0);
+  const flight = useSharedValue<Flight>(NO_FLIGHT);
+  // Bildernas proportioner (bredd / höjd), från att de laddats.
+  const ratios = useSharedValue<Record<number, number>>({});
+  const closing = () => {
+    'worklet';
+    return fly.value > 0 || imageOpacity.value < 1;
+  };
   const fadeDistance = d.fadeDistance * height;
   // Bakgrunden (bibliotekets backdrop, enda mörka lagret) följer avståndet och utfartens toning.
   const backdrop = useDerivedValue(
-    () => interpolate(Math.abs(dragY.value), [0, fadeDistance], [1, 0], Extrapolation.CLAMP) * imageOpacity.value,
+    () => interpolate(Math.abs(dragY.value), [0, fadeDistance], [1, 0], Extrapolation.CLAMP) * imageOpacity.value * (1 - easeFlight(fly.value)),
   );
   useAnimatedReaction(
     () => backdrop.value,
@@ -120,6 +148,7 @@ export default function LightboxScreen() {
     () => () => {
       lightboxGestureLock.value = 0;
       lightboxBackdrop.value = 1;
+      lightboxHeroHidden.value = 0;
     },
     [],
   );
@@ -143,6 +172,46 @@ export default function LightboxScreen() {
     lightboxIndex.value = target;
   };
 
+  /** Swipe-stängningen: bilden flyger till sin plats i heron (Minska rörelse: tonar bort), sedan stängs lightboxen. */
+  const dismiss = () => {
+    'worklet';
+    // Heron byter till bilden man lämnade redan nu, medan den är dold.
+    lightboxHeroIndex.value = lightboxIndex.value;
+    lightboxGestureLock.value = 1; // ingen kantswipe medan bilden är på väg
+    const fadeOut = (duration: number) => {
+      'worklet';
+      imageOpacity.value = withTiming(0, { duration }, (finished) => {
+        if (finished) scheduleOnRN(close);
+      });
+    };
+    const hero = lightboxHeroFrame.value;
+    if (reduceMotionShared.value || hero.width <= 0 || hero.height <= 0) {
+      lightboxHeroHidden.value = 0;
+      fadeOut(d.fadeDuration);
+      return;
+    }
+    // `contain` i helskärm → `cover` i heron: samma bild, skalad och beskuren.
+    const ratio = ratios.value[lightboxIndex.value] ?? hero.width / hero.height;
+    const fromWidth = Math.min(width, height * ratio);
+    const s = Math.max(hero.width, hero.height * ratio) / fromWidth;
+    flight.value = {
+      fromWidth,
+      fromHeight: fromWidth / ratio,
+      toWidth: hero.width / s,
+      toHeight: hero.height / s,
+      scale: s,
+      x: hero.x + hero.width / 2 - width / 2,
+      y: hero.y + hero.height / 2 - height / 2,
+    };
+    fly.value = withTiming(1, { duration: d.flyBackDuration, easing: Easing.linear }, (finished) => {
+      if (!finished) return;
+      // Framme: heron visar samma bild under. Lightboxens kopia tonas bort,
+      // så att toppbaren och punkterna på Produktdetalj kommer fram mjukt.
+      lightboxHeroHidden.value = 0;
+      fadeOut(motion.duration.fast);
+    });
+  };
+
   const pinch = usePinchGesture({
     // Låset redan när andra fingret landar: stängningsgesten får aldrig två fingrar.
     onTouchesDown: (e) => {
@@ -151,15 +220,18 @@ export default function LightboxScreen() {
     },
     onBegin: () => {
       'worklet';
+      if (closing()) return;
       startScale.value = scale.value;
       lightboxGestureLock.value = 1;
     },
     onUpdate: (e) => {
       'worklet';
+      if (closing()) return;
       scale.value = Math.min(motion.lightboxMaxZoom, startScale.value * e.scale);
     },
     onFinalize: () => {
       'worklet';
+      if (closing()) return;
       if (scale.value <= 1 + ZOOM_EPSILON) {
         resetZoom();
       } else {
@@ -179,7 +251,7 @@ export default function LightboxScreen() {
     onTouchesDown: (e) => {
       'worklet';
       const t = e.allTouches[0];
-      if (!t || e.numberOfTouches > 1 || imageOpacity.value < 1) return;
+      if (!t || e.numberOfTouches > 1 || closing()) return;
       // Fånga pågående fjädrar så att ett nytt drag fortsätter där bilden är.
       cancelAnimation(pageX);
       cancelAnimation(dragX);
@@ -191,7 +263,7 @@ export default function LightboxScreen() {
     onTouchesMove: (e) => {
       'worklet';
       const t = e.allTouches[0];
-      if (!t || e.numberOfTouches > 1) {
+      if (!t || e.numberOfTouches > 1 || closing()) {
         GestureStateManager.fail(e.handlerTag);
         return;
       }
@@ -210,7 +282,11 @@ export default function LightboxScreen() {
         return;
       }
       mode.value = horizontal ? PAGE : DISMISS;
-      if (!horizontal) chrome.value = withTiming(0, { duration: motion.duration.fast });
+      if (!horizontal) {
+        chrome.value = withTiming(0, { duration: motion.duration.fast });
+        // Heron är tom medan bilden är "utlyft" (Minska rörelse: bilden tonar bara).
+        if (!reduceMotionShared.value) lightboxHeroHidden.value = 1;
+      }
       GestureStateManager.activate(e.handlerTag);
     },
     onUpdate: (e) => {
@@ -235,25 +311,16 @@ export default function LightboxScreen() {
       const ended = mode.value;
       const r = release.value;
       mode.value = NONE;
-      if (imageOpacity.value < 1) return; // utfart pågår: stängs strax
+      if (closing()) return; // stängningen pågår
       if (ended === DISMISS && r.ok && (Math.abs(r.ty) > d.distance * height || Math.abs(r.vy) > d.velocity)) {
-        // Fortsätt ut med släppfarten (minst `velocity`) och tona bort; sedan stäng.
-        // Heron byter till bilden man lämnade redan nu, medan bakgrunden är mörk.
-        lightboxHeroIndex.value = lightboxIndex.value;
-        const t = { duration: d.flyOutDuration };
-        if (!reduceMotionShared.value) {
-          const vy = Math.sign(r.ty) * Math.max(Math.abs(r.vy), d.velocity);
-          dragX.value = withTiming(dragX.value + (r.vx * t.duration) / 1000, t);
-          dragY.value = withTiming(dragY.value + (vy * t.duration) / 1000, t);
-        }
-        imageOpacity.value = withTiming(0, t, (finished) => {
-          if (finished) scheduleOnRN(close);
-        });
+        dismiss();
         return;
       }
       // Allt annat landar exakt: bilden i centrum, chrome synlig, pagern på en hel sida.
       dragX.value = withSpring(0, motion.spring);
-      dragY.value = withSpring(0, motion.spring);
+      dragY.value = withSpring(0, motion.spring, (finished) => {
+        if (finished) lightboxHeroHidden.value = 0;
+      });
       chrome.value = withTiming(1, { duration: motion.duration.fast });
       if (zoomed.value) {
         tx.value = withSpring(clampPan(tx.value, width, scale.value), motion.spring);
@@ -269,6 +336,7 @@ export default function LightboxScreen() {
     numberOfTaps: 2,
     onActivate: () => {
       'worklet';
+      if (closing()) return;
       if (zoomed.value) {
         resetZoom();
       } else {
@@ -288,7 +356,7 @@ export default function LightboxScreen() {
       ? 1
       : interpolate(Math.abs(dragY.value), [0, fadeDistance], [1, d.minScale], Extrapolation.CLAMP),
   );
-  const view = { scale, tx, ty, dragX, dragY, dragScale, imageOpacity, chrome };
+  const view = { scale, tx, ty, dragX, dragY, dragScale, imageOpacity, chrome, fly };
 
   return (
     <View style={styles.container}>
@@ -297,8 +365,15 @@ export default function LightboxScreen() {
         <Reanimated.View style={[styles.row, { width: width * images.length, height }, rowStyle]}>
           {images.map((uri, index) => (
             <View key={uri + index} style={[styles.page, { width, height }]}>
-              <ZoomLayer index={index} view={view}>
-                <ProductImage uri={uri} style={{ width, height }} contentFit="contain" />
+              <ZoomLayer index={index} view={view} flight={flight} release={release} width={width} height={height}>
+                <ProductImage
+                  uri={uri}
+                  style={{ width, height }}
+                  contentFit="contain"
+                  onAspectRatio={(ratio) => {
+                    ratios.value = { ...ratios.value, [index]: ratio };
+                  }}
+                />
               </ZoomLayer>
             </View>
           ))}
@@ -317,24 +392,76 @@ export default function LightboxScreen() {
 }
 
 type ViewValues = Record<
-  'scale' | 'tx' | 'ty' | 'dragX' | 'dragY' | 'dragScale' | 'imageOpacity' | 'chrome',
+  'scale' | 'tx' | 'ty' | 'dragX' | 'dragY' | 'dragScale' | 'imageOpacity' | 'chrome' | 'fly',
   SharedValue<number>
 >;
 
-/** Zoom och swipe-stängning bara på den bild som visas; grannbilderna tonas bort under draget. */
-function ZoomLayer({ index, view: v, children }: { index: number; view: ViewValues; children: React.ReactNode }) {
+/** Flygningens kurva: snabbt iväg, mjuk landning (ease-out, kubisk). */
+function easeFlight(p: number): number {
+  'worklet';
+  return 1 - Math.pow(1 - p, 3);
+}
+
+/**
+ * Zoom och swipe-stängning bara på den bild som visas; grannbilderna tonas bort
+ * under draget. Under flygningen tillbaka till heron (brief 131) krymper ramen
+ * runt bilden till heronens form medan bilden flyttas och skalas dit; släppfarten
+ * följer med i början och är borta vid landningen.
+ */
+function ZoomLayer({
+  index,
+  view: v,
+  flight,
+  release,
+  width,
+  height,
+  children,
+}: {
+  index: number;
+  view: ViewValues;
+  flight: SharedValue<Flight>;
+  release: SharedValue<{ ty: number; vx: number; vy: number; ok: boolean }>;
+  width: number;
+  height: number;
+  children: React.ReactNode;
+}) {
+  const frame = useDerivedValue(() => {
+    const p = v.fly.value;
+    if (p <= 0 || lightboxIndex.value !== index) return { width, height };
+    const f = flight.value;
+    const e = easeFlight(p);
+    return {
+      width: f.fromWidth + (f.toWidth - f.fromWidth) * e,
+      height: f.fromHeight + (f.toHeight - f.fromHeight) * e,
+    };
+  });
   const style = useAnimatedStyle(() => {
     const active = lightboxIndex.value === index;
+    const p = v.fly.value;
+    const e = easeFlight(p);
+    const f = flight.value;
+    const carry = (p * (1 - e) * motion.lightboxDismiss.flyBackDuration) / 1000;
     return {
+      width: frame.value.width,
+      height: frame.value.height,
       opacity: active ? v.imageOpacity.value : v.chrome.value,
       transform: [
-        { translateX: active ? v.tx.value + v.dragX.value : 0 },
-        { translateY: active ? v.ty.value + v.dragY.value : 0 },
-        { scale: active ? v.scale.value * v.dragScale.value : 1 },
+        { translateX: active ? (v.tx.value + v.dragX.value) * (1 - e) + f.x * e + release.value.vx * carry : 0 },
+        { translateY: active ? (v.ty.value + v.dragY.value) * (1 - e) + f.y * e + release.value.vy * carry : 0 },
+        { scale: active ? v.scale.value * v.dragScale.value * (1 - e) + f.scale * e : 1 },
       ],
     };
   });
-  return <Reanimated.View style={style}>{children}</Reanimated.View>;
+  // Bilden ligger kvar i helskärmsstorlek, centrerad i ramen.
+  const imageStyle = useAnimatedStyle(() => ({
+    left: (frame.value.width - width) / 2,
+    top: (frame.value.height - height) / 2,
+  }));
+  return (
+    <Reanimated.View style={[styles.frame, style]}>
+      <Reanimated.View style={[styles.image, { width, height }, imageStyle]}>{children}</Reanimated.View>
+    </Reanimated.View>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -348,6 +475,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
+  },
+  frame: {
+    overflow: 'hidden',
+  },
+  image: {
+    position: 'absolute',
   },
   close: {
     position: 'absolute',

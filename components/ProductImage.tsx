@@ -21,9 +21,11 @@ type Props = {
   /** Ingen övertoning (t.ex. menyns lyfta kopia, som ska vara identisk med kortet). */
   instant?: boolean;
   accessibilityLabel?: string;
+  /** Bildens proportion (bredd / höjd) när den har laddats. */
+  onAspectRatio?: (ratio: number) => void;
 };
 
-function ProductImage({ uri, style, contentFit = 'cover', placeholderUri, recyclingKey, instant = false, accessibilityLabel }: Props) {
+function ProductImage({ uri, style, contentFit = 'cover', placeholderUri, recyclingKey, instant = false, accessibilityLabel, onAspectRatio }: Props) {
   const reduceMotion = useReduceMotion();
   return (
     <Image
@@ -36,6 +38,13 @@ function ProductImage({ uri, style, contentFit = 'cover', placeholderUri, recycl
       recyclingKey={recyclingKey}
       style={style}
       accessibilityLabel={accessibilityLabel}
+      onLoad={
+        onAspectRatio
+          ? ({ source }) => {
+              if (source.width > 0 && source.height > 0) onAspectRatio(source.width / source.height);
+            }
+          : undefined
+      }
     />
   );
 }

@@ -32,6 +32,8 @@ import type { CatalogProduct } from './catalog';
 export interface Product extends CatalogProduct {
   /** Lägsta nya pris, annars lägsta begagnade. */
   price: number;
+  /** "Från" före priset (brief 131): se `isFromPrice` i lib/cardProduct.ts. */
+  priceIsFrom?: boolean;
   /** Märket "Nyhet" (= isNewArrival). */
   isNew?: boolean;
   /** Bara begagnat: produkten har inga nya erbjudanden. */

@@ -22,6 +22,7 @@ import { checkStock } from './verify-stock';
 import { checkColorSiblings } from './verify-colors';
 import { checkShipping } from './verify-shipping';
 import { checkOfferCard } from './verify-offer-card';
+import { checkFromPrice } from './verify-from-price';
 import { checkLogos } from './verify-logos';
 import { checkAvatar } from './verify-avatar';
 import { resetTestGuest, testGuest } from './lib/test-guest';
@@ -585,6 +586,10 @@ async function main() {
     // --- Butikskortet (brief 117) -------------------------------------------------------
     console.log('\nButikskortet (brief 117)');
     await checkOfferCard(pg, report);
+
+    // --- "Från" före priset (brief 131) ----------------------------------------------
+    console.log('\n"Från" före priset (brief 131)');
+    await checkFromPrice(pg, report);
 
     // --- Butikslogotyperna (brief 118) -----------------------------------------------
     console.log('\nButikslogotyperna (brief 118)');

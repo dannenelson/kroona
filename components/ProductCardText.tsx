@@ -24,6 +24,8 @@ type Props = {
   price: number;
   /** Priset kommer från ett begagnat erbjudande (brief 78, filter): "Begagnat" före priset. */
   priceIsUsed?: boolean;
+  /** "Från" före priset (brief 131): bara när erbjudandena har olika priser. */
+  priceIsFrom?: boolean;
   /** Ordinarie pris när priset är nedsatt (brief 78, filter): överstruket efter priset. */
   originalPrice?: number;
   rating?: number;
@@ -46,6 +48,7 @@ export default function ProductCardText({
   name,
   price,
   priceIsUsed = false,
+  priceIsFrom = false,
   originalPrice,
   rating,
   reviewCount,
@@ -57,6 +60,7 @@ export default function ProductCardText({
   const { colors } = useTheme();
   const styles = useStyles();
   const sized = TEXT_SIZES[size];
+  const priceNote = priceIsUsed ? (priceIsFrom ? 'Begagnat från' : 'Begagnat') : priceIsFrom ? 'Från' : undefined;
   // Namnets stil som ett objekt (NameWithSave läser radhöjden).
   const nameStyle: TextStyle = { ...styles.name, ...sized.name };
   // Märkesraden är vanlig text på korten (inte klickbar: risk för feltryck).
@@ -87,15 +91,19 @@ export default function ProductCardText({
         {unavailable ? (
           <Text style={[styles.unavailable, sized.price]}>{UNAVAILABLE_TEXT}</Text>
         ) : (
-        <Text style={[styles.price, sized.price]}>
-          {/* Som "Från" på Produktdetalj: vanlig vikt, dämpad (brief 78). */}
-          {priceIsUsed ? <Text style={styles.priceNote}>Begagnat </Text> : null}
-          {formatPrice(price)}
-          <Text style={sized.currency}>{' '}kr</Text>
+        // Ordinarie pris är en egen text med `gap` emellan (brief 131): mellanslag i den
+        // överstrukna texten ströks också över och gav ett tomrum när raden bröts.
+        <View style={styles.priceRow}>
+          <Text style={[styles.price, sized.price]}>
+            {/* Som "Från" på Produktdetalj: vanlig vikt, dämpad (brief 78). */}
+            {priceNote ? <Text style={styles.priceNote}>{`${priceNote} `}</Text> : null}
+            {formatPrice(price)}
+            <Text style={sized.currency}>{' '}kr</Text>
+          </Text>
           {originalPrice !== undefined ? (
-            <Text style={styles.originalPrice}>{`  ${formatPrice(originalPrice)} kr`}</Text>
+            <Text style={styles.originalPrice}>{`${formatPrice(originalPrice)} kr`}</Text>
           ) : null}
-        </Text>
+        </View>
         )}
       </View>
       {/* Utan betyg och index (brief 71) ritas ingen betygsrad; inte heller när
@@ -186,6 +194,12 @@ const useStyles = makeStyles((t) => ({
   price: {
     ...typography.price,
     color: t.colors.textPrimary,
+  },
+  priceRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'baseline',
+    columnGap: spacing.sm,
   },
   priceNote: {
     fontFamily: fonts.ui400,

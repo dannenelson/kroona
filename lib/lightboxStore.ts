@@ -12,6 +12,10 @@ export const lightboxIndex = makeMutable(0);
 export const lightboxHeroIndex = makeMutable(0);
 /** Id för den hero som öppnade lightboxen (bara den följer indexet). */
 export const lightboxHero = makeMutable('');
+/** Heronens ram på skärmen, mätt vid trycket: dit flyger bilden vid swipe-stängning (brief 131). */
+export const lightboxHeroFrame = makeMutable({ x: 0, y: 0, width: 0, height: 0 });
+/** 1 medan bilden dras eller flyger tillbaka: heron är tom så länge, så att bilden aldrig syns dubbelt. */
+export const lightboxHeroHidden = makeMutable(0);
 /** 1 när lightboxbilden är inzoomad eller nyps: då är bibliotekets kantswipe av. */
 export const lightboxGestureLock = makeMutable(0);
 /** Bakgrundens synlighet (1 = full) under lightboxens egen swipe-stängning. */
