@@ -9,13 +9,16 @@
 // miniatyr, så att alla meddelanden är lika höga. Namn (`subject`,
 // `object`) i fetstil; ett långt namn kortas med ellipsis så att resten av
 // meningen alltid syns: `subject` står på en egen rad överst, `object` sist.
+// Märket på miniatyren (brief 71, 130): vitt plus på `success` när något lades
+// till, vitt minus på `danger` när något togs bort. Uttalat undantag från regeln
+// om ingen accentfärg: färgen är status, inte varumärke.
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Animated, StyleSheet, Text, View } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
-import { makeStyles, useTheme, typography, fonts, spacing, radius, motion, edgeBlur, snackbar, iconSize } from '../theme';
+import { makeStyles, useTheme, typography, fonts, spacing, radius, motion, edgeBlur, snackbar, iconSize, overlay } from '../theme';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { haptic } from '../utils/haptic';
 import { tabBarSpace } from './CustomTabBar';
@@ -204,12 +207,19 @@ export function SnackbarProvider({ children }: { children: ReactNode }) {
                 <View>
                   <ProductImage uri={current.thumbUri} style={styles.thumb} />
                   {current.badge ? (
-                    // Plus/minus i övre högra hörnet, halvt utanför (brief 71). Inverterat som vald
-                    // pill. Dekor: meningen säger redan "lades till" / "togs bort".
-                    <Animated.View style={[styles.badge, { transform: [{ scale: badgePop }] }]}>
+                    // Plus/minus i övre högra hörnet, halvt utanför (brief 71), i statusfärg (brief 130).
+                    // Tecknet står kvar, så att färgen inte är enda signalen. Dekor: meningen säger
+                    // redan "lades till" / "togs bort".
+                    <Animated.View
+                      style={[
+                        styles.badge,
+                        current.badge === 'add' ? styles.badgeAdd : styles.badgeRemove,
+                        { transform: [{ scale: badgePop }] },
+                      ]}
+                    >
                       <Icon
                         name={current.badge === 'add' ? 'plus' : 'minus'}
-                        color={colors.bg}
+                        color={overlay.onPhoto}
                         size={snackbar.badge.icon}
                       />
                     </Animated.View>
@@ -316,9 +326,14 @@ const useStyles = makeStyles((t) => ({
     borderRadius: radius.full,
     borderWidth: snackbar.badge.border,
     borderColor: t.colors.surface,
-    backgroundColor: t.colors.textPrimary,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  badgeAdd: {
+    backgroundColor: t.colors.success,
+  },
+  badgeRemove: {
+    backgroundColor: t.colors.danger,
   },
   // Fyller bredden mellan miniatyr och åtgärd, så att åtgärden alltid står längst till höger.
   textBlock: {

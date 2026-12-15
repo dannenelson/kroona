@@ -20,7 +20,8 @@ const raw = {
   /** Fel och destruktiva val (brief 91): 6,1:1 mot bg i mörkt tema. */
   redDark: '#FF6159',
   grey300: '#C4C4C4',
-  // Används bara av system-states i Hitta och av CardShowcase/ClusterCard.
+  // `success` används av snackbarens plusmärke (brief 130). Resten bara av
+  // system-states i Hitta och av CardShowcase/ClusterCard.
   // Hållbarhet visas neutralt (design.md §0). Städas när de filerna tas bort.
   green: '#4A9E5C',
   greenDeep: '#2F7D43',
