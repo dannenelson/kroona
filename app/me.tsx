@@ -14,6 +14,7 @@ import { useProfileDisplay } from '../lib/db/profile';
 import { useSheet } from '../components/Sheet';
 import { makeLoginStep } from '../components/auth/LoginStep';
 import { useSnackbar } from '../components/Snackbar';
+import { NAME_TEXT, makeNameEditStep } from '../components/auth/NameEditStep';
 import { AVATAR_TEXT, useAvatarMenu } from '../components/auth/useAvatarMenu';
 import { signOut } from '../lib/auth';
 import { useSavedProducts } from '../context/SavedProductsContext';
@@ -89,7 +90,13 @@ export default function MeScreen() {
                 // Platshållare medan profilen hämtas (brief 91), i namnradens höjd.
                 <View style={styles.namePlaceholder} accessibilityLabel="Laddar" accessible />
               ) : (
-                <Text style={styles.name} accessibilityRole="header">
+                // Tryck på namnet ändrar det (brief 134), bara riktiga konton.
+                <Text
+                  style={styles.name}
+                  accessibilityRole="header"
+                  accessibilityHint={profile ? NAME_TEXT.title : undefined}
+                  onPress={profile ? () => sheet.open(makeNameEditStep(profile.name)) : undefined}
+                >
                   {name}
                 </Text>
               )}
@@ -173,6 +180,7 @@ const useStyles = makeStyles((t) => ({
   },
   name: {
     ...typography.title1,
+    textAlign: 'center',
     color: t.colors.textPrimary,
   },
   namePlaceholder: {

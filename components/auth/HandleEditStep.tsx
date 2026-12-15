@@ -4,12 +4,9 @@
 // databasen är sista spärren. Ett handle som användaren själv valt fylls
 // aldrig om automatiskt.
 import { useEffect, useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
-import { makeStyles, typography, fonts, spacing } from '../../theme';
-import { SheetContent, useSheet, type SheetStep } from '../Sheet';
+import { useSheet, type SheetStep } from '../Sheet';
 import { useSnackbar } from '../Snackbar';
-import Button from '../Button';
-import { useFieldStyles } from '../fieldStyles';
+import ProfileFieldStep from './ProfileFieldStep';
 import { checkHandle, useProfileActions, type HandleCheck } from '../../lib/db/profile';
 import { LOGIN_ERROR_TEXT } from '../../lib/auth';
 
@@ -33,8 +30,6 @@ export function makeHandleEditStep(current: string): SheetStep {
 }
 
 function HandleEditStep({ current }: { current: string }) {
-  const styles = useStyles();
-  const fieldStyles = useFieldStyles();
   const sheet = useSheet();
   const snackbar = useSnackbar();
   const { updateHandle } = useProfileActions();
@@ -42,7 +37,6 @@ function HandleEditStep({ current }: { current: string }) {
   const [status, setStatus] = useState<HandleCheck | 'checking' | 'same' | null>('same');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [focused, setFocused] = useState(false);
 
   // Kontrollen medan man skriver: tecken och längd direkt, ledigt efter en paus.
   useEffect(() => {
@@ -72,7 +66,7 @@ function HandleEditStep({ current }: { current: string }) {
   }, [handle, current]);
 
   const save = async () => {
-    if (status !== 'ok') return;
+    if (status !== 'ok' || busy) return;
     setBusy(true);
     const result = await updateHandle(handle);
     setBusy(false);
@@ -97,64 +91,17 @@ function HandleEditStep({ current }: { current: string }) {
             : null);
 
   return (
-    <SheetContent
-      footer={
-        <Button disabled={status !== 'ok' || busy} onPress={save}>
-          {HANDLE_TEXT.save}
-        </Button>
-      }
-    >
-      <Text style={fieldStyles.label} nativeID="handle-edit-label">
-        {HANDLE_TEXT.label}
-      </Text>
-      <View style={[fieldStyles.input, styles.field, focused && fieldStyles.inputFocused]}>
-        <Text style={styles.at}>@</Text>
-        <TextInput
-          value={handle}
-          // Gemener direkt; andra tecken lämnas kvar så att regeln kan förklaras.
-          onChangeText={(t) => setHandle(t.toLowerCase().slice(0, 40))}
-          autoCapitalize="none"
-          autoCorrect={false}
-          autoFocus
-          returnKeyType="done"
-          onSubmitEditing={save}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
-          selectionColor={fieldStyles.input.color}
-          accessibilityLabelledBy="handle-edit-label"
-          accessibilityLabel={HANDLE_TEXT.label}
-          style={[styles.input, { color: fieldStyles.input.color }]}
-        />
-      </View>
-      {message ? (
-        <Text style={styles.message} accessibilityLiveRegion="polite">
-          {message}
-        </Text>
-      ) : null}
-    </SheetContent>
+    <ProfileFieldStep
+      label={HANDLE_TEXT.label}
+      prefix="@"
+      value={handle}
+      // Gemener direkt; andra tecken lämnas kvar så att regeln kan förklaras.
+      onChangeText={(t) => setHandle(t.toLowerCase().slice(0, 40))}
+      autoCapitalize="none"
+      message={message}
+      saveLabel={HANDLE_TEXT.save}
+      canSave={status === 'ok' && !busy}
+      onSave={save}
+    />
   );
 }
-
-const useStyles = makeStyles((t) => ({
-  field: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  at: {
-    ...typography.headline,
-    fontFamily: fonts.ui400,
-    color: t.colors.textSecondary,
-  },
-  input: {
-    ...typography.headline,
-    fontFamily: fonts.ui400,
-    flex: 1,
-    height: '100%',
-  },
-  message: {
-    ...typography.label,
-    fontFamily: fonts.ui400,
-    color: t.colors.textSecondary,
-    marginTop: spacing.sm,
-  },
-}));

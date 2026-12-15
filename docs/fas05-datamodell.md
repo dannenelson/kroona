@@ -594,6 +594,7 @@ Det här tillkom när modellen blev tabeller. Grundregeln var att allt appen vis
 | Samling, Organisation | `position` (brief 87) | Redaktionell ordning som appen visar (hyllor, Upptäck varumärken) |
 | Samling | `default_followed` (brief 88) | Förvalt följda för nya konton. Triggern `private.handle_new_user` på `auth.users` skapar profil och följningar |
 | Profil | `name` har standardvärdet `''` (brief 88) | Anonyma konton har inget namn förrän de loggar in (89) |
+| Profil | Visningsnamnet `name` ändras av användaren (brief 134): 1–40 tecken efter trim, flera mellanslag blir ett, inget krav på unikhet. Triggern `profiles_check_name` gäller ändringar via API:t. `name_set_by_user` sätts då, och varken namn eller handle fylls om av `handle_user_upgrade` | En check på kolumnen går inte: gäster har tomt namn, och ett långt Apple-namn får inte stoppa en inloggning |
 | AI-proxyn | `private.ai_usage` (användare, dygn, antal) och `public.consume_ai_call`, som bara service role får anropa (brief 88) | Tak per användare och dygn i `claude-proxy` |
 | Samling, Profil | Restriktiva RLS-regler: publik samling och publik profil kräver att `is_anonymous` är falskt i JWT:n (brief 89) | Bara riktiga konton gör något publikt |
 | Profil | `handle` med formatet `^[a-z0-9]{2,30}$`. Triggern `private.handle_user_upgrade` på `auth.users` fyller namn och handle när kontot blir riktigt (Apples namn, annars delen före @, aldrig från en relay-adress) så länge profilen inte är publik (brief 89) | Handle genereras och bekräftas en gång när något görs publikt (beslut 5) |

@@ -174,9 +174,9 @@ Vid stängning i flerval, eller efter Ny samling, om något lagts till: snackbar
 ---
 
 ## 9. Profil, Notiser och Inställningar — ✅ Fas 0 dummy (brief 64)
-**Profil** (`app/me.tsx`, från avataren, glider in från vänster): avatar (tryck: menyn Ta foto · Välj från bilder · Ta bort bild, brief 133; en gäst loggar in först), namn, @handle, räknare Följer/Sparade, rader Sparade produkter · Mina listor (brief 85) · Inställningar · Hjälp (platshållare "Kommer snart").
+**Profil** (`app/me.tsx`, från avataren, glider in från vänster): avatar (tryck: menyn Ta foto · Välj från bilder · Ta bort bild, brief 133; en gäst loggar in först), namn (tryck: ändra visningsnamnet, brief 134, bara riktiga konton), @handle, räknare Följer/Sparade, rader Sparade produkter · Mina listor (brief 85) · Inställningar · Hjälp (platshållare "Kommer snart").
 **Notiser** (`app/notifications.tsx`, från klockan, från höger): 7 dummynotiser, Idag / Tidigare, tomläge "Inga notiser än". Prick på klockan vid olästa, borta när sidan öppnats (gäller sessionen).
-**Inställningar** (`app/settings.tsx`): Utseende (Ljust / Mörkt / System, sparas, gäller direkt), Notiser (växlar i appens palett, dummy), Om (version), Konto för riktiga konton (Profilbild med liten avatar, samma meny som på Profil, brief 133 · Publik profil · Användarnamn) och Radera konto, Utvecklare (Komponenter (dev), bara i utvecklingsläge).
+**Inställningar** (`app/settings.tsx`): Utseende (Ljust / Mörkt / System, sparas, gäller direkt), Notiser (växlar i appens palett, dummy), Om (version), Konto för riktiga konton (Profilbild med liten avatar, samma meny som på Profil, brief 133 · Publik profil · Visningsnamn (brief 134: 1–40 tecken, allt utom tomt, inte unikt) · Användarnamn) och Radera konto, Utvecklare (Komponenter (dev), bara i utvecklingsläge).
 
 **Fas 1+:** konto, redigera profil, riktiga notiser och push.
 

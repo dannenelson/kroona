@@ -5,6 +5,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../supabase';
 import { useSession } from '../session';
 import { userKeys } from './userHooks';
+import { queryKeys } from './hooks';
+import { checkDisplayName, normalizeDisplayName } from '../displayName';
 
 export type OwnProfile = { name: string; handle: string | null; isPublic: boolean; avatarUrl: string | null };
 
@@ -55,6 +57,20 @@ export function useProfileActions() {
     return 'ok';
   };
 
+  /** Visningsnamnet (brief 134). Syns direkt i hälsningen, på Profil och i avatarens initial. */
+  const updateName = async (text: string): Promise<boolean> => {
+    const name = normalizeDisplayName(text);
+    if (!userId || checkDisplayName(name) !== 'ok') return false;
+    // `select` ger fel när ingen rad ändrades.
+    const { error } = await supabase.from('profiles').update({ name }).eq('id', userId).select('id').single();
+    if (error) return false;
+    queryClient.setQueryData<OwnProfile | null>(userKeys.profile(userId), (old) => (old ? { ...old, name } : old));
+    void refresh();
+    // Profildetalj och "Samling av <namn>" läser namnet ur personlistan.
+    void queryClient.invalidateQueries({ queryKey: queryKeys.people });
+    return true;
+  };
+
   const setPublic = async (isPublic: boolean): Promise<boolean> => {
     if (!userId) return false;
     const { error } = await supabase.from('profiles').update({ is_public: isPublic }).eq('id', userId);
@@ -62,7 +78,7 @@ export function useProfileActions() {
     return !error;
   };
 
-  return { updateHandle, setPublic };
+  return { updateHandle, updateName, setPublic };
 }
 
 /** Texterna för namnet överst på Profil och på Hem (brief 89–90); går att byta här. */

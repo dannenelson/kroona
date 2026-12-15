@@ -49,10 +49,14 @@ export function GroupedRow({ label, icon, value, trailing, onPress }: RowProps) 
   const content = (
     <>
       {icon ? <Icon name={icon} color={colors.textPrimary} size={iconSize.md} /> : null}
-      <Text style={styles.label} numberOfLines={1}>
+      <Text style={[styles.label, value ? styles.labelWithValue : styles.labelFill]} numberOfLines={1}>
         {label}
       </Text>
-      {value ? <Text style={styles.value}>{value}</Text> : null}
+      {value ? (
+        <Text style={styles.value} numberOfLines={1}>
+          {value}
+        </Text>
+      ) : null}
       {trailing}
       {onPress ? <Icon name="chevron-right" color={colors.textTertiary} size={iconSize.chevron} /> : null}
     </>
@@ -111,10 +115,17 @@ const useStyles = makeStyles((t) => ({
   label: {
     ...typography.body,
     color: t.colors.textPrimary,
+  },
+  labelFill: {
     flex: 1,
+  },
+  // Etiketten syns hel; ett långt värde (visningsnamnet, brief 134) kortas.
+  labelWithValue: {
+    flexGrow: 1,
   },
   value: {
     ...typography.body,
+    flexShrink: 1,
     color: t.colors.textSecondary,
   },
 }));

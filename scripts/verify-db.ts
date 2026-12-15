@@ -25,6 +25,7 @@ import { checkOfferCard } from './verify-offer-card';
 import { checkFromPrice } from './verify-from-price';
 import { checkLogos } from './verify-logos';
 import { checkAvatar } from './verify-avatar';
+import { checkDisplayNameRules } from './verify-display-name';
 import { resetTestGuest, testGuest } from './lib/test-guest';
 
 /**
@@ -274,6 +275,45 @@ async function rowsFor(userId: string): Promise<number> {
     + (select count(*) from public.memberships where user_id = '${userId}')
     + (select count(*) from private.ai_usage where user_id = '${userId}')
   )::int as n`);
+}
+
+/**
+ * Visningsnamnet (brief 134): bara det egna, 1–40 tecken efter trim, och ett eget
+ * val skrivs inte över. Reglerna kräver migrationen display_name; innan den är
+ * körd syns det i utskriften (räknas inte som godkänt).
+ */
+async function checkDisplayNameInDb(admin: SupabaseClient) {
+  const ids: string[] = [];
+  const nameOf = async (id: string) => ((await admin.from('profiles').select('name').eq('id', id).single()).data as { name: string }).name;
+  try {
+    const owner = await newPermanent(admin, 'name');
+    ids.push(owner.id);
+    const other = await newPermanent(admin, 'name2');
+    ids.push(other.id);
+    const setName = (client: SupabaseClient, name: string) => client.from('profiles').update({ name }).eq('id', owner.id).select('id');
+
+    const own = await setName(owner.client, 'Åsa 🙂');
+    report(!own.error && (await nameOf(owner.id)) === 'Åsa 🙂', 'visningsnamn: det egna kan ändras', own.error?.message ?? '');
+    const foreign = await setName(other.client, 'Kapat');
+    report((foreign.data ?? []).length === 0 && (await nameOf(owner.id)) === 'Åsa 🙂', 'visningsnamn: en annans kan inte ändras');
+
+    const migrated = await count(`select count(*)::int as n from pg_trigger where tgname = 'profiles_check_name'`);
+    if (!migrated) {
+      console.log('⚠️  visningsnamn: tomt och för långt INTE KONTROLLERAT (kör migrationen 20261215210000_display_name)');
+      return;
+    }
+    const answers = [(await setName(owner.client, '')).error?.code, (await setName(owner.client, '   ')).error?.code, (await setName(owner.client, 'a'.repeat(41))).error?.code];
+    report(answers.every((c) => c === '23514'), 'visningsnamn: tomt, bara mellanslag och 41 tecken nekas', answers.join());
+    const padded = await setName(owner.client, `  ${'å'.repeat(20)}   ${'🙂'.repeat(19)} `);
+    report(!padded.error && (await nameOf(owner.id)) === `${'å'.repeat(20)} ${'🙂'.repeat(19)}`, 'visningsnamn: 40 tecken efter trim sparas, flera mellanslag blir ett', padded.error?.message ?? '');
+    const handleOf = async () => ((await admin.from('profiles').select('handle').eq('id', owner.id).single()).data as { handle: string }).handle;
+    await admin.from('profiles').update({ handle: `namn${randomBytes(3).toString('hex')}` }).eq('id', owner.id);
+    const before = [await nameOf(owner.id), await handleOf()].join();
+    await admin.auth.admin.updateUserById(owner.id, { user_metadata: { full_name: 'Apple Namn' } });
+    report([await nameOf(owner.id), await handleOf()].join() === before, 'visningsnamn: eget namn och handle ligger kvar när Apple skickar ett namn');
+  } finally {
+    for (const id of ids) await admin.auth.admin.deleteUser(id).catch(() => undefined);
+  }
 }
 
 /**
@@ -650,6 +690,9 @@ async function main() {
     // --- Personavatarer (brief 123) -------------------------------------------------
     console.log('\nPersonavatarer (brief 123)');
     checkAvatar(report);
+    console.log('\nVisningsnamn (brief 134)');
+    checkDisplayNameRules(report);
+    await checkDisplayNameInDb(admin);
 
     // --- Constraints (i en transaktion som rullas tillbaka) ------------------
     console.log('\nConstraints');

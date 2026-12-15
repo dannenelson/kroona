@@ -22,6 +22,7 @@ import { useOwnProfile, useProfileActions, useProfileDisplay } from '../lib/db/p
 import { useSheet } from '../components/Sheet';
 import Avatar from '../components/Avatar';
 import { AVATAR_TEXT, useAvatarMenu } from '../components/auth/useAvatarMenu';
+import { NAME_TEXT, makeNameEditStep } from '../components/auth/NameEditStep';
 import { makeHandleEditStep } from '../components/auth/HandleEditStep';
 
 const APPEARANCE: { value: ThemePreference; label: string; icon?: 'sun' | 'moon'; text?: string }[] = [
@@ -174,6 +175,11 @@ export default function SettingsScreen() {
               <GroupedRow
                 label={ACCOUNT_TEXT.publicProfile}
                 trailing={<Toggle accessibilityLabel={ACCOUNT_TEXT.publicProfile} value={isPublic} onValueChange={togglePublic} />}
+              />
+              <GroupedRow
+                label={NAME_TEXT.title}
+                value={profile.name || undefined}
+                onPress={() => sheet.open(makeNameEditStep(profile.name))}
               />
               <GroupedRow
                 label={ACCOUNT_TEXT.handle}
