@@ -6,13 +6,14 @@
 //   valet sparas lokalt. Långt tryck: Öppna, Dela.
 // - Följer: sektioner per typ, de tre senast följda och "Visa alla (N)" till
 //   en egen listvy (brief 127, components/saved/FollowingList.tsx).
-// - Info till höger om flikarna: vad en samling och en önskelista är (brief 127).
+// - Info till höger om segmentet Samlingar | Önskelistor: vad de är och hur man
+//   sparar (brief 127, 129).
 import { useEffect, useId, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { makeStyles, typography, fonts, spacing, radius, listRow, iconSize, savedList, touchTarget } from '../../theme';
+import { makeStyles, typography, fonts, spacing, radius, listRow, iconSize, savedList, segmented, touchTarget } from '../../theme';
 import { useSavedProducts } from '../../context/SavedProductsContext';
 import { ALL_SAVED_ID, ALL_SAVED_NAME, useUserCollections } from '../../context/UserCollectionsContext';
 import { useProductsBySlugs } from '../../lib/db/hooks';
@@ -156,16 +157,7 @@ export default function SavedScreen() {
           }
           style={styles.header}
         />
-        <View style={styles.tabRow}>
-          <TextTabs items={TABS} selected={tab} onSelect={setTab} style={styles.tabs} />
-          <IconButton
-            name="info"
-            variant="bare"
-            accessibilityLabel="Om samlingar och önskelistor"
-            onPress={openListInfo}
-            style={styles.info}
-          />
-        </View>
+        <TextTabs items={TABS} selected={tab} onSelect={setTab} style={styles.tabs} />
 
         {tab === 'Mina listor' ? (
           <>
@@ -177,7 +169,16 @@ export default function SavedScreen() {
             </View>
             <View style={styles.divider} />
             <View style={styles.toolbar}>
-              <SegmentedIcons items={LIST_KINDS} selected={listKind} onSelect={setListKind} />
+              <View style={styles.kindGroup}>
+                <SegmentedIcons items={LIST_KINDS} selected={listKind} onSelect={setListKind} />
+                <IconButton
+                  name="info"
+                  variant="bare"
+                  accessibilityLabel="Om samlingar och önskelistor"
+                  onPress={openListInfo}
+                  style={styles.info}
+                />
+              </View>
               <SegmentedIcons items={VIEW_MODES} selected={viewMode} onSelect={setViewMode} />
             </View>
 
@@ -268,16 +269,17 @@ const useStyles = makeStyles((t) => ({
     ...typography.title1,
     color: t.colors.textPrimary,
   },
-  tabRow: {
+  tabs: {
+    flexGrow: 0,
+  },
+  // Segmentet och info intill; luften däremellan är knappens egen tryckyta.
+  kindGroup: {
     flexDirection: 'row',
     alignItems: 'center',
   },
-  tabs: {
-    flex: 1,
-  },
-  // Ikonens kant (inte träffytans) linjerar med skärmmarginalen, som mer-knappen på raderna.
+  // Tryckytan 44 är högre än segmentet: raden behåller segmentets höjd.
   info: {
-    marginRight: spacing.screenMargin - (touchTarget - iconSize.lg) / 2,
+    marginVertical: -(touchTarget - (segmented.itemHeight + segmented.padding * 2)) / 2,
   },
   // Flikarnas understrykning → Sparade produkter (brief 85).
   savedRow: {
