@@ -17,8 +17,8 @@ const raw = {
   white: '#FFFFFF',
   /** Fel och destruktiva val (brief 91): 5,2:1 mot bg i ljust tema. */
   redLight: '#C8231A',
-  /** Fel och destruktiva val (brief 91): 6,1:1 mot bg i mörkt tema. */
-  redDark: '#FF6159',
+  /** Fel och destruktiva val (brief 91, 130): 5,4:1 mot bg i mörkt tema, 3,3:1 mot vitt (snackbarens minus). */
+  redDark: '#F5554D',
   grey300: '#C4C4C4',
   // `success` används av snackbarens plusmärke (brief 130). Resten bara av
   // system-states i Hitta och av CardShowcase/ClusterCard.

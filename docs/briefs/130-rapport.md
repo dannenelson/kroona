@@ -35,9 +35,16 @@ Jag rekommenderar att byta hela `danger`, så att det bara finns en röd.
 - Inga.
 
 ## Oklart
-- Ska `danger` i mörkt tema bytas till `#F5554D`?
+- Inget.
 
 ## Testlista för Daniel
 1. **Spara en produkt:** grön boll med vitt plus.
 2. **Ta bort den ur sparade produkter:** röd boll med vitt minus.
 3. Gör båda i mörkt och ljust läge. Titta extra på minuset i mörkt läge.
+
+## Tillägg 2026-12-15: `danger` i mörkt tema bytt
+Daniel godkände bytet från `#FF6159` till `#F5554D`. Tabellen ovan visar läget före bytet. Nu är vitt minus 3,34:1, och alla fyra kombinationerna klarar 3:1.
+
+- I koden används `danger` bara av snackbarens minusmärke, snackbarens felikon och notispricken. Inga feltexter eller destruktiva val använder den i dag, till skillnad från vad förslaget ovan antydde.
+- Mot `surfaceRaised` är den 4,1:1. Det räcker för felikonen (3:1), men inte för brödtext (4,5:1). Det står i `design.md`.
+- tsc och Metro: OK efter bytet.
