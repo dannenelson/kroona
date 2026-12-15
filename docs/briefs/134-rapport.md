@@ -1,16 +1,6 @@
 # Rapport brief 134: ändra visningsnamn
 
-Klar 2026-12-15 i koden. Det går att byta namn redan nu. **Migrationen är inte körd:** innan dess kontrolleras reglerna bara i appen, och ett eget namn kan skrivas över vid en senare Apple-koppling.
-
-## Du behöver köra
-Ett kommando i taget:
-```
-npx supabase db push --remote --yes
-```
-```
-npm run db:verify
-```
-Den nya migrationen är `20261215210000_display_name.sql`. I `db:verify` ska varningen "visningsnamn: tomt och för långt INTE KONTROLLERAT" då vara ersatt av tre gröna rader.
+Klar 2026-12-15. Migrationen `20261215210000_display_name.sql` är körd i produktion (Daniel, 2026-12-15), och `db:verify` är grön efteråt. Kvar är att prova på telefonen.
 
 ## Vad som gjordes
 - **Inställningar → Konto:** raden Visningsnamn ligger direkt ovanför Användarnamn och visar namnet. Bara riktiga konton ser den.
@@ -23,11 +13,11 @@ Den nya migrationen är `20261215210000_display_name.sql`. I `db:verify` ska var
 ## Databasen
 - **Bara det egna namnet:** de befintliga reglerna räcker, och det är nu kontrollerat i `db:verify`.
 - **Längden** kontrolleras av en trigger på ändringar från appen. En vanlig check på kolumnen går inte: gäster har tomt namn, och ett långt Apple-namn hade stoppat inloggningen.
-- **Eget val ligger kvar:** i dag fyller databasen om namn och användarnamn när kontot ändras, t.ex. kopplas till Apple, så länge profilen är privat. Efter ett namnbyte hade användarnamnet då kunnat räknas om ur det nya namnet. Kolumnen `name_set_by_user` hindrar det.
+- **Eget val ligger kvar:** före migrationen fyllde databasen om namn och användarnamn när kontot ändras, t.ex. kopplas till Apple, så länge profilen är privat. Efter ett namnbyte hade användarnamnet då kunnat räknas om ur det nya namnet. Kolumnen `name_set_by_user` hindrar det.
 
 ## Kontroller
-- tsc, Metro, `db:verify` och `feed:verify` är gröna. Kontrollerna av tomt, för långt och eget val i databasen väntar på migrationen.
-- **Migrationen** provade jag i en lokal Postgres med en förenklad kopia av tabellerna: tomt, bara mellanslag och 41 tecken nekas, 40 emoji går igenom, en annans namn går inte att ändra, och ett eget namn och användarnamn ligger kvar när Apple skickar ett namn.
+- tsc, Metro, `db:verify` och `feed:verify` är gröna. Efter migrationen är även de tre kontrollerna som krävde den gröna: tomt, bara mellanslag och 41 tecken nekas, 40 tecken efter trim sparas, och eget namn och användarnamn ligger kvar när Apple skickar ett namn.
+- **Före migrationen** provade jag den i en lokal Postgres med en förenklad kopia av tabellerna: tomt, bara mellanslag och 41 tecken nekas, 40 emoji går igenom, en annans namn går inte att ändra, och ett eget namn och användarnamn ligger kvar när Apple skickar ett namn.
 - **Simulator (iOS, mörkt tema)** med ett tillfälligt testkonto, som är borttaget: felen för tomt och för långt, spara, snackbaren, Profil, Inställningar och hälsningen på Hem. Testet styrdes av kod, inte av fingrar.
 
 ## Beslut jag tog själv
