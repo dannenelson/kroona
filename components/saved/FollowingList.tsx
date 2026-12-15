@@ -1,5 +1,5 @@
 // Det man följer (brief 35, 127): Sparat → Följer visar de tre senast följda per
-// typ och "Visa alla (N)" öppnar en egen listvy (app/following/[type].tsx) med
+// typ och "Visa alla" vid rubriken (brief 128) öppnar en egen listvy (app/following/[type].tsx) med
 // samma rader. Mer-knappen och långt tryck har samma meny: Sluta följa och Dela.
 import { useId } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -54,20 +54,23 @@ export function FollowingTab() {
         const count = data.byType[type].length;
         return (
           <View key={type} style={styles.section}>
-            <Text style={styles.sectionTitle} accessibilityRole="header">
-              {title}
-            </Text>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle} accessibilityRole="header">
+                {title}
+              </Text>
+              {count > SECTION_PREVIEW ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Visa alla, ${title}`}
+                  hitSlop={(touchTarget - typography.label.lineHeight) / 2}
+                  onPress={() => router.push({ pathname: '/following/[type]', params: { type } })}
+                  style={({ pressed }) => pressed && styles.showAllPressed}
+                >
+                  <Text style={styles.showAll}>Visa alla</Text>
+                </Pressable>
+              ) : null}
+            </View>
             <FollowingRows type={type} data={data} limit={SECTION_PREVIEW} />
-            {count > SECTION_PREVIEW ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Visa alla ${count}, ${title}`}
-                onPress={() => router.push({ pathname: '/following/[type]', params: { type } })}
-                style={({ pressed }) => [styles.showAll, pressed && styles.showAllPressed]}
-              >
-                <Text style={styles.showAllText}>{`Visa alla (${count})`}</Text>
-              </Pressable>
-            ) : null}
           </View>
         );
       })}
@@ -255,22 +258,21 @@ const useStyles = makeStyles((t) => ({
   section: {
     paddingTop: spacing.lg,
   },
-  sectionTitle: {
-    ...typography.title2,
-    color: t.colors.textPrimary,
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
     paddingHorizontal: spacing.screenMargin,
     paddingBottom: spacing.xs,
   },
-  showAll: {
-    alignSelf: 'flex-start',
-    minHeight: touchTarget,
-    justifyContent: 'center',
-    paddingHorizontal: spacing.screenMargin,
+  sectionTitle: {
+    ...typography.title2,
+    color: t.colors.textPrimary,
   },
   showAllPressed: {
     opacity: motion.pressedOpacity,
   },
-  showAllText: {
+  showAll: {
     ...typography.label,
     color: t.colors.textSecondary,
   },

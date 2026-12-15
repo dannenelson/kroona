@@ -95,8 +95,8 @@ function ProductCard({
 }: Props) {
   const styles = useStyles();
   // Spara (brief 41): "Spara" = snabbspar till Sparade produkter ("Sparad" när
-  // den ligger där), "Spara i …" (menyvalet, brief 79) = kortet "Spara i …". Fyllt bokmärke när
-  // produkten ligger i Sparade produkter eller i någon samling.
+  // den ligger där), "Spara i …" (menyvalet, brief 79) = kortet "Spara i …". Menyns bokmärke är
+  // fyllt bara när produkten ligger i Sparade produkter, som texten (brief 128).
   // Kortets namn och bild till snackbarerna, så att kortet aldrig läser katalogen (brief 95).
   const save = useSaveActions(id, useMemo(() => ({ name, imageUrl }), [name, imageUrl]));
   const snackbar = useSnackbar();
@@ -148,7 +148,7 @@ function ProductCard({
   const menuItems: ContextMenuItem[] = unavailable
     ? [...(onRemove ? [{ label: 'Ta bort ur listan', icon: 'trash' as const, onPress: onRemove }] : []), showSimilar]
     : [
-    { label: save.inSavedProducts ? 'Sparad' : 'Spara', icon: 'bookmark', filled: save.saved, onPress: save.quickSave },
+    { label: save.inSavedProducts ? 'Sparad' : 'Spara', icon: 'bookmark', filled: save.inSavedProducts, onPress: save.quickSave },
     { label: 'Spara i …', icon: 'folder-add', onPress: save.openSheet },
     ...(followItem ? [followItem] : []),
     { label: 'Dela', icon: 'share', onPress: () => snackbar.show({ icon: 'share', text: 'Delning kommer senare', thumbUri: imageUrl }) },

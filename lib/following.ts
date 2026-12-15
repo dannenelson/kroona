@@ -6,13 +6,13 @@ import type { Area, Collection, Person, Retailer } from '../types/catalog';
 
 export type FollowType = 'brands' | 'stores' | 'people' | 'areas' | 'collections';
 
-/** Sektionernas ordning och rubriker. */
-export const FOLLOW_TYPES: readonly { type: FollowType; title: string }[] = [
-  { type: 'brands', title: 'Varumärken' },
-  { type: 'stores', title: 'Butiker' },
-  { type: 'people', title: 'Personer' },
-  { type: 'areas', title: 'Områden' },
-  { type: 'collections', title: 'Samlingar' },
+/** Sektionernas ordning och rubriker, och listvyns rubrik (brief 128). */
+export const FOLLOW_TYPES: readonly { type: FollowType; title: string; listTitle: string }[] = [
+  { type: 'brands', title: 'Varumärken', listTitle: 'Varumärken du följer' },
+  { type: 'stores', title: 'Butiker', listTitle: 'Butiker du följer' },
+  { type: 'people', title: 'Personer', listTitle: 'Personer du följer' },
+  { type: 'areas', title: 'Områden', listTitle: 'Områden du följer' },
+  { type: 'collections', title: 'Samlingar', listTitle: 'Samlingar du följer' },
 ];
 
 /** Ett företag man följer, med nycklarna det följs med (oftast en). */

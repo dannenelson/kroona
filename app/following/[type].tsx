@@ -1,4 +1,4 @@
-// Allt man följer av en typ (brief 127), från "Visa alla (N)" i Sparat → Följer:
+// Allt man följer av en typ (brief 127), från "Visa alla" i Sparat → Följer:
 // samma rader, senast följd först.
 import { Text, View } from 'react-native';
 import Reanimated from 'react-native-reanimated';
@@ -29,7 +29,7 @@ export default function FollowingScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingTop: insets.top + TOP_BAR_HEIGHT, paddingBottom: insets.bottom + spacing.xxl }}
       >
-        <ScreenHeader title={section.title} />
+        <ScreenHeader title={section.listTitle} />
         <View style={styles.rows}>
           {!data ? (
             isError ? (
@@ -44,7 +44,7 @@ export default function FollowingScreen() {
           )}
         </View>
       </Reanimated.ScrollView>
-      <ScreenTop title={section.title} scrollY={scrollY} />
+      <ScreenTop title={section.listTitle} scrollY={scrollY} />
     </View>
   );
 }
