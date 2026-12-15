@@ -10,6 +10,7 @@ import { supabase } from '../../lib/supabase';
 export const REQUIRE_ACCOUNT_TEXT = {
   list: 'Du behöver ett konto för att skapa samlingar och önskelistor.',
   person: 'Du behöver ett konto för att följa personer.',
+  avatar: 'Du behöver ett konto för att ha en profilbild.',
 };
 
 /**

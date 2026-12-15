@@ -5,7 +5,7 @@
 // Brief 89: en gäst ser en neutral personikon, "Gäst" och raden "Logga in"
 // överst; ett riktigt konto ser sitt namn, @handle och sin e-post.
 import { useState } from 'react';
-import { Alert, Text, View } from 'react-native';
+import { Alert, Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, typography, spacing, radius, profileAvatar } from '../theme';
@@ -14,6 +14,7 @@ import { useProfileDisplay } from '../lib/db/profile';
 import { useSheet } from '../components/Sheet';
 import { makeLoginStep } from '../components/auth/LoginStep';
 import { useSnackbar } from '../components/Snackbar';
+import { AVATAR_TEXT, useAvatarMenu } from '../components/auth/useAvatarMenu';
 import { signOut } from '../lib/auth';
 import { useSavedProducts } from '../context/SavedProductsContext';
 import { useFollowedCollections } from '../context/FollowedCollectionsContext';
@@ -40,6 +41,7 @@ export default function MeScreen() {
   const { guest, loading, profile, name, avatar } = useProfileDisplay();
   const sheet = useSheet();
   const snackbar = useSnackbar();
+  const avatarMenu = useAvatarMenu();
   const [signingOut, setSigningOut] = useState(false);
 
   // Logga ut (brief 90): bara riktiga konton, efter en kort bekräftelse.
@@ -72,7 +74,16 @@ export default function MeScreen() {
       >
         <View style={styles.content}>
           <View style={styles.head}>
-            <Avatar {...avatar} anonymous={guest} size={profileAvatar} />
+            {/* Egen profilbild (brief 133): menyn, eller inloggningen för en gäst. */}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={AVATAR_TEXT.change}
+              accessibilityState={{ busy: avatarMenu.busy }}
+              disabled={loading}
+              onPress={avatarMenu.open}
+            >
+              <Avatar {...avatar} anonymous={guest} busy={avatarMenu.busy} size={profileAvatar} />
+            </Pressable>
             <View style={styles.names}>
               {loading ? (
                 // Platshållare medan profilen hämtas (brief 91), i namnradens höjd.

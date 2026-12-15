@@ -40,6 +40,14 @@
         }
       ],
       "expo-image",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Kroona använder kameran för att ta din profilbild.",
+          "photosPermission": "Kroona använder dina bilder för att du ska kunna välja en profilbild.",
+          "microphonePermission": false
+        }
+      ],
       "expo-web-browser"
     ]
   }

@@ -1,6 +1,7 @@
-import { StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { useState } from 'react';
+import { ActivityIndicator, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { Image } from 'expo-image';
-import { makeStyles, typography, fonts, radius, iconSize, useTheme, avatarPalette, avatarInk } from '../theme';
+import { makeStyles, typography, fonts, radius, iconSize, useTheme, avatarPalette, avatarInk, overlay } from '../theme';
 import { avatarColorIndex, avatarInitial } from '../lib/avatar';
 import Icon from './Icon';
 
@@ -21,6 +22,8 @@ type Props = {
   initial?: string;
   /** Neutral personikon (gäst, brief 89). */
   anonymous?: boolean;
+  /** Bilden sparas (brief 133): svag laddningsindikator ovanpå. */
+  busy?: boolean;
   style?: StyleProp<ViewStyle>;
   /** Storlek för initialen när standardstegen inte passar (t.ex. Hem-toppen, brief 51). Vikt och färg sätts här. */
   initialStyle?: StyleProp<TextStyle>;
@@ -34,7 +37,9 @@ type Props = {
  * `surfaceRaised` med initialerna i `textPrimary`. Texten skalar med storleken
  * (`micro` under 32, `body` för små, `title1` från 64 och uppåt).
  */
-export default function Avatar({ size, personId, imageUrl, name, handle, initial, anonymous = false, style, initialStyle }: Props) {
+export default function Avatar({ size, personId, imageUrl, name, handle, initial, anonymous = false, busy = false, style, initialStyle }: Props) {
+  // Bilden gick inte att hämta (t.ex. nyss borttagen, brief 133): färg och initial i stället.
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const styles = useStyles();
   const { colors } = useTheme();
   const large = size >= LARGE;
@@ -58,15 +63,27 @@ export default function Avatar({ size, personId, imageUrl, name, handle, initial
   }
 
   const letter = avatarInitial(name, handle);
-  if (!imageUrl && !letter) return icon;
+  const image = imageUrl && imageUrl !== failedUrl ? imageUrl : null;
+  if (!image && !letter && !busy) return icon;
   const color = { backgroundColor: avatarPalette[avatarColorIndex(personId, avatarPalette.length)] };
   return (
     <View style={[frame, color, style]}>
-      {imageUrl ? (
-        <Image source={{ uri: imageUrl }} style={StyleSheet.absoluteFill} contentFit="cover" transition={0} />
+      {image ? (
+        <Image
+          source={{ uri: image }}
+          style={StyleSheet.absoluteFill}
+          contentFit="cover"
+          transition={0}
+          onError={() => setFailedUrl(image)}
+        />
       ) : (
         <Text style={[step, initialStyle, styles.personInk]}>{letter}</Text>
       )}
+      {busy ? (
+        <View style={styles.busy}>
+          <ActivityIndicator color={overlay.onPhoto} />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -83,6 +100,12 @@ const useStyles = makeStyles((t) => ({
     justifyContent: 'center',
     overflow: 'hidden',
     backgroundColor: t.colors.surfaceRaised,
+  },
+  busy: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: overlay.avatarBusy,
   },
   text: {
     ...typography.body,

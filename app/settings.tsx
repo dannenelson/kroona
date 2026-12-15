@@ -18,8 +18,10 @@ import { GroupedRow, GroupedSection } from '../components/GroupedList';
 import { useSnackbar } from '../components/Snackbar';
 import { useSession } from '../lib/session';
 import { deleteAccount } from '../lib/auth';
-import { useOwnProfile, useProfileActions } from '../lib/db/profile';
+import { useOwnProfile, useProfileActions, useProfileDisplay } from '../lib/db/profile';
 import { useSheet } from '../components/Sheet';
+import Avatar from '../components/Avatar';
+import { AVATAR_TEXT, useAvatarMenu } from '../components/auth/useAvatarMenu';
 import { makeHandleEditStep } from '../components/auth/HandleEditStep';
 
 const APPEARANCE: { value: ThemePreference; label: string; icon?: 'sun' | 'moon'; text?: string }[] = [
@@ -82,6 +84,8 @@ export default function SettingsScreen() {
   const profile = useOwnProfile();
   const { setPublic } = useProfileActions();
   const sheet = useSheet();
+  const { avatar } = useProfileDisplay();
+  const avatarMenu = useAvatarMenu();
   const [publicDraft, setPublicDraft] = useState<boolean | null>(null);
   const isPublic = publicDraft ?? profile?.isPublic ?? false;
 
@@ -162,6 +166,11 @@ export default function SettingsScreen() {
               title={ACCOUNT_TEXT.section}
               footer={isPublic ? ACCOUNT_TEXT.publicHint : ACCOUNT_TEXT.privateHint}
             >
+              <GroupedRow
+                label={AVATAR_TEXT.title}
+                trailing={<Avatar {...avatar} busy={avatarMenu.busy} size={spacing.xxl} />}
+                onPress={avatarMenu.open}
+              />
               <GroupedRow
                 label={ACCOUNT_TEXT.publicProfile}
                 trailing={<Toggle accessibilityLabel={ACCOUNT_TEXT.publicProfile} value={isPublic} onValueChange={togglePublic} />}

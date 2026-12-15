@@ -149,6 +149,8 @@ export const overlay = {
   /** Lightboxens bakgrund: alltid mörk, oavsett tema (brief 19). */
   lightboxBg: raw.ink900,
   onPhotoSecondary: raw.grey300,
+  /** Dämpning över profilbilden medan den sparas (brief 133), så att den vita indikatorn syns. */
+  avatarBusy: 'rgba(14,16,20,0.32)',
   scrimSoft: 'rgba(14,16,20,0.6)',
   // TODO(design): scrimen slutar i solid rgba(14,16,20,1). I ljust tema
   // möter den bg med en tydlig mörk kant (öppen designfråga).

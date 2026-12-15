@@ -363,7 +363,10 @@ Skärmarna i `wireframes.md` §10, mått i `design.md` §8n, beslut i `spec-fors
   3. **Personikonen** (`user` på `surfaceRaised`) för gäst (`anonymous`), eller när varken namn eller handle ger en initial.
 - **Färg ur id, inte namn:** `avatarColorIndex(id, 8)` i `lib/avatar.ts` (FNV-1a 32 bitar modulo antalet färger). Byter någon visningsnamn byter avataren initial men inte färg. Enhetstest i `scripts/verify-avatar.ts` (körs av `db:verify`); ändras hashen byter alla användare färg.
 - **Bara personer:** Hem-toppen (40), Profil (96), Profildetalj (96), Sparat → Följer (personrader) och kuratorchippet på samlingskort (20); även förhandsvisningen i "Gör profilen publik" (32). **Varumärken och butiker** (utan `personId`: `BrandLogo`s initialcirkel, `ProfileCard`) är neutrala som förut: `surfaceRaised` med initialerna i `textPrimary`. `ProfileCard` visar också personer i "Fler i din stil" och är ännu neutral där (ingen `Avatar`, inte med i brief 123).
-- Ingen Gravatar och ingen uppladdning ännu (egna briefer).
+- **Egen bild laddas upp (brief 133):** `components/auth/useAvatarMenu.ts` ger `open` (menyn: systemets action sheet på iOS, dialog på Android) och `busy`. Ingångar: avataren på Profil och raden Profilbild i Inställningar → Konto. Bara riktiga konton. Systemets beskärare (1:1), sedan 512 × 512 JPEG utan EXIF (`lib/avatarFile.ts`). Bilden visas direkt i alla egna avatarer; misslyckas det kommer den gamla tillbaka med en snackbar.
+- **`busy`:** vit laddningsindikator på en svag dämpning (`overlay.avatarBusy`) medan bilden sparas.
+- **Bilden går inte att hämta** (t.ex. nyss borttagen): färg och initial visas i stället.
+- Ingen Gravatar.
 
 ## Öppna frågor — sammanfattat
 

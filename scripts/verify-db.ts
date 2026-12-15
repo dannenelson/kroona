@@ -276,6 +276,57 @@ async function rowsFor(userId: string): Promise<number> {
   )::int as n`);
 }
 
+/**
+ * Profilbilder (brief 133): bara riktiga konton, bara i den egna mappen.
+ * Innan migrationen avatars är körd finns ingen bucket; då syns det i utskriften
+ * och kontrollen hoppas över (den räknas inte som godkänd).
+ */
+async function checkAvatarStorage(admin: SupabaseClient) {
+  const bucket = await admin.storage.getBucket('avatars');
+  if (bucket.error) {
+    console.log('⚠️  profilbilder: INTE KONTROLLERAT, bucketen avatars saknas (kör migrationen 20261215200000_avatars)');
+    return;
+  }
+  report(bucket.data.public, 'profilbilder: bucketen är publik');
+  const ids: string[] = [];
+  const paths: string[] = [];
+  const jpeg = new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xd9])], { type: 'image/jpeg' });
+  const upload = (client: SupabaseClient, folder: string) => {
+    const path = `${folder}/${randomBytes(4).toString('hex')}.jpg`;
+    paths.push(path);
+    return client.storage.from('avatars').upload(path, jpeg, { contentType: 'image/jpeg' });
+  };
+  try {
+    const owner = await newPermanent(admin, 'avatar');
+    ids.push(owner.id);
+    const other = await newPermanent(admin, 'avatar2');
+    ids.push(other.id);
+    const guest = await testGuest();
+
+    const own = await upload(owner.client, owner.id);
+    report(!own.error, 'profilbilder: ett riktigt konto kan skriva i sin egen mapp', own.error?.message ?? '');
+    const rls = (message?: string) => !!message && /row-level security/i.test(message);
+    const foreign = await upload(other.client, owner.id);
+    report(rls(foreign.error?.message), 'profilbilder: en användare kan inte skriva i en annans mapp', foreign.error?.message ?? 'accepterades');
+    const anonymous = await upload(guest.client, guest.id);
+    report(rls(anonymous.error?.message), 'profilbilder: en gäst kan inte skriva alls', anonymous.error?.message ?? 'accepterades');
+    const loggedOut = await upload(createClient(env.url, env.anonKey, noSession), owner.id);
+    report(rls(loggedOut.error?.message), 'profilbilder: utan inloggning går det inte att skriva', loggedOut.error?.message ?? 'accepterades');
+
+    const ownPath = own.data?.path ?? '';
+    const exists = async () => ((await admin.storage.from('avatars').list(owner.id)).data ?? []).some((f) => `${owner.id}/${f.name}` === ownPath);
+    await other.client.storage.from('avatars').remove([ownPath]);
+    report(await exists(), 'profilbilder: en annan användare kan inte ta bort bilden');
+    const read = await fetch(admin.storage.from('avatars').getPublicUrl(ownPath).data.publicUrl);
+    report(read.ok, 'profilbilder: alla kan läsa bilden via adressen', `${read.status}`);
+    await owner.client.storage.from('avatars').remove([ownPath]);
+    report(!(await exists()), 'profilbilder: ägaren kan ta bort sin bild');
+  } finally {
+    await admin.storage.from('avatars').remove(paths);
+    for (const id of ids) await admin.auth.admin.deleteUser(id).catch(() => undefined);
+  }
+}
+
 async function checkDeleteAccount(admin: SupabaseClient, productId: string) {
   const ids: string[] = [];
   const callDelete = (bearer: string) =>
@@ -533,6 +584,7 @@ async function main() {
     // --- Radera konto (brief 90) ----------------------------------------------
     console.log('\nRadera konto (brief 90)');
     await checkDeleteAccount(admin, productId);
+    await checkAvatarStorage(admin);
 
     // --- Listmotorn (brief 95) --------------------------------------------------
     console.log('\nListmotorn (brief 95)');

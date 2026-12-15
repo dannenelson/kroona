@@ -599,6 +599,7 @@ Det här tillkom när modellen blev tabeller. Grundregeln var att allt appen vis
 | Profil | `handle` med formatet `^[a-z0-9]{2,30}$`. Triggern `private.handle_user_upgrade` på `auth.users` fyller namn och handle när kontot blir riktigt (Apples namn, annars delen före @, aldrig från en relay-adress) så länge profilen inte är publik (brief 89) | Handle genereras och bekräftas en gång när något görs publikt (beslut 5) |
 | Ihopslagning | `public.merge_guest` (bara service role) och Edge Function `merge-guest`, som verifierar båda användarnas JWT (brief 89) | Gäst som loggar in på ett befintligt konto (beslut 4) |
 | Radera konto | Edge Function `delete-account` (användaren ur JWT:n, `auth.admin.deleteUser`). Triggrar på `profiles` och `collections` tar bort andras följningar av en raderad person eller samling, eftersom `follows.target_id` saknar foreign key (brief 90) | Inga rader kvar efter radering (beslut 7) |
+| Profilbild (brief 133) | Publik bucket `avatars` (bara JPEG, högst 1 MB), filen `<user_id>/<tidsstämpel>.jpg` och adressen i `profiles.avatar_url`. Alla läser via adressen. Policyer på `storage.objects`: ett riktigt konto kan skriva och ta bort i sin egen mapp, en anonym användare kan inte skriva alls, och listning går bara i den egna mappen (annars kan vem som helst räkna upp användarnas id:n). Den gamla filen tas bort när en ny sparas, och `delete-account` tar bort filerna när kontot raderas |
 | Samling, Följning | Restriktiva regler: en gäst (`is_anonymous`) kan inte skapa rader i `collections` och inte följa `person`. Befintliga listor kan ändras och tas bort (brief 91) | Egna listor och att följa personer kräver konto (beslut 3, ändrat) |
 | Samling | Regeln för läsning: en samling märkt Publik som ägs av en användare syns för andra bara när ägarens profil är publik (`private.profile_is_public`). Inställningen på samlingen ligger kvar (brief 91) | Privat profil, 0.5-varianten av spec-forslag H3 |
 | Profil | `handle_set_by_user` (sätts när användaren själv ändrar handle; då fylls det aldrig om automatiskt) och `public.handle_available(text)` → `ok` · `taken` · `invalid` · `length`, bara för inloggade (brief 91) | Handle i Inställningar med kontroll medan man skriver |
@@ -627,7 +628,7 @@ Hjälp- och triggerfunktioner ligger i schemat `private`, som inte nås via API:
 9. **AI-proxyn får ett tak per användare och dygn** (alla har en JWT).
 
 ### Fas 1 eller före publik release
-CAPTCHA/Turnstile för anonyma konton · städning av gamla anonyma konton · Google · Apple på Android · onboardingen · synk av arkivet (**före publik release**) · egen avatarbild · riktiga publika profiler och följarsiffror · inloggning till portalen.
+CAPTCHA/Turnstile för anonyma konton · städning av gamla anonyma konton · Google · Apple på Android · onboardingen · synk av arkivet (**före publik release**) · riktiga publika profiler och följarsiffror · inloggning till portalen.
 
 ### Daniel gör
 Apple Developer-konto och .p8-nyckel för Sign in with Apple · SMTP-tjänst och SPF/DKIM på kroona.com.
