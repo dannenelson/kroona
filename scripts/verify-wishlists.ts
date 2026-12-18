@@ -36,6 +36,34 @@ export async function checkSharedWishlists({ pg, admin, report, newPermanent, gu
   }
   const count = async (sql: string, params: unknown[] = []) => Number((await pg.query(sql, params)).rows[0].n);
 
+  // Seeden skapar länken direkt i wishlist_links med secret key (service role),
+  // och token kommer från kolumnens standardvärde (brief 136, tillägg 2).
+  // Kontrollen gör likadant på seedens lista, eller en tillfällig lista, och tar
+  // sedan bort länken.
+  {
+    const host = (
+      await pg.query<{ id: string }>(
+        `select c.id from public.collections c where c.kind = 'wishlist' and c.owner_user_id is not null
+         and not exists (select 1 from public.wishlist_links l where l.collection_id = c.id and l.revoked_at is null)
+         order by (c.slug = $1) desc limit 1`,
+        [SEED_WISHLIST],
+      )
+    ).rows[0]?.id;
+    if (!host) {
+      console.log('⚠️  länk som service role: INTE KONTROLLERAT (ingen önskelista utan aktiv länk)');
+    } else {
+      const created = await admin.from('wishlist_links').insert({ collection_id: host }).select('id, token').single();
+      const link = created.data as { id: string; token: string } | null;
+      if (link) await admin.from('wishlist_links').delete().eq('id', link.id);
+      const left = link ? await count(`select count(*) as n from public.wishlist_links where id = $1`, [link.id]) : 0;
+      report(
+        !created.error && /^[A-Za-z0-9_-]{22}$/.test(link?.token ?? '') && left === 0,
+        'service role skapar en länk direkt i wishlist_links som seeden gör (token från standardvärdet), och tar bort den',
+        created.error?.message ?? '',
+      );
+    }
+  }
+
   // Produkter: tre som säljs (en med flera storlekar) och en som inte säljs längre.
   const sold = (
     await pg.query<{ id: string }>(

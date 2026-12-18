@@ -656,10 +656,13 @@ async function main() {
  * över). Kräver migrationen shared_wishlists; innan den är körd hoppas listan över.
  */
 async function seedSharedWishlist(personUserId: Map<string, string>) {
-  if ((await db.from('wishlist_links').select('id').limit(0)).error) {
+  // Bara en saknad tabell (migrationen inte körd) hoppas över; andra fel avbryter.
+  const probe = await db.from('wishlist_links').select('id').limit(0);
+  if (probe.error?.code === 'PGRST205' || probe.error?.code === '42P01') {
     console.log('⚠️  delad önskelista: inte seedad (kör migrationen 20261218100000_shared_wishlists)');
     return;
   }
+  check('läs wishlist_links', probe);
   const owner = personUserId.get('p-maja')!;
   const [oskar, sara] = [personUserId.get('p-oskar')!, personUserId.get('p-sara')!];
   const bySlug = async (slug: string) =>
@@ -672,9 +675,9 @@ async function seedSharedWishlist(personUserId: Map<string, string>) {
     await db.from('variants').select('id').eq('product_id', sized).order('size').limit(1).single(),
   ) as { id: string };
   // Säljs inte längre (brief 111): aktiv produkt utan aktivt erbjudande.
-  const { data: active } = await db.from('offers').select('product_id').eq('status', 'active');
+  const active = check('aktiva erbjudanden', await db.from('offers').select('product_id').eq('status', 'active'));
   const selling = new Set((active ?? []).map((o) => o.product_id as string));
-  const { data: candidates } = await db.from('products').select('id, slug').eq('status', 'active').order('slug');
+  const candidates = check('aktiva produkter', await db.from('products').select('id, slug').eq('status', 'active').order('slug'));
   const gone = (candidates ?? []).find((p) => !selling.has(p.id as string))?.id as string | undefined;
 
   const list = check(
@@ -718,7 +721,10 @@ async function seedSharedWishlist(personUserId: Map<string, string>) {
   );
 }
 
+// Ett steg som misslyckas (check kastar) avbryter seeden: felet skrivs ut med
+// stegets namn och processen avslutas med kod 1. Inget efter steget körs.
 main().catch((e) => {
-  console.error(e instanceof Error ? e.message : e);
+  console.error(`\n❌ db:seed avbröts. ${e instanceof Error ? e.message : String(e)}`);
+  console.error('   Inget efter det steget har körts. Rätta felet och kör db:seed igen (seeden går att köra om).');
   process.exit(1);
 });

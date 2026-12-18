@@ -109,3 +109,43 @@ npm run db:seed
 npm run db:verify
 ```
 Efter det ska `db:verify` vara helt grön, inklusive raden för seedens delade önskelista.
+
+## Tillägg 2 (2026-12-18): seedens delade önskelista blev bara till hälften
+
+**Antagandet stämde inte helt, så rättelsen är en annan än den du föreslog.** Seeden stannade mycket riktigt på steget `länk`. Men felet var `permission denied for function new_wishlist_token`, inte `permission denied for schema private`.
+- Standardvärdet pekar på funktionen direkt, så schemat slås inte upp, och USAGE på `private` spelar ingen roll här. Det som saknas är EXECUTE: den är återkallad från public och ges till ingen. Jag bekräftade det som service_role i en transaktion som rullades tillbaka.
+- Att bara ge USAGE skulle därför inte rätta felet. Att ge EXECUTE på funktionen hade varit en ny rättighet, och det ville du inte.
+
+**Rättelse:** ny migration `20261218140000_wishlist_token_default.sql`.
+- **Standardvärdet för `wishlist_links.token` räknas fram direkt** med `extensions.gen_random_bytes(16)`, som alla roller redan kan anropa. Värdet är detsamma som förut: 128 bitar, base64url, 22 tecken.
+- **`private.new_wishlist_token()` tas bort**, eftersom inget längre använder den.
+- **Ingen roll får nya rättigheter.** service_role får varken USAGE eller EXECUTE.
+- Rättelsen för `variants_parse_size` ligger kvar, och reglerna för reservationer är orörda.
+- **Provad lokalt (PGlite):**
+  - service_role skapar en länk direkt med en token på 22 tecken.
+  - Hela fall 1–15 går fortfarande igenom.
+  - Testmiljön har nu BYPASSRLS för service_role, som i Supabase.
+
+**Seeden avbryter vid fel.** Varje steg går genom `check`, som kastar ett fel. Felet skrivs då ut och processen avslutas med kod 1. Seeden avbröt alltså redan förra gången, men raderna i listan hade hunnit skrivas.
+- Nytt: tydligare utskrift, "❌ db:seed avbröts. <steg>: <fel>", och att inget efter steget har körts.
+- Två läsningar i önskelistans steg gick inte genom `check` och gör det nu.
+- Kontrollen om migrationen är körd hoppade tyst över listan vid alla fel. Nu hoppar den bara över när tabellen saknas, och andra fel avbryter.
+- **Kontrollerat** genom att köra seeden med en ogiltig nyckel. Den skrev "❌ db:seed avbröts. ladda upp products/1/1.jpeg: Invalid Compact JWS" och avslutades med kod 1, utan att något skrevs.
+
+**Ny kontroll i db:verify** (under "Delade önskelistor"): service role skapar en länk direkt i `wishlist_links` som seeden gör, kontrollerar token och tar sedan bort länken.
+- I dag är den röd ("permission denied for function new_wishlist_token"), tills du har kört migrationen.
+
+**Kontroller:**
+- **tsc:** grön.
+- **db:verify:** två röda rader, båda väntade:
+  - den nya kontrollen för länken;
+  - seedens lista (`members 0, links 0`).
+- Kontrollen för varianter från förra tillägget är nu grön.
+
+**Du behöver köra:**
+```
+npx supabase db push --remote --yes
+npm run db:seed
+npm run db:verify
+```
+Efter det ska `db:verify` vara helt grön. Seeden gör om listan från början, så halva listan från förra körningen behöver inte städas bort för hand.
