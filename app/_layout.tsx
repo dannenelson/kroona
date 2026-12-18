@@ -138,6 +138,8 @@ function AppShell() {
               {/* Brief 131: "Liknande <produkt>". */}
               <BlankStack.Screen name="similar/[id]" options={pushScreenOptions} />
               <BlankStack.Screen name="following/[type]" options={pushScreenOptions} />
+              {/* Brief 137: länken till en delad önskelista (kroona://o/<token>). */}
+              <BlankStack.Screen name="o/[token]" options={pushScreenOptions} />
               {/* Brief 64: notiser (från klockan, från höger) och dev-sidan. */}
               <BlankStack.Screen name="notifications" options={pushScreenOptions} />
               <BlankStack.Screen name="components" options={pushScreenOptions} />
