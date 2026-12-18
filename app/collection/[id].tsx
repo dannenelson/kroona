@@ -513,22 +513,10 @@ export default function CollectionScreen() {
               : undefined
           }
           // Hitta fler (brief 127): egna samlingar och önskelistor med innehåll.
-          // Dela (brief 137, §11a): egna önskelistor, bredvid Hitta fler.
+          // Dela för egna önskelistor ligger i toppraden (rättelse efter brief 137).
           action={
-            userCollection && (products.length > 0 || userCollection.kind === 'wishlist') ? (
+            userCollection && products.length > 0 ? (
               <View style={styles.heroActions}>
-                {userCollection.kind === 'wishlist' ? (
-                  <Pill
-                    variant="glass"
-                    tone="photo"
-                    size="filter"
-                    icon="share"
-                    accessibilityLabel={`Dela ${collection.name}`}
-                    onPress={() => sheet.open(makeShareWishlistStep(userCollection))}
-                  >
-                    Dela
-                  </Pill>
-                ) : null}
                 {products.length > 0 ? (
                   <Pill
                     variant="glass"
@@ -610,12 +598,21 @@ export default function CollectionScreen() {
         blurHeight={insets.top + edgeBlur.topExtra}
       />
       <View style={[styles.topChrome, { paddingTop: insets.top }]} pointerEvents="box-none">
-        <Reanimated.Text numberOfLines={1} style={[styles.topTitle, { top: insets.top }, titleStyle]}>
+        <Reanimated.Text
+          numberOfLines={1}
+          style={[styles.topTitle, ownWishlist && styles.topTitleWide, { top: insets.top }, titleStyle]}
+        >
           {collection.name}
         </Reanimated.Text>
         <TopBar
           tone="photo"
           left={{ name: 'back-arrow', accessibilityLabel: 'Tillbaka', onPress: back }}
+          // Dela (§11a): egen önskelista, rund knapp till vänster om ⋯.
+          rightExtra={
+            ownWishlist
+              ? { name: 'share', accessibilityLabel: `Dela ${collection.name}`, onPress: () => sheet.open(makeShareWishlistStep(ownWishlist)) }
+              : undefined
+          }
           right={
             menuItems.length > 0
               ? [{ name: 'more-horizontal', accessibilityLabel: 'Fler val', onPress: openMenu }]
@@ -716,6 +713,11 @@ const useStyles = makeStyles((t) => ({
     top: 0,
     left: 0,
     right: 0,
+  },
+  // Två runda knappar till höger (Dela och ⋯): lika stor marginal på båda sidor, så att titeln står i mitten.
+  topTitleWide: {
+    left: spacing.screenMargin + (touchTarget + spacing.sm) * 2,
+    right: spacing.screenMargin + (touchTarget + spacing.sm) * 2,
   },
   topTitle: {
     ...typography.body,

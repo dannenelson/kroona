@@ -379,6 +379,7 @@ Alla i `components/wishlist/`. Texter enligt wireframes.md §11a–d. Tokens `wi
 - **WishlistProductRow:** raden på Produktdetalj (param `wishlist` = listans slug): listans namn med `gift`, önskemålen och `ReservationState`.
 - **GuestWishlist:** gästens läsläge (titel, "Önskelista av <namn>", **Logga in för att reservera**) med korten och önskemålen, en kolumn.
 - **Kortet:** `ProductCardText` har en valfri önskemålsrad (`wish: { text, action }`, `caption`/`label` efter kortets storlek, `textSecondary`; `action` som understruken tryckbar text, t.ex. "Välj storlek"). `ProductCard` tar `wish`, `footer` (under textblocket, inte i S), `extraMenuItems` (först i menyn), `dimImage` och `wishlist`. Skärmen skickar dem per kort via `ProductList`s `cardExtras` (`CardExtras`), inte genom kortet självt.
+- **TopBar:** `rightExtra` = en egen rund knapp till vänster om höger slot (utanför kapseln), högerknappens plats oförändrad. Används för Dela på den egna önskelistan, till vänster om ⋯; titeln i toppraden får då lika stor marginal på båda sidor.
 - **FilterRow:** `leadingPills` (snabbval direkt efter Filter, utanför filtertillståndet; Ledig). **FilteredProducts:** `ownViewMode` (eget vyval med förval i stället för sessionens; delade listor `single`) och `refreshControl`.
 
 ## Öppna frågor — sammanfattat

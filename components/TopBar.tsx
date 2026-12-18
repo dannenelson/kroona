@@ -14,6 +14,9 @@ type Props = {
   left: TopBarAction;
   /** Höger slot: 0–2 kontextåtgärder. Två åtgärder delar en glaskapsel. */
   right?: readonly [] | readonly [TopBarAction] | readonly [TopBarAction, TopBarAction];
+  /** Egen rund knapp till vänster om höger slot (inte i kapseln), t.ex. Dela på
+   *  en egen önskelista (rättelse efter brief 137). Högerknappens plats ändras inte. */
+  rightExtra?: TopBarAction;
   /** 'photo' när baren ligger på foto: fast mörkt glas och vita ikoner i båda teman. */
   tone?: GlassTone;
   style?: StyleProp<ViewStyle>;
@@ -37,12 +40,18 @@ export function topBarRightAnchor(screenWidth: number, safeTop: number) {
  * 0–2 åtgärder till höger, glasbehandling enligt design.md §3.
  * Safe area hanteras av skärmen som placerar baren.
  */
-export default function TopBar({ left, right = [], tone = 'theme', style }: Props) {
+export default function TopBar({ left, right = [], rightExtra, tone = 'theme', style }: Props) {
   const { shadows } = useTheme();
   return (
     <View style={[styles.bar, style]}>
       <IconButton {...left} tone={tone} />
-      {right.length === 1 && <IconButton {...right[0]} tone={tone} />}
+      {rightExtra ? (
+        <View style={styles.rightGroup}>
+          <IconButton {...rightExtra} tone={tone} />
+          {right.length === 1 && <IconButton {...right[0]} tone={tone} />}
+        </View>
+      ) : null}
+      {!rightExtra && right.length === 1 && <IconButton {...right[0]} tone={tone} />}
       {right.length === 2 && (
         // Samma subtila skugga som glasknapparna, på ett yttre lager (Glass klipper).
         <View style={[styles.capsuleShadow, { boxShadow: shadows.glassButton }]}>
@@ -64,6 +73,11 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: spacing.screenMargin,
     paddingVertical: spacing.sm,
+  },
+  rightGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
   },
   capsuleShadow: {
     borderRadius: radius.full,
