@@ -112,7 +112,7 @@ Förberedelse:
 - Skapa en önskelista i A med 3–4 produkter, varav minst en med flera storlekar.
 
 1. **Dela och ta emot:**
-   - A: öppna listan › Dela. Du ska se texten för första gången. Tryck **Kopiera applänk (dev)**, längst ned.
+   - A: öppna listan › Dela. Du ska se texten för första gången. Tryck **Kopiera appens länk (utveckling)**, längst ned.
    - Skicka länken till B och öppna den i B.
    - B landar i listan med snackbaren "**<lista>** finns nu under Delat med mig · Visa". Visa ska öppna Sparat › Önskelistor, där listan står under Delat med mig som "Från A · N produkter".
    - A: raden ska visa "Önskelista · N produkter · Delad" och heron "Önskelista av dig · delad med 1".
