@@ -1,0 +1,15 @@
+-- Brief 136, tillägg: db:seed stoppade med "permission denied for schema private"
+-- vid upsert av variants.
+--
+-- Orsak: triggern variants_parse_size (brief 109) körs med den anropandes
+-- rättigheter och slår upp private.category_group och private.parse_size.
+-- service_role har ingen USAGE på schemat private (bara anon och authenticated
+-- har det, sedan 20261201135511_rls.sql), så varje skrivning i variants med
+-- secret key (seeden, och allt annat som skriver varianter som service_role
+-- utanför en security definer-funktion) stoppas.
+--
+-- Rättelse: triggerfunktionen körs som sin ägare. Den kan inte anropas direkt
+-- (en triggerfunktion går bara att köra som trigger, och execute är redan
+-- återkallat), search_path är tom, och den läser bara produktens kategori.
+-- service_role får inga nya rättigheter.
+alter function private.variants_parse_size() security definer;

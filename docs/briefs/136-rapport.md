@@ -77,3 +77,35 @@ Jag kan inte köra den förrän migrationen är körd. Förväntat:
 3. Öppna Security Advisor och jämför med listan ovan.
 4. Valfritt i SQL-editorn: `select public.shared_wishlist(token) from public.wishlist_links where revoked_at is null;` ska visa Majas lista med fyra rader och ingen reservation.
 5. Ta ställning till `wishlists_shared_with_me` och de fyra svaren från `wishlist_reserve` innan 137 skrivs.
+
+## Tillägg 2026-12-18: db:seed stoppade efter migrationen
+
+**Felet:** `upsert variants: permission denied for schema private`.
+
+**Orsaken kommer från brief 109, inte från 136.** Triggern `variants_parse_size` körs med den anropandes rättigheter och slår upp `private.category_group` och `private.parse_size`. service_role har ingen USAGE på `private`; bara anon och authenticated har den. Varje skrivning i `variants` med secret key stoppas därför. Det gäller även en upsert med samma värden, eftersom triggern körs vid uppdatering av `size`.
+- Seeden har troligen inte körts sedan migrationen för 109 (2026-12-07). Det syntes först nu.
+- **Triggrarna från 136 är inte inblandade.** Jag provade insert, update och delete på `collection_items` som service_role, och alla gick igenom. Kopplingen `collection_items_variant_product_fkey` påverkar inte heller.
+- Ingen annan trigger i `private` körs med den anropandes rättigheter och slår upp något i `private`.
+
+**Rättelse:** ny migration `20261218120000_variants_parse_size_definer.sql`, en rad: `alter function private.variants_parse_size() security definer`.
+- **Triggerfunktionen körs som sin ägare.** Den kan inte anropas direkt: en triggerfunktion går bara att köra som trigger, och execute är redan återkallat. search_path är tom, och funktionen läser bara produktens kategori.
+- **service_role får inga nya rättigheter.**
+- **Reglerna för reservationer är orörda.**
+- Provad lokalt (PGlite): som service_role stoppade samma upsert före rättelsen och gick igenom efter den. Ett direkt anrop av funktionen nekas fortfarande.
+
+**Ny kontroll i db:verify** (under "Storlek och mått"): "service role kan skriva varianter som seeden gör". Den gör samma upsert som seeden med secret key, med samma värden, och kontrollerar att storleken tolkas likadant efteråt.
+- I dag är den röd (❌ permission denied for schema private), tills du har kört migrationen. Därför är `db:verify` röd på just den raden.
+
+**Kontroller:**
+- **tsc:** grön.
+- **db:verify:** allt grönt utom den nya raden (väntat, se ovan).
+- **Kontrollerna för 136** körs nu mot den migrerade databasen, och fall 1–15 är gröna. Fall 4 gav "ok + taken" i alla fem omgångarna med samtidiga anrop.
+- **Seedens lista** visar ⚠️ tills seeden har gått igenom.
+
+**Du behöver köra:**
+```
+npx supabase db push --remote --yes
+npm run db:seed
+npm run db:verify
+```
+Efter det ska `db:verify` vara helt grön, inklusive raden för seedens delade önskelista.

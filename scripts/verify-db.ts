@@ -287,6 +287,42 @@ async function rowsFor(userId: string): Promise<number> {
 }
 
 /**
+ * Seeden skriver varianter med secret key (service role), som upsert på
+ * (product_id, size, color). Triggern variants_parse_size körs då som
+ * service_role, som saknar USAGE på schemat private (brief 136, tillägg).
+ * Kontrollen gör samma upsert med samma värden, så att inget ändras.
+ */
+async function checkVariantWriteAsService(admin: SupabaseClient) {
+  const { data: rows } = await admin
+    .from('variants')
+    .select('product_id, size, size_system, color, size_key')
+    .not('size', 'is', null)
+    .order('product_id')
+    .order('size')
+    .limit(3);
+  const before = rows ?? [];
+  const { error } = await admin
+    .from('variants')
+    .upsert(
+      before.map(({ size_key: _key, ...row }) => row),
+      { onConflict: 'product_id,size,color' },
+    )
+    .select('size_key');
+  const { data: after } = await admin
+    .from('variants')
+    .select('product_id, size, size_system, color, size_key')
+    .not('size', 'is', null)
+    .order('product_id')
+    .order('size')
+    .limit(3);
+  report(
+    before.length === 3 && !error && JSON.stringify(after) === JSON.stringify(before),
+    'service role kan skriva varianter som seeden gör (upsert, storleken tolkas)',
+    error?.message ?? '',
+  );
+}
+
+/**
  * Visningsnamnet (brief 134): bara det egna, 1–40 tecken efter trim, och ett eget
  * val skrivs inte över. Reglerna kräver migrationen display_name; innan den är
  * körd syns det i utskriften (räknas inte som godkänt).
@@ -659,6 +695,7 @@ async function main() {
     console.log('\nStorlek och mått (brief 109)');
     await checkSizes(pg, report);
     await checkSizeFacets(pg, report);
+    await checkVariantWriteAsService(admin);
 
     // --- Säljs inte längre (brief 111) ----------------------------------------------
     console.log('\nSäljs inte längre (brief 111)');
