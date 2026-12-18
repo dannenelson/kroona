@@ -369,6 +369,18 @@ Skärmarna i `wireframes.md` §10, mått i `design.md` §8n, beslut i `spec-fors
 - **Bilden går inte att hämta** (t.ex. nyss borttagen): färg och initial visas i stället.
 - Ingen Gravatar.
 
+## 30. Delade önskelistor (tillagt 2026-12-18, brief 137)
+Alla i `components/wishlist/`. Texter enligt wireframes.md §11a–d. Tokens `wishlist` (`memberAvatar` 40, `quantityMax` 10, `noteMax` 140).
+- **ShareWishlistStep** (`makeShareWishlistStep(collection)`): sheet "Dela önskelista", kort presentation. Första gången: texten, **Dela länk** (primary, systemets delning) och textlänken **Kopiera länk** (snackbar "Länken till **<lista>** är kopierad"). Med länk: Hantera delning med "Delad med N" / "Ingen har öppnat länken än", mottagarrader (`Avatar` 40, namn, ⋯ › Ta bort), Skapa ny länk och Sluta dela (bekräftelser). `TextLink` exporteras.
+- **WishStep** (`makeWishStep(collection, productId, name)`, `formatWish`): sheet Önskemål med storlekspillar (bara vid fler än en, "Valfri" förvald), `QuantityStepper` 1–10 och anteckning (140 tecken, räknare). `formatWish` ger "M · 2 st · helst den mörka" (antal från 2, tomma värden utelämnas).
+- **QuantityStepper:** minus, värdet (`headline`, tabellsiffror) och plus som `IconButton` (`tone="theme"`), inaktiva vid gränserna; `accessibilityRole="adjustable"`.
+- **ReservationState:** läget per produkt under önskemålen: Ledig (**Reservera**, secondary compact), Reserverad av dig (bock, text, textknappen Ångra), Reserverad (text; kortet tonar ned bilden via `isTakenByOthers`), antal över 1 ("1 av 3 reserverade", "Du har reserverat 2"). Inget läge för produkter som inte säljs. Bara för mottagare.
+- **ReserveStep** (`makeReserveStep`, `useReservationActions`): sheet "Reservera <produkt>?" med önskemålen, `QuantityStepper` (bara när fler än en är lediga för mig) och texten om vem som ser reservationen. Svaren ok / taken / unavailable / denied blir snackbarer; läget läses om.
+- **WishlistProductRow:** raden på Produktdetalj (param `wishlist` = listans slug): listans namn med `gift`, önskemålen och `ReservationState`.
+- **GuestWishlist:** gästens läsläge (titel, "Önskelista av <namn>", **Logga in för att reservera**) med korten och önskemålen, en kolumn.
+- **Kortet:** `ProductCardText` har en valfri önskemålsrad (`wish: { text, action }`, `caption`/`label` efter kortets storlek, `textSecondary`; `action` som understruken tryckbar text, t.ex. "Välj storlek"). `ProductCard` tar `wish`, `footer` (under textblocket, inte i S), `extraMenuItems` (först i menyn), `dimImage` och `wishlist`. Skärmen skickar dem per kort via `ProductList`s `cardExtras` (`CardExtras`), inte genom kortet självt.
+- **FilterRow:** `leadingPills` (snabbval direkt efter Filter, utanför filtertillståndet; Ledig). **FilteredProducts:** `ownViewMode` (eget vyval med förval i stället för sessionens; delade listor `single`) och `refreshControl`.
+
 ## Öppna frågor — sammanfattat
 
 1. `#ccc8c0` (ProductCard-pris) — ny färgtoken eller konsolidera till `textSecondary`?

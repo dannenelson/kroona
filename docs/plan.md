@@ -70,7 +70,7 @@ Fas 0-demot (nuvarande app) räcker för att visa en pilotpartner. Fas 0.5 är i
 - Vågkantkoden i `EdgeFade`/`theme/glass.ts` och dev-växlarna (avskriven 2026-11-19).
 - `TEMP-DEBUG-GEST` (gestdiagnos bakom `__DEV__`) i `app/product/[id].tsx` och dev-sidan: ta bort när gesterna är godkända på enhet.
 - Tokens `success`/`warning`/`successSubtle` används bara av dialogen, `CardShowcase` och `ClusterCard`.
-- `app.json` saknar `scheme` (varning från Linking i Metro).
+- ~~`app.json` saknar `scheme` (varning från Linking i Metro)~~ ✅ klart i brief 137 (`scheme: kroona`).
 - Oanvänd import `Image` i `app/product/[id].tsx`.
 - `ProductGrid` lägger varannan produkt i varje kolumn (inte kortaste kolumn, som Följers masonry).
 - Fem produkter har tillfälligt långa testnamn (`// TESTDATA` i `data/products.ts`).
@@ -117,7 +117,7 @@ Supabase-projekt och schema (collections, collection_items, follows) · konton �
 - [ ] **Före release: sänk gränsen för anonyma inloggningar** i Supabase (Auth › Rate limits). Höjd från 30 till 3000 per timme och IP under utvecklingen (Daniel 2026-12-07), eftersom db:verify annars stoppas.
 - [ ] **Importen nollställer lagret vid prisändring (fynd brief 120, 2026-12-14):** `portal:verify` visar stock in_stock→null när bara priset ändras i filen. Felet fanns före brief 120. Det påverkar lagerraden på butikskortet (brief 114/119), så ta det i en egen brief i kod-/datatråden.
 - [ ] **Samling ritar om alla kort i egen lista (fynd brief 124, 2026-12-14):** kommer från brief 111, kostar prestanda. Memoisera i en liten fix.
-- [ ] **Delade önskelistor före lansering (Daniel 2026-12-15, spec-forslag K):** design klar 2026-12-18 (`wireframes.md` §11, beslut i K, data i `fas05-datamodell.md` › Delade önskelistor). Kodbriefer i fyra delar: **136 databas och åtkomstregler** (**del 1 klar 2026-12-18**, `docs/briefs/136-rapport.md`; migrationen körs av Daniel), 137 appen, 138 webbsidan på kroona.com, 139 länken genom installation. Förutsätter riktiga notiser i appen, universal links och App Links, och en spärr på `go` via GET (fynd brief 103). Öppet: var webbsidan ligger (förslag `kroona.com/o/<token>`).
+- [ ] **Delade önskelistor före lansering (Daniel 2026-12-15, spec-forslag K):** design klar 2026-12-18 (`wireframes.md` §11, beslut i K, data i `fas05-datamodell.md` › Delade önskelistor). Kodbriefer i fyra delar: **136 databas och åtkomstregler** (**del 1 klar 2026-12-18**, `docs/briefs/136-rapport.md`; migrationen körs av Daniel), **137 appen (del 2 klar 2026-12-18**, `docs/briefs/137-rapport.md`; migrationen `wishlist_sharing` körs av Daniel), 138 webbsidan på kroona.com, 139 länken genom installation. Förutsätter riktiga notiser i appen, universal links och App Links, och en spärr på `go` via GET (fynd brief 103). Öppet: var webbsidan ligger (förslag `kroona.com/o/<token>`).
 - [ ] **Startbakgrund i app.json är fast mörk (fynd brief 132, 2026-12-15):** syns innan JS läst temat, så ljust tema kan få ett mörkt blink vid start. Märks först i eget bygge (steg F); lös där, t.ex. med splash per ljust/mörkt.
 - [ ] **Före lansering: moderering av profilbilder och visningsnamn (2026-12-15, efter brief 133):** rapportera olämplig bild, admin kan ta bort i portalen. Ev. automatisk kontroll vid uppladdning.
 - [ ] **Barnstorlekar (fynd brief 110, 2026-12-07):** tal utanför 20–60 i Kläder (t.ex. 110, 128) blir ingen storlek idag. Utöka tolkningen när barnkläder läses in.

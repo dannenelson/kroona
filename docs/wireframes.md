@@ -255,10 +255,10 @@ Designen hör till Fas 0. Dummydatan bär i dag pris, ny/begagnat, varumärke, b
 
 ---
 
-## 11. Delade önskelistor — ⬜ Ej byggd (design 2026-12-18, byggs i 0.5 före lansering)
+## 11. Delade önskelistor — 🟡 Appen byggd (brief 137, 2026-12-18); webbsidan (11e) och länken genom installation (11c.1, 11c.6) kvar
 Beslut i `spec-forslag.md` K, data i `fas05-datamodell.md` (Delade önskelistor). Fyra delar: dela, ta emot, reservera och webbsidan, plus önskemål per rad.
 
-### 11a. Dela (ägaren)
+### 11a. Dela (ägaren) — ✅ brief 137
 **Nås från:** önskelistans ⋯ › Dela, raden i Sparat (⋯ eller långt tryck) › Dela, och pillen **Dela** i önskelistans hero bredvid Hitta fler. För önskelistor ersätter detta platshållaren. För samlingar är Dela fortfarande en platshållare.
 1. **Första gången:** sheet "Dela önskelista" med texten "Alla med länken kan se listan. De som har Kroona kan reservera det de tänker köpa. Du ser inte vad som reserveras, så överraskningen finns kvar." Knappen **Dela länk** (primary) öppnar systemets delning, och textlänken **Kopiera länk** visar snackbaren "Länken till **<lista>** är kopierad".
 2. **Hantera delning** (samma sheet när listan har en länk): rubrik "Delad med N" (eller "Ingen har öppnat länken än"), mottagarna som rader (avatar 40, namn, ⋯ › Ta bort, utan notis till mottagaren), Dela länk, Kopiera länk, **Skapa ny länk** (bekräftelse: "Den gamla länken slutar fungera. De som redan har listan behåller den.") och **Sluta dela** (destruktiv, bekräftelse: "Ingen kommer åt listan längre, och länken slutar fungera.").
@@ -266,13 +266,13 @@ Beslut i `spec-forslag.md` K, data i `fas05-datamodell.md` (Delade önskelistor)
 4. **Ägaren ser aldrig något som beror på reservationer:** inga märken, ingen varning när hon tar bort en produkt, samma lista som före delningen.
 5. Mottagarna ser visningsnamnet (brief 134). Önskelistor kräver redan konto (brief 91).
 
-### 11b. Önskemål per rad (ägaren)
+### 11b. Önskemål per rad (ägaren) — ✅ brief 137
 1. På den egna önskelistan: långt tryck eller ⋯ på produkten › **Önskemål** öppnar en sheet med **Storlek** (pillar ur produktens varianter, bara när det finns fler än en, "Valfri" förvald), **Antal** (stegare 1–10) och **Anteckning** (fält, högst 140 tecken, platshållaren "T.ex. helst den mörka"). Knappen Spara.
 2. Kortet visar önskemålen under priset: "M · 2 st · helst den mörka". Tomma värden visas inte. En produkt med flera storlekar utan vald storlek visar "Välj storlek" som tryckbar text, bara för ägaren.
 3. Snackbaren när man sparar i en önskelista är oförändrad ("Sparad i **<lista>** · Ändra", brief 127).
 4. Ingen inställning för färg: en annan färg är en annan produkt (Finns även i).
 
-### 11c. Ta emot
+### 11c. Ta emot — ✅ brief 137 (utom 11c.1 universal links och 11c.6 efter installation, brief 139)
 1. Länken (`kroona.com/o/<token>`, förslag i K) öppnar appen om den finns (universal link / App Link), annars webbsidan (11e).
 2. **Inloggad mottagare:** läggs till direkt och landar i listan (11d). Snackbar: "**<lista>** finns nu under Delat med mig · Visa".
 3. **Gäst:** listan i läsläge som på webben, med raden "Logga in för att reservera" som öppnar inloggningsarket. Efter inloggningen läggs listan till och man landar i den, inte på Hem.
@@ -282,7 +282,7 @@ Beslut i `spec-forslag.md` K, data i `fas05-datamodell.md` (Delade önskelistor)
 7. **Sparat › Mina listor › Önskelistor:** de egna önskelistorna först, sedan underrubriken **Delat med mig** (bara när det finns någon). Rad: mosaik, listans namn, "Från <namn> · N produkter". Tomläget "Inga önskelistor än" visas bara när båda saknas. "+" skapar fortfarande en egen önskelista.
 8. Mottagarens ⋯ på raden och i listan: **Dela** (samma länk via systemets delning) och **Lämna listan** (bekräftelse: "Dina reservationer tas bort.").
 
-### 11d. Reservera (mottagare med konto)
+### 11d. Reservera (mottagare med konto) — ✅ brief 137
 1. **Delad önskelista:** Samlingsdetalj med heroraden "Önskelista av <namn>" (gåva, tryckbar till profilen om den är publik), utan Följ. Under heron, en gång: "Det du reserverar syns för andra som listan är delad med, men inte för <förnamn>."
 2. **En kolumn som standard** (ProductCard L), eftersom reservationen är huvudhandlingen. Vyväljaren finns kvar. Avviker med flit från B4 (inga synliga CTA:er i gridar).
 3. **Läge per produkt**, under önskemålen:
@@ -295,6 +295,17 @@ Beslut i `spec-forslag.md` K, data i `fas05-datamodell.md` (Delade önskelistor)
 6. **Produktdetalj** öppnad från en delad lista: en rad med läget och knappen ovanför "Köp hos". Köp går som vanligt via erbjudandena.
 7. **Filter och sortering** som i egna listor, plus snabbvalet **Ledig** först i filterraden.
 8. **Notiser** till den som reserverat: "<Namn> tog bort <produkt> från sin önskelista. Din reservation är borttagen." · "<Namn> ändrade storlek på <produkt> till L." · "<Namn> ändrade antalet på <produkt>. N av dina reservationer togs bort." · "<Namn> tog bort önskelistan <lista>."
+
+**Avvikelser i bygget (brief 137):**
+- Länken i appen är `kroona://o/<token>` (i Expo Go `exp://…/--/o/<token>`, som Expo Go kräver); `https://kroona.com/o/<token>` är det som delas, och den öppnar appen först med universal links (brief 139).
+- Heroraden "delad med 0" när listan har en länk men ingen mottagare än.
+- Kortet visar inte "1 st"; antal visas från 2.
+- Ingen snackbar när önskemål sparas.
+- Ta bort mottagare utan bekräftelse, med snackbaren "<namn> togs bort från <lista>". Snackbarer efter Skapa ny länk och Sluta dela.
+- Snabbvalet Ledig står direkt efter Filter-knappen, först bland snabbvalen.
+- Raden om vem som ser reservationer visas första gången listan öppnas på telefonen (lagras lokalt per lista).
+- Produktdetalj: raden med listans namn, önskemålen och läget står efter Hållbarhet, före Finns begagnad hos / Köp hos.
+- Lämna listan ger snackbaren "Du har lämnat <lista>".
 
 ### 11e. Webbsidan (utan app eller konto)
 **Adress:** `kroona.com/o/<token>` (förslag, K). `noindex`, inga cookies, ingen statistik utöver klickloggen.
