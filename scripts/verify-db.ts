@@ -26,6 +26,7 @@ import { checkFromPrice } from './verify-from-price';
 import { checkLogos } from './verify-logos';
 import { checkAvatar } from './verify-avatar';
 import { checkDisplayNameRules } from './verify-display-name';
+import { checkSharedWishlists } from './verify-wishlists';
 import { resetTestGuest, testGuest } from './lib/test-guest';
 
 /**
@@ -73,8 +74,9 @@ const SEEDED_ONLY: Record<string, string> = {
   variants: ` where product_id in ${SEED_PRODUCT}`,
   offers: ` where source_id is null`,
   profiles: ` where id in ${SEED_USER}`,
-  collections: ` where owner_user_id is null or owner_user_id in ${SEED_USER}`,
-  collection_items: ` where collection_id in (select id from public.collections where owner_user_id is null or owner_user_id in ${SEED_USER})`,
+  // Seedens delade önskelista (brief 136) kontrolleras i verify-wishlists, inte här.
+  collections: ` where kind = 'collection' and (owner_user_id is null or owner_user_id in ${SEED_USER})`,
+  collection_items: ` where collection_id in (select id from public.collections where kind = 'collection' and (owner_user_id is null or owner_user_id in ${SEED_USER}))`,
 };
 /** Förvalt följda samlingar (brief 88): Kroonas samlingar och varumärkenas regelsamlingar. */
 const DEFAULT_FOLLOWED = 9;
@@ -274,6 +276,13 @@ async function rowsFor(userId: string): Promise<number> {
     + (select count(*) from public.follows where user_id = '${userId}' or target_id = '${userId}')
     + (select count(*) from public.memberships where user_id = '${userId}')
     + (select count(*) from private.ai_usage where user_id = '${userId}')
+    ${
+      (await pg().query(`select to_regclass('public.wishlist_reservations') is not null as ok`)).rows[0].ok
+        ? `+ (select count(*) from public.wishlist_members where user_id = '${userId}')
+    + (select count(*) from public.wishlist_reservations where user_id = '${userId}')
+    + (select count(*) from public.notifications where user_id = '${userId}')`
+        : ''
+    }
   )::int as n`);
 }
 
@@ -693,6 +702,10 @@ async function main() {
     console.log('\nVisningsnamn (brief 134)');
     checkDisplayNameRules(report);
     await checkDisplayNameInDb(admin);
+
+    // --- Delade önskelistor (brief 136) ---------------------------------------------
+    console.log('\nDelade önskelistor (brief 136)');
+    await checkSharedWishlists({ pg, admin, report, newPermanent, guest: testGuest });
 
     // --- Constraints (i en transaktion som rullas tillbaka) ------------------
     console.log('\nConstraints');

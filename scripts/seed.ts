@@ -640,10 +640,81 @@ async function main() {
   // Listmotorns förberäkning (brief 95).
   check('refresh_product_list', await db.rpc('refresh_product_list'));
 
+  await seedSharedWishlist(personUserId);
+
   console.log(
     `Klart: ${orgId.size} organisationer, ${brandId.size} varumärken, ${productId.size} produkter, ` +
       `${variantRows.length} varianter, ${offerRows.length} erbjudanden, ${collectionId.size} samlingar, ` +
       `${personUserId.size + companyUserId.size} påhittade användare, ${sourceId.size} källor`,
+  );
+}
+
+/**
+ * Delad önskelista (brief 136): Maja äger, Oskar och Sara är mottagare. En rad
+ * reserverad av Oskar, en med antal 3 där Sara reserverat en, en med vald
+ * storlek och en produkt som inte säljs längre (finns ingen sådan hoppas raden
+ * över). Kräver migrationen shared_wishlists; innan den är körd hoppas listan över.
+ */
+async function seedSharedWishlist(personUserId: Map<string, string>) {
+  if ((await db.from('wishlist_links').select('id').limit(0)).error) {
+    console.log('⚠️  delad önskelista: inte seedad (kör migrationen 20261218100000_shared_wishlists)');
+    return;
+  }
+  const owner = personUserId.get('p-maja')!;
+  const [oskar, sara] = [personUserId.get('p-oskar')!, personUserId.get('p-sara')!];
+  const bySlug = async (slug: string) =>
+    (check(`produkt ${slug}`, await db.from('products').select('id').eq('slug', slug).single()) as { id: string }).id;
+  const sized = await bySlug('filippa-k-fringe-knit-poncho');
+  const reserved = await bySlug('j-lindeberg-black-low-sneaker');
+  const several = await bySlug('lindex-double-breasted-blazer-i-ullblandning');
+  const size = check(
+    'storlek',
+    await db.from('variants').select('id').eq('product_id', sized).order('size').limit(1).single(),
+  ) as { id: string };
+  // Säljs inte längre (brief 111): aktiv produkt utan aktivt erbjudande.
+  const { data: active } = await db.from('offers').select('product_id').eq('status', 'active');
+  const selling = new Set((active ?? []).map((o) => o.product_id as string));
+  const { data: candidates } = await db.from('products').select('id, slug').eq('status', 'active').order('slug');
+  const gone = (candidates ?? []).find((p) => !selling.has(p.id as string))?.id as string | undefined;
+
+  const list = check(
+    'upsert delad önskelista',
+    await db
+      .from('collections')
+      .upsert(
+        { slug: 'o-maja-onskelista', name: 'Önskelista till födelsedagen', kind: 'wishlist', visibility: 'private', owner_user_id: owner },
+        { onConflict: 'slug' },
+      )
+      .select('id')
+      .single(),
+  ) as { id: string };
+  // Tömmer listan (reservationerna går med via cascade), mottagarna och länken.
+  check('töm önskelistans rader', await db.from('collection_items').delete().eq('collection_id', list.id));
+  check('töm mottagare', await db.from('wishlist_members').delete().eq('collection_id', list.id));
+  check('töm länkar', await db.from('wishlist_links').delete().eq('collection_id', list.id));
+  check(
+    'önskelistans rader',
+    await db.from('collection_items').insert(
+      [
+        { product_id: reserved, quantity: 1, note: 'Storlek 42, svart' },
+        { product_id: several, quantity: 3, note: null },
+        { product_id: sized, quantity: 1, variant_id: size.id, note: null },
+        ...(gone ? [{ product_id: gone, quantity: 1, note: null }] : []),
+      ].map((row, position) => ({ collection_id: list.id, position, ...row })),
+    ),
+  );
+  if (!gone) console.log('⚠️  delad önskelista: ingen produkt som inte säljs längre hittades');
+  const link = check('länk', await db.from('wishlist_links').insert({ collection_id: list.id }).select('id').single()) as { id: string };
+  check(
+    'mottagare',
+    await db.from('wishlist_members').insert([oskar, sara].map((user_id) => ({ collection_id: list.id, user_id, link_id: link.id }))),
+  );
+  check(
+    'reservationer',
+    await db.from('wishlist_reservations').insert([
+      { collection_id: list.id, product_id: reserved, user_id: oskar, quantity: 1 },
+      { collection_id: list.id, product_id: several, user_id: sara, quantity: 1 },
+    ]),
   );
 }
 

@@ -245,7 +245,7 @@ Ett register med namn, utfärdare och förklaring (`data/certifications.ts`). Ce
 
 ### Delade önskelistor (spec-forslag K, design 2026-12-18)
 
-*0.5, före lansering. Riktning för kodbriefen, som bestämmer namn och detaljer. Design i `wireframes.md` §11.*
+*0.5, före lansering. Design i `wireframes.md` §11.* *2026-12-18: **Databasdelen är byggd** (brief 136, migrationen `20261218100000_shared_wishlists`): tabellerna, åtkomstreglerna, funktionerna, triggrarna och `notifications`. Namn och detaljer står i "Tillägg vid bygget". Appen, webbsidan och länken kommer i 137–139.*
 
 | Var | Fält | Kommentar |
 |---|---|---|
@@ -652,6 +652,12 @@ Det här tillkom när modellen blev tabeller. Grundregeln var att allt appen vis
 | Inläsning | `import_runs` (räknare, fas och markör), `import_errors`, `import_staging` (mellanlagring under en körning) och `import_image_queue`; funktionerna `import_select`, `import_apply` och `import_finish` (bara service role); privat bucket `feeds` (brief 94) | Edge Function `import-feed` delar inläsningen i steg inom gränserna för CPU och minne |
 | Kategori | `category_mappings (källa, prefix → kategori, null = hoppa över)` och `category_google_ids` (brief 94) | Mappning per källa och Google-id för Google-format senare |
 | Erbjudande, Bild, Variant | `offers.source_id` och `merchant_url` (unik per källa och säljar-id), `product_images.source_url` (unik), `variants.mpn` (regel 3) (brief 94) | Matchning, och att samma bild inte laddas ned två gånger |
+| Samlingsrad (brief 136) | `variant_id` (FK `(variant_id, product_id)` → `variants (id, product_id)`, `on delete set null (variant_id)`), `quantity smallint` 1–10, `note` 1–140 tecken. Triggern `collection_items_check_wishlist` trimmar anteckningen (tom blir null) och ger 23514 om önskemål sätts i en vanlig samling | Ägarens önskemål. En borttagen variant gör raden till "valfri storlek" |
+| Delning (brief 136) | `wishlist_links` (token 22 tecken base64url ur 16 slumpbytes, partiellt unikt index: en aktiv per lista), `wishlist_members` (primärnyckel lista + användare, `link_id`) och `wishlist_reservations` (FK till samlingsraden med `on delete cascade on update cascade`). RLS: länkar läses inte alls; medlemskap läses av mottagaren själv och listans ägare; reservationer bara av den som reserverat. Inga skrivningar från klienten, allt går via funktionerna | Ägaren får inte kunna se en reservation, och en ändring av raden får inte misslyckas för att den är reserverad |
+| Samling (brief 136) | Policyn "Delade önskelistor för mottagare" (`private.is_wishlist_member`). Raderna följer med via den befintliga policyn "Rader i synliga samlingar" | Mottagaren läser listan och raderna |
+| Funktioner (brief 136) | Ägaren: `wishlist_share_link`, `wishlist_rotate_link`, `wishlist_stop_sharing`, `wishlist_members_list`, `wishlist_remove_member`. Mottagaren: `wishlist_join(token)` → `joined` · `already` · `owner` · `guest` · `invalid`, `wishlist_leave`, `wishlist_state` (antal per rad, aldrig vem), `wishlist_reserve` → `ok` · `taken` · `unavailable` · `denied` (sätter det egna antalet, låser raden), `wishlist_unreserve` och `wishlists_shared_with_me` (för Delat med mig). Webben: `shared_wishlist(token)`, öppen för anon, `null` för okänd eller återkallad länk. Alla security definer med användaren ur JWT:n | Ägaren och den som inte är mottagare får samma svar som för en lista som inte finns |
+| Notiser (brief 136) | `notifications (user_id, type, payload jsonb, created_at, read_at)`, typerna `wishlist_item_removed` · `wishlist_quantity_reduced` · `wishlist_size_changed` · `wishlist_deleted`. Bara egna rader läses, och bara `read_at` kan ändras. Skrivs av triggrar på `collection_items`, `collections` och `auth.users` (before delete, så att ägarens namn finns kvar när kontot raderas) | Den som reserverat får veta, ägaren märker inget |
+| Ihopslagning (brief 136) | `merge_guest` stoppar (55000) om gästen har medlemskap, reservationer, notiser eller en delad lista. Gäster kan inte få sådana rader, så det ska aldrig hända | Hellre ett tydligt fel än att något tappas tyst |
 
 Hjälp- och triggerfunktioner ligger i schemat `private`, som inte nås via API:t.
 
