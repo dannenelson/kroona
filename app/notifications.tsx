@@ -1,17 +1,22 @@
-// Notiser (brief 64): öppnas från klockan på Hem och glider in från höger.
-// DUMMYDATA (data/notifications.ts), grupperade Idag / Tidigare, med tomläge.
-// När skärmen öppnas markeras allt som läst och pricken på klockan försvinner.
-// Inga riktiga notiser eller push i Fas 0.
+// Notiser (brief 64, 137): öppnas från klockan på Hem och glider in från höger.
+// Riktiga notiser om delade önskelistor först (tabellen notifications), sedan
+// dummylistan för gäster och i dev (NotificationsContext). Grupperade Idag /
+// Tidigare, med tomläge. När skärmen öppnas markeras allt som läst och pricken
+// på klockan försvinner. Tryck på en önskelistenotis öppnar listan, eller visar
+// "Listan finns inte längre". Ingen push.
 import { useEffect } from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { makeStyles, useTheme, typography, spacing, radius, iconSize, touchTarget } from '../theme';
+import { makeStyles, useTheme, typography, spacing, radius, iconSize, touchTarget, motion } from '../theme';
 import { useNotifications } from '../context/NotificationsContext';
 import type { AppNotification } from '../data/notifications';
 import ScreenHeader from '../components/ScreenHeader';
 import ScreenTop, { TOP_BAR_HEIGHT, useScrollTitle } from '../components/ScreenTop';
 import Reanimated from 'react-native-reanimated';
 import Icon from '../components/Icon';
+import { useSnackbar } from '../components/Snackbar';
+import { useSharedWishlists } from '../lib/db/wishlists';
 
 const GROUPS: { key: AppNotification['group']; title: string }[] = [
   { key: 'today', title: 'Idag' },
@@ -23,9 +28,20 @@ export default function NotificationsScreen() {
   const { scrollY, onScroll } = useScrollTitle();
   const styles = useStyles();
   const { colors } = useTheme();
-  const { notifications, markAllRead } = useNotifications();
+  const router = useRouter();
+  const snackbar = useSnackbar();
+  const { notifications, markAllRead, refresh } = useNotifications();
+  const shared = useSharedWishlists();
 
+  useEffect(() => refresh(), [refresh]);
   useEffect(() => markAllRead(), [markAllRead]);
+
+  const openList = async (n: AppNotification) => {
+    const lists = n.listDeleted ? [] : ((await shared.refetch()).data ?? shared.lists);
+    const list = lists.find((l) => l.uuid === n.collectionId);
+    if (list) router.push({ pathname: '/collection/[id]', params: { id: list.slug } });
+    else snackbar.show({ icon: 'error', text: 'Listan finns inte längre' });
+  };
 
   return (
     <View style={styles.container}>
@@ -53,10 +69,13 @@ export default function NotificationsScreen() {
                   {title}
                 </Text>
                 {items.map((n) => (
-                  <View
+                  <Pressable
                     key={n.id}
-                    style={styles.row}
+                    style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+                    disabled={!n.collectionId}
+                    onPress={() => void openList(n)}
                     accessible
+                    accessibilityRole={n.collectionId ? 'button' : undefined}
                     accessibilityLabel={`${n.title}. ${n.text}. ${n.time}`}
                   >
                     <View style={styles.iconCircle}>
@@ -69,11 +88,13 @@ export default function NotificationsScreen() {
                         </Text>
                         <Text style={styles.time}>{n.time}</Text>
                       </View>
-                      <Text style={styles.text} numberOfLines={2}>
-                        {n.text}
-                      </Text>
+                      {n.text ? (
+                        <Text style={styles.text} numberOfLines={2}>
+                          {n.text}
+                        </Text>
+                      ) : null}
                     </View>
-                  </View>
+                  </Pressable>
                 ))}
               </View>
             );
@@ -106,6 +127,9 @@ const useStyles = makeStyles((t) => ({
     gap: spacing.md,
     paddingHorizontal: spacing.screenMargin,
     paddingVertical: spacing.md,
+  },
+  pressed: {
+    opacity: motion.pressedTextOpacity,
   },
   iconCircle: {
     width: touchTarget,

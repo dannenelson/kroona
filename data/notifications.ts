@@ -10,6 +10,10 @@ export type AppNotification = {
   /** Visad tid, t.ex. "09:12" eller "I går". */
   time: string;
   group: 'today' | 'earlier';
+  /** Riktig notis om en delad önskelista (brief 137): listans id i databasen. Tryck öppnar listan. */
+  collectionId?: string;
+  /** Listan är borttagen (tryck visar "Listan finns inte längre"). */
+  listDeleted?: boolean;
 };
 
 export const NOTIFICATIONS: readonly AppNotification[] = [
