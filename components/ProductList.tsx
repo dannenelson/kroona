@@ -56,6 +56,8 @@ export type CardExtras = {
   footer?: (item: CardItem) => ReactNode;
   menuItems?: (item: CardItem) => ContextMenuItem[];
   dimmed?: (item: CardItem) => boolean;
+  /** Delad önskelista: listans slug följer med till Produktdetalj. */
+  wishlist?: string;
 };
 const ExtrasContext = createContext<CardExtras | undefined>(undefined);
 
@@ -222,6 +224,7 @@ const ListCard = memo(function ListCard({ item, single }: { item: CardItem; sing
         footer: extras.footer?.(item),
         extraMenuItems: extras.menuItems?.(item),
         dimImage: extras.dimmed?.(item) ?? false,
+        wishlist: extras.wishlist,
       }
     : undefined;
   const dimStyle = useAnimatedStyle(() => ({ opacity: dim ? dim.value : 1 }));

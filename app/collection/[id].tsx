@@ -7,8 +7,9 @@
 // Filter (brief 77): filterraden ersätter text-flikarna och kommer direkt under
 // hero; antalet står i resultatraden (brief 78). Egna listor sorteras Senast
 // sparad. Inget filter i redigeringsläget.
-import { useEffect, useMemo, useState } from 'react';
-import { Text, View, useWindowDimensions } from 'react-native';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { RefreshControl, Text, View, useWindowDimensions } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import ProductImage from '../../components/ProductImage';
 import Reanimated, {
   Extrapolation,
@@ -18,7 +19,7 @@ import Reanimated, {
   useSharedValue,
 } from 'react-native-reanimated';
 import { useScreenAnimation } from 'react-native-screen-transitions';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, typography, spacing, touchTarget, edgeBlur, motion, profileHero, listRow, radius, filterList } from '../../theme';
 import { useListFilters, useProductFilters } from '../../hooks/useProductFilters';
@@ -49,7 +50,17 @@ import Pill from '../../components/Pill';
 import IconButton from '../../components/IconButton';
 import type { Product } from '../../types/product';
 import type { IconName } from '../../components/Icon';
-import { isShared, useSharedWishlists, useWishlistSharing } from '../../lib/db/wishlists';
+import {
+  isFree,
+  isShared,
+  useOwnerProfileSlug,
+  useSharedWishlists,
+  useWishlistSharing,
+  useWishlistState,
+} from '../../lib/db/wishlists';
+import ReservationState, { isTakenByOthers } from '../../components/wishlist/ReservationState';
+import { firstName, useReservationActions } from '../../components/wishlist/ReserveStep';
+import { useSharedWishlistMenu } from '../../hooks/useSharedWishlistMenu';
 import { makeShareWishlistStep } from '../../components/wishlist/ShareWishlistStep';
 import { useSheet } from '../../components/Sheet';
 import { WISH_TEXT, formatWish, makeWishStep } from '../../components/wishlist/WishStep';
@@ -113,6 +124,7 @@ export default function CollectionScreen() {
   const anchoredMenu = useAnchoredMenu();
   const followToggle = useFollowToggle();
   const userCollectionMenu = useUserCollectionMenu();
+  const sharedMenu = useSharedWishlistMenu();
   const sheet = useSheet();
   // Egen önskelista (brief 137): delningsläget till heroraden. Aldrig något om reservationer.
   const sharing = useWishlistSharing().get(id);
@@ -220,7 +232,51 @@ export default function CollectionScreen() {
     offers: id === ALL_SAVED_ID ? savedOffers : userProducts.offers,
   });
   const curatedFilters = useListFilters(selection, { screen: 'collection', hideBrandAndStore: company }, !!curated);
-  const filters = curated ? curatedFilters : ownFilters;
+  // Delad önskelista (brief 137, §11d): läget per produkt (aldrig för ägaren:
+  // sharedList finns bara för listor som delats med mig) och snabbvalet Ledig.
+  const sharedState = useWishlistState(sharedList?.uuid);
+  const [onlyFree, setOnlyFree] = useState(false);
+  const unfilteredFilters = curated ? curatedFilters : ownFilters;
+  const filters = useMemo(() => {
+    if (!sharedList || !onlyFree) return unfilteredFilters;
+    const items = unfilteredFilters.items.filter((i) => !i.unavailable && isFree(sharedState.states.get(i.id)));
+    return { ...unfilteredFilters, items, total: items.length };
+  }, [unfilteredFilters, sharedList, onlyFree, sharedState.states]);
+  const freePill = sharedList
+    ? [{ key: 'free', label: 'Ledig', selected: onlyFree, onPress: () => setOnlyFree((v) => !v) }]
+    : undefined;
+  const ownerProfile = useOwnerProfileSlug(sharedList?.ownerId);
+  const reservation = useReservationActions(sharedList);
+  const refetchShared = sharedLists.refetch;
+  const refetchState = sharedState.refetch;
+  // Läses om när skärmen får fokus och med pull-to-refresh (ingen realtid).
+  useFocusEffect(
+    useCallback(() => {
+      if (!sharedList) return;
+      void refetchShared();
+      void refetchState();
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [sharedList?.uuid]),
+  );
+  const [pulling, setPulling] = useState(false);
+  const onPull = async () => {
+    setPulling(true);
+    await Promise.all([refetchShared(), refetchState()]).catch(() => {});
+    setPulling(false);
+  };
+  // Raden om vem som ser reservationer: en gång per lista (lagras lokalt).
+  const [showNote, setShowNote] = useState(false);
+  useEffect(() => {
+    if (!sharedList) return;
+    const key = `@kroona/sharedNoteSeen/${sharedList.uuid}`;
+    AsyncStorage.getItem(key)
+      .then((seen) => {
+        if (seen) return;
+        setShowNote(true);
+        void AsyncStorage.setItem(key, '1');
+      })
+      .catch(() => {});
+  }, [sharedList?.uuid]);
   // Egen lista (brief 111): "Ta bort ur listan" på ett kort som inte längre säljs.
   // I Sparade produkter samma som att avmarkera bokmärket.
   const removeItem = (productId: string) => {
@@ -262,11 +318,29 @@ export default function CollectionScreen() {
       menuItems: (item) => [{ label: WISH_TEXT.title, icon: 'gift', onPress: () => openWish(item.id) }],
     };
   }, [ownWishlist, products, sheet]);
-  // Delad önskelista (brief 137, §11b.2): ägarens önskemål under priset.
-  const sharedCardExtras = useMemo<CardExtras | undefined>(
-    () => (sharedList ? { wish: (item) => ({ text: formatWish(sharedList.wishes[item.id]) }) } : undefined),
-    [sharedList],
-  );
+  // Delad önskelista (brief 137, §11b.2, §11d.3): ägarens önskemål under
+  // priset, läget per produkt under dem och nedtonad bild när allt är reserverat.
+  const sharedCardExtras = useMemo<CardExtras | undefined>(() => {
+    if (!sharedList) return undefined;
+    const states = sharedState.states;
+    return {
+      wish: (item) => ({ text: formatWish(sharedList.wishes[item.id]) }),
+      footer: (item) => {
+        const state = states.get(item.id);
+        return (
+          <ReservationState
+            state={state}
+            unavailable={item.unavailable}
+            onReserve={() => state && reservation.openReserve(item.id, item.name, state, item.imageUrl)}
+            onUndo={() => void reservation.undo(item.id)}
+          />
+        );
+      },
+      dimmed: (item) => isTakenByOthers(states.get(item.id)),
+      wishlist: sharedList.slug,
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sharedList, sharedState.states]);
   const coverImages = curated
     ? (curatedFirstPage.items ?? []).slice(0, 4).map((p) => p.imageUrl)
     : products.slice(0, 4).map((p) => p.thumbUrl ?? p.imageUrl);
@@ -345,7 +419,9 @@ export default function CollectionScreen() {
   // tillbaka). Andras samlingar: Följ/Sluta följa <namn> (med följ-snackbaren)
   // och Dela (platshållare). "Sparade produkter" har ingen meny (som i Sparat).
   const thumbUri = collection.imageUrl ?? coverImages[0];
-  const menuItems: ContextMenuItem[] = userCollection
+  const menuItems: ContextMenuItem[] = sharedList
+    ? sharedMenu(sharedList, { onLeft: back })
+    : userCollection
     ? userCollectionMenu(userCollection, {
         thumbUri,
         onEditContent: () => setEditing(true),
@@ -374,6 +450,11 @@ export default function CollectionScreen() {
         onScroll={onScroll}
         onRemoveItem={curated || sharedList ? undefined : removeItem}
         cardExtras={ownCardExtras ?? sharedCardExtras}
+        leadingPills={freePill}
+        ownViewMode={sharedList ? 'single' : undefined}
+        refreshControl={
+          sharedList ? <RefreshControl refreshing={pulling} onRefresh={() => void onPull()} progressViewOffset={insets.top} /> : undefined
+        }
         contentBottom={insets.bottom + spacing.xxxl}
         headerGap={0}
         replaceList={
@@ -417,7 +498,9 @@ export default function CollectionScreen() {
           onSubtitlePress={
             curatorHref
               ? () => router.push({ pathname: curatorHref.pathname, params: { id: curatorHref.id } })
-              : undefined
+              : sharedList && ownerProfile
+                ? () => router.push({ pathname: '/profile/[id]', params: { id: ownerProfile } })
+                : undefined
           }
           follow={
             collection.followable
@@ -464,6 +547,11 @@ export default function CollectionScreen() {
         />
 
         <Reanimated.View style={[styles.body, revealStyle]}>
+          {sharedList && showNote ? (
+            <Text style={styles.sharedNote}>
+              {`Det du reserverar syns för andra som listan är delad med, men inte för ${firstName(sharedList.ownerName)}.`}
+            </Text>
+          ) : null}
           {editing && isUserCollection ? (
             <View style={styles.editList}>
               <View style={styles.editHeader}>
@@ -546,6 +634,11 @@ const useStyles = makeStyles((t) => ({
   },
   empty: {
     gap: spacing.lg,
+  },
+  sharedNote: {
+    ...typography.label,
+    color: t.colors.textSecondary,
+    paddingHorizontal: spacing.screenMargin,
   },
   emptyText: {
     ...typography.body,

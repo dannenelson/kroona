@@ -70,6 +70,7 @@ import { EMPTY_FILTER_STATE } from '../../lib/productFilters';
 import { isFromPrice } from '../../lib/cardProduct';
 import { similarSelection } from '../../lib/similar';
 import { clickOffer } from '../../lib/db/clicks';
+import WishlistProductRow from '../../components/wishlist/WishlistProductRow';
 import type { Offer, Retailer } from '../../types/catalog';
 
 // Lokala layoutmått: hero 4:5 (referensen 390 × 500), liknande-kort 140 × 176.
@@ -98,7 +99,8 @@ const COLLAPSED_STOCK: Partial<Record<NonNullable<Offer['stock']>, string>> = {
 
 export default function ProductScreen() {
   // `b` = boundary-id för det kort man öppnade från (zoomen går från/till det).
-  const { id, b } = useLocalSearchParams<{ id: string; b?: string }>();
+  // `wishlist` = slug för den delade önskelista man kom från (brief 137): läget visas ovanför Köp hos.
+  const { id, b, wishlist } = useLocalSearchParams<{ id: string; b?: string; wishlist?: string }>();
   const router = useRouter();
   // "Så räknar vi" (brief 70): tryck på indexraden.
   const openIndexSheet = useOpenIndexSheet();
@@ -569,6 +571,18 @@ export default function ProductScreen() {
           <SectionTitle title="Hållbarhet" leadingIcon="leaf" style={[styles.sectionTitle, styles.firstSectionTitle]} />
           <FactList facts={facts} />
 
+          {wishlist ? (
+            <View style={styles.wishlistRow}>
+              <WishlistProductRow
+                listSlug={wishlist}
+                productId={product.id}
+                productName={product.name}
+                thumbUri={product.thumbUrl ?? product.imageUrl}
+                unavailable={unavailable}
+              />
+            </View>
+          ) : null}
+
           {data.used.length > 0 && (
             <>
               <SectionTitle title="Finns begagnad hos" leadingIcon="recycle" style={styles.sectionTitle} />
@@ -759,6 +773,10 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.textSecondary,
   },
   // Säljs inte längre (brief 111): prisets storlek, vanlig vikt, dämpad.
+  // Raden från en delad önskelista (brief 137): samma avstånd som en sektionsrubrik.
+  wishlistRow: {
+    paddingTop: spacing.xxl,
+  },
   unavailablePrice: {
     ...typography.price,
     fontFamily: fonts.ui400,

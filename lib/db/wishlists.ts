@@ -7,7 +7,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../supabase';
 import { useUserDataUserId, userKeys } from './userHooks';
-import { ITEM_COLUMNS, wishesOf } from './userData';
+import { ITEM_COLUMNS, productSlugsByUuid, productUuid, wishesOf } from './userData';
 import type { Wish } from '../../types/catalog';
 
 function must<T>(result: { data: T; error: { message: string } | null }): T {
@@ -257,4 +257,80 @@ export async function fetchPublicWishlist(token: string): Promise<PublicWishlist
       note: i.note,
     })),
   };
+}
+
+// ---------------------------------------------------------------------------
+// Mottagaren: läget per produkt och reservationer (§11d). Aldrig för ägaren:
+// wishlist_state ger ägaren ett tomt svar, och ägarens kod anropar den inte.
+// ---------------------------------------------------------------------------
+
+/** Läget för en produkt i en delad lista: antal önskade, reserverade och egna. */
+export type ItemState = { quantity: number; reservedTotal: number; reservedByMe: number };
+
+export async function fetchWishlistState(uuid: string): Promise<Map<string, ItemState>> {
+  const [rows, slugs] = await Promise.all([
+    supabase.rpc('wishlist_state', { p_collection: uuid }),
+    productSlugsByUuid(),
+  ]);
+  const data = must(rows) as { product_id: string; quantity: number; reserved_total: number; reserved_by_me: number }[];
+  return new Map(
+    data.flatMap((r) => {
+      const slug = slugs.get(r.product_id);
+      return slug ? [[slug, { quantity: r.quantity, reservedTotal: r.reserved_total, reservedByMe: r.reserved_by_me }] as const] : [];
+    }),
+  );
+}
+
+const NO_STATE = new Map<string, ItemState>();
+
+/** Läget per produkt i en delad lista (mottagaren). Tom karta tills det finns. */
+export function useWishlistState(uuid: string | undefined) {
+  const userId = useUserDataUserId();
+  const query = useQuery({
+    queryKey: wishlistKeys.state(userId, uuid ?? ''),
+    queryFn: () => fetchWishlistState(uuid!),
+    enabled: !!userId && !!uuid,
+  });
+  return { ...query, states: query.data ?? NO_STATE };
+}
+
+/** Ledig: produkten säljs och alla är inte reserverade. */
+export const isFree = (s: ItemState | undefined) => !!s && s.reservedTotal < s.quantity;
+
+export type ReserveResult = 'ok' | 'taken' | 'unavailable' | 'denied';
+
+/** Reserverar `quantity` (ersätter den egna reservationen, brief 136). */
+export async function reserve(uuid: string, productSlug: string, quantity: number): Promise<ReserveResult> {
+  const productId = await productUuid(productSlug);
+  if (!productId) return 'denied';
+  return must(
+    await supabase.rpc('wishlist_reserve', { p_collection: uuid, p_product: productId, p_quantity: quantity }),
+  ) as ReserveResult;
+}
+
+export async function unreserve(uuid: string, productSlug: string): Promise<void> {
+  const productId = await productUuid(productSlug);
+  if (!productId) return;
+  must(await supabase.rpc('wishlist_unreserve', { p_collection: uuid, p_product: productId }));
+}
+
+/** Läser om läget (efter en reservation eller när skärmen får fokus). */
+export function useRefreshState() {
+  const queryClient = useQueryClient();
+  const userId = useUserDataUserId();
+  return (uuid: string) => queryClient.invalidateQueries({ queryKey: wishlistKeys.state(userId, uuid) });
+}
+
+/** Ägarens publika profil (slug), för heroraden "Önskelista av <namn>". Null om den är privat. */
+export function useOwnerProfileSlug(ownerId: string | undefined) {
+  return useQuery({
+    queryKey: ['ownerProfile', ownerId],
+    queryFn: async () => {
+      const row = must(
+        await supabase.from('profiles').select('slug').eq('id', ownerId!).eq('is_public', true).maybeSingle(),
+      ) as { slug: string | null } | null;
+      return row?.slug ?? null;
+    },
+    enabled: !!ownerId,
+  }).data ?? null;
 }

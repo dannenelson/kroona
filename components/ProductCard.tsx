@@ -67,6 +67,8 @@ type Props = {
   extraMenuItems?: ContextMenuItem[];
   /** Nedtonad bild (brief 137: reserverad i en delad önskelista). */
   dimImage?: boolean;
+  /** Delad önskelista (brief 137): listans slug till Produktdetalj, som visar läget där. */
+  wishlist?: string;
 };
 
 
@@ -107,6 +109,7 @@ function ProductCard({
   footer,
   extraMenuItems,
   dimImage = false,
+  wishlist,
 }: Props) {
   const styles = useStyles();
   // Spara (brief 41): "Spara" = snabbspar till Sparade produkter ("Sparad" när
@@ -132,7 +135,7 @@ function ProductCard({
     (() => {
       // Originalet börjar hämtas direkt; heron visar tumnageln tills det finns (brief 97).
       prefetchImages([fullImageUrl]);
-      router.push({ pathname: '/product/[id]', params: { id, b: boundaryId } });
+      router.push({ pathname: '/product/[id]', params: wishlist ? { id, b: boundaryId, wishlist } : { id, b: boundaryId } });
     });
   // L-kortet (en kolumn, nära full bredd) visar originalet; övriga tumnageln (brief 97).
   const shownUrl = size === 'L' ? (fullImageUrl ?? imageUrl) : imageUrl;
