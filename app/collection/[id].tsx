@@ -52,6 +52,8 @@ import type { IconName } from '../../components/Icon';
 import { isShared, useWishlistSharing } from '../../lib/db/wishlists';
 import { makeShareWishlistStep } from '../../components/wishlist/ShareWishlistStep';
 import { useSheet } from '../../components/Sheet';
+import { WISH_TEXT, formatWish, makeWishStep } from '../../components/wishlist/WishStep';
+import type { CardExtras } from '../../components/ProductList';
 
 /** Det skärmen visar, oavsett om samlingen är kuraterad, egen eller "Sparade produkter". */
 type CollectionView = {
@@ -220,6 +222,28 @@ export default function CollectionScreen() {
       badge: 'remove',
     });
   };
+  // Egen önskelista (brief 137, §11b): önskemålen under priset, "Välj storlek"
+  // när produkten har flera storlekar och ingen är vald, och Önskemål i menyn.
+  const ownWishlist = userCollection?.kind === 'wishlist' ? userCollection : undefined;
+  const ownCardExtras = useMemo<CardExtras | undefined>(() => {
+    if (!ownWishlist) return undefined;
+    const openWish = (productId: string) => {
+      const p = products.find((x) => x.id === productId);
+      sheet.open(makeWishStep(ownWishlist, productId, p?.name ?? ''));
+    };
+    return {
+      wish: (item) => {
+        const w = ownWishlist.wishes?.[item.id];
+        const p = products.find((x) => x.id === item.id);
+        const needsSize = !item.unavailable && !w?.variantId && (p?.sizes?.length ?? 0) > 1;
+        return {
+          text: formatWish(w),
+          action: needsSize ? { label: WISH_TEXT.chooseSize, onPress: () => openWish(item.id) } : undefined,
+        };
+      },
+      menuItems: (item) => [{ label: WISH_TEXT.title, icon: 'gift', onPress: () => openWish(item.id) }],
+    };
+  }, [ownWishlist, products, sheet]);
   const coverImages = curated
     ? (curatedFirstPage.items ?? []).slice(0, 4).map((p) => p.imageUrl)
     : products.slice(0, 4).map((p) => p.thumbUrl ?? p.imageUrl);
@@ -324,6 +348,7 @@ export default function CollectionScreen() {
         transitionAware
         onScroll={onScroll}
         onRemoveItem={curated ? undefined : removeItem}
+        cardExtras={ownCardExtras}
         contentBottom={insets.bottom + spacing.xxxl}
         headerGap={0}
         replaceList={

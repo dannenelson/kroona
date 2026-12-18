@@ -9,7 +9,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useQueryClient } from '@tanstack/react-query';
-import type { UserCollection } from '../types/catalog';
+import type { UserCollection, Wish } from '../types/catalog';
 import {
   addCollectionItem,
   createOwnCollection,
@@ -17,6 +17,7 @@ import {
   fetchOwnCollections,
   newCollectionSlug,
   removeCollectionItem,
+  setCollectionItemWish,
   updateOwnCollection,
 } from '../lib/db/userData';
 import { userKeys, useUserMutation, useUserQuery } from '../lib/db/userHooks';
@@ -51,6 +52,8 @@ type UserCollectionsContextValue = {
   updateCollection: (collectionId: string, changes: Changes) => void;
   /** Tar bort en egen samling helt (produkterna finns kvar i katalogen). */
   deleteCollection: (collectionId: string) => void;
+  /** Sätter önskemålen på en produkt i en egen önskelista (brief 137). */
+  setWish: (collectionId: string, productId: string, wish: Wish) => void;
   /** Senast öppnade egna samling, om den finns kvar (brief 43). */
   lastOpenedCollection: UserCollection | undefined;
   /** Tidpunkt (ms) då den senast öppnades; 0 om den öppnades innan tiden sparades. */
@@ -139,6 +142,20 @@ export function UserCollectionsProvider({ children }: { children: React.ReactNod
     },
   });
 
+  const DEFAULT_WISH: Wish = { variantId: null, size: null, quantity: 1, note: null };
+  const withWish = (c: UserCollection, productId: string, wish: Wish): UserCollection => {
+    const wishes = { ...c.wishes };
+    if (!wish.variantId && wish.quantity === 1 && !wish.note) delete wishes[productId];
+    else wishes[productId] = wish;
+    return { ...c, wishes };
+  };
+  const wish = useUserMutation(userKeys.collections, userId, NONE, {
+    run: (uid, v: { collectionId: string; productId: string; wish: Wish; before: Wish }) =>
+      setCollectionItemWish(uid, v.collectionId, v.productId, v.wish),
+    apply: (list, v) => mapOne(list, v.collectionId, (c) => withWish(c, v.productId, v.wish)),
+    revert: (list, v) => mapOne(list, v.collectionId, (c) => withWish(c, v.productId, v.before)),
+  });
+
   const getUserCollection = (id: string) => collections.find((c) => c.id === id);
   // Åtgärderna läser det senaste läget ur cachen, inte renderingens: "Ny
   // samling" skapar listan och lägger direkt till produkten i samma tryck.
@@ -188,6 +205,12 @@ export function UserCollectionsProvider({ children }: { children: React.ReactNod
     remove({ collection: list[index], index });
   };
 
+  const setWish = (collectionId: string, productId: string, next: Wish) => {
+    const c = latestOne(collectionId);
+    if (!c || c.kind !== 'wishlist' || !c.productIds.includes(productId)) return;
+    wish({ collectionId, productId, wish: next, before: c.wishes?.[productId] ?? DEFAULT_WISH });
+  };
+
   const markCollectionOpened = useCallback((collectionId: string) => {
     const at = Date.now();
     setLastOpenedId(collectionId);
@@ -208,6 +231,7 @@ export function UserCollectionsProvider({ children }: { children: React.ReactNod
         removeProductFromCollection,
         updateCollection,
         deleteCollection,
+        setWish,
         lastOpenedCollection: lastOpenedId ? collections.find((c) => c.id === lastOpenedId) : undefined,
         lastOpenedAt,
         markCollectionOpened,

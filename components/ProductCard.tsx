@@ -1,4 +1,4 @@
-import { memo, useId, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { memo, useId, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { useRouter } from 'expo-router';
 import Transition from 'react-native-screen-transitions';
 import { PRODUCT_BOUNDARY_GROUP } from './product/productTransition';
@@ -59,6 +59,14 @@ type Props = {
   unavailable?: boolean;
   /** Ta bort ur den egna listan (menyvalet för kort som inte längre säljs). */
   onRemove?: () => void;
+  /** Önskemålen under priset (brief 137, se ProductCardText). */
+  wish?: { text?: string; action?: { label: string; onPress: () => void } };
+  /** Under textblocket (brief 137): läget per produkt i en delad önskelista. */
+  footer?: ReactNode;
+  /** Extra val först i menyn (brief 137: Önskemål). */
+  extraMenuItems?: ContextMenuItem[];
+  /** Nedtonad bild (brief 137: reserverad i en delad önskelista). */
+  dimImage?: boolean;
 };
 
 
@@ -95,6 +103,10 @@ function ProductCard({
   saveButton = false,
   unavailable = false,
   onRemove,
+  wish,
+  footer,
+  extraMenuItems,
+  dimImage = false,
 }: Props) {
   const styles = useStyles();
   // Spara (brief 41): "Spara" = snabbspar till Sparade produkter ("Sparad" när
@@ -151,6 +163,7 @@ function ProductCard({
   const menuItems: ContextMenuItem[] = unavailable
     ? [...(onRemove ? [{ label: 'Ta bort ur listan', icon: 'trash' as const, onPress: onRemove }] : []), showSimilar]
     : [
+    ...(extraMenuItems ?? []),
     { label: save.inSavedProducts ? 'Sparad' : 'Spara', icon: 'bookmark', filled: save.inSavedProducts, onPress: save.quickSave },
     { label: 'Spara i …', icon: 'folder-add', onPress: save.openSheet },
     ...(followItem ? [followItem] : []),
@@ -225,7 +238,7 @@ function ProductCard({
         imageHidden && styles.hidden,
       ])}
     >
-      <ProductImage uri={shownUrl} style={[styles.image, unavailable && styles.unavailableImage]} recyclingKey={id} />
+      <ProductImage uri={shownUrl} style={[styles.image, (unavailable || dimImage) && styles.unavailableImage]} recyclingKey={id} />
       {renderBadge()}
     </View>
   );
@@ -285,8 +298,10 @@ function ProductCard({
               size={isLarge ? 'L' : 'M'}
               showSave={saveButton}
               unavailable={unavailable}
+              wish={wish}
             />
           )}
+          {!isSmall && footer ? footer : null}
         </Animated.View>
       </Pressable>
   );

@@ -10,8 +10,8 @@
 // högst två rader, sedan ellipsis.
 // Avstånd (brief 62): märke/namn/pris `productCard.textGap`, betyg `spacing.xs`.
 import { useRef, useState } from 'react';
-import { Text, View, type TextStyle } from 'react-native';
-import { makeStyles, useTheme, typography, fonts, spacing, productCard } from '../theme';
+import { Pressable, Text, View, type TextStyle } from 'react-native';
+import { makeStyles, useTheme, typography, fonts, spacing, productCard, motion } from '../theme';
 import { formatPrice, formatScore } from '../utils/format';
 import Icon from './Icon';
 import NameWithSave from './product/NameWithSave';
@@ -38,6 +38,10 @@ type Props = {
   showSave?: boolean;
   /** Säljs inte längre (brief 111): "Säljs inte längre" i stället för priset, ingen betygsrad. */
   unavailable?: boolean;
+  /** Önskemålen i en önskelista (brief 137, §11b): en rad under priset,
+   *  t.ex. "M · 2 st · helst den mörka", och/eller en tryckbar text först
+   *  ("Välj storlek", bara för ägaren). Följer kortets storlek. */
+  wish?: { text?: string; action?: { label: string; onPress: () => void } };
 };
 
 export const UNAVAILABLE_TEXT = 'Säljs inte längre';
@@ -56,6 +60,7 @@ export default function ProductCardText({
   size = 'M',
   showSave = false,
   unavailable = false,
+  wish,
 }: Props) {
   const { colors } = useTheme();
   const styles = useStyles();
@@ -106,6 +111,25 @@ export default function ProductCardText({
         </View>
         )}
       </View>
+      {wish && (wish.text || wish.action) ? (
+        <View style={styles.wishRow}>
+          {wish.action ? (
+            <Pressable
+              onPress={wish.action.onPress}
+              accessibilityRole="button"
+              hitSlop={spacing.sm}
+              style={({ pressed }) => pressed && styles.pressed}
+            >
+              <Text style={[styles.wishAction, sized.wish]}>{wish.action.label}</Text>
+            </Pressable>
+          ) : null}
+          {wish.text ? (
+            <Text style={[styles.wish, sized.wish]} numberOfLines={2}>
+              {wish.action ? `· ${wish.text}` : wish.text}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
       {/* Utan betyg och index (brief 71) ritas ingen betygsrad; inte heller när
           produkten inte längre säljs (brief 111). */}
       {!unavailable && (rating !== undefined || sustainabilityScore !== undefined) && (
@@ -166,11 +190,13 @@ const TEXT_SIZES = {
     name: { fontSize: typography.productName.fontSize, lineHeight: typography.productName.lineHeight },
     price: { fontSize: typography.body.fontSize, lineHeight: typography.body.lineHeight },
     currency: { fontSize: typography.micro.fontSize },
+    wish: { fontSize: typography.caption.fontSize, lineHeight: typography.caption.lineHeight },
   },
   L: {
     name: { fontSize: typography.productNameLarge.fontSize, lineHeight: typography.productNameLarge.lineHeight },
     price: { fontSize: typography.headline.fontSize, lineHeight: typography.headline.lineHeight },
     currency: { fontSize: typography.caption.fontSize },
+    wish: { fontSize: typography.label.fontSize, lineHeight: typography.label.lineHeight },
   },
 } as const;
 
@@ -216,6 +242,27 @@ const useStyles = makeStyles((t) => ({
     ...typography.caption,
     color: t.colors.textTertiary,
     textDecorationLine: 'line-through',
+  },
+  // Önskemålen (brief 137): dämpad text, den tryckbara texten i primärfärg.
+  wishRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'baseline',
+    columnGap: spacing.xs,
+  },
+  wish: {
+    ...typography.caption,
+    color: t.colors.textSecondary,
+    flexShrink: 1,
+  },
+  wishAction: {
+    ...typography.caption,
+    fontFamily: fonts.ui500,
+    color: t.colors.textPrimary,
+    textDecorationLine: 'underline',
+  },
+  pressed: {
+    opacity: motion.pressedTextOpacity,
   },
   ratings: {
     flexDirection: 'row',

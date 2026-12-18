@@ -13,7 +13,7 @@
 //   områdets slug (area-…) → ('area', areas.id)
 //   personens slug (p-…) → ('person', profiles.id)
 import { supabase } from '../supabase';
-import type { UserCollection } from '../../types/catalog';
+import type { UserCollection, Wish } from '../../types/catalog';
 
 /** Texten i snackbaren när en ändring inte kunde sparas (rullas då tillbaka). */
 export const SAVE_FAILED_TEXT = 'Det gick inte att spara. Kontrollera uppkopplingen.';
@@ -48,6 +48,16 @@ export function reportUserDataError(error: unknown) {
 // ---------------------------------------------------------------------------
 
 let productIndex: Promise<Map<string, string>> | null = null;
+
+/** Produktens uuid (brief 137: önskemål och delade listor), eller undefined. */
+export async function productUuid(slug: string): Promise<string | undefined> {
+  return (await productIds()).get(slug);
+}
+
+/** Produktens uuid → slug (brief 137: svaren från wishlist_state). */
+export async function productSlugsByUuid(): Promise<Map<string, string>> {
+  return new Map([...(await productIds())].map(([slug, id]) => [id, slug]));
+}
 
 /** Produktens slug → uuid. */
 function productIds(): Promise<Map<string, string>> {
@@ -142,15 +152,36 @@ type OwnCollectionRow = {
   kind: UserCollection['kind'];
   visibility: UserCollection['visibility'];
   created_at: string;
-  items: { position: number; added_at: string; product: { slug: string } | null }[];
+  items: {
+    position: number;
+    added_at: string;
+    variant_id: string | null;
+    quantity: number;
+    note: string | null;
+    variant: { size: string | null } | null;
+    product: { slug: string } | null;
+  }[];
 };
+
+/** Önskemålen på raderna (brief 137); rader utan önskemål hoppas över. */
+export function wishesOf(items: OwnCollectionRow['items']): Record<string, Wish> | undefined {
+  const entries = items.flatMap((i) =>
+    i.product && (i.variant_id || i.quantity !== 1 || i.note)
+      ? [[i.product.slug, { variantId: i.variant_id, size: i.variant?.size ?? null, quantity: i.quantity, note: i.note }] as const]
+      : [],
+  );
+  return entries.length ? Object.fromEntries(entries) : undefined;
+}
+
+/** Kolumnerna för en rad med önskemål (brief 137). */
+export const ITEM_COLUMNS = 'position, added_at, variant_id, quantity, note, variant:variants(size), product:products(slug)';
 
 /** Användarens egna listor i skapad ordning, med produkterna i sin ordning. */
 export async function fetchOwnCollections(userId: string): Promise<UserCollection[]> {
   const rows = must(
     await supabase
       .from('collections')
-      .select('id, slug, name, kind, visibility, created_at, items:collection_items(position, added_at, product:products(slug))')
+      .select(`id, slug, name, kind, visibility, created_at, items:collection_items(${ITEM_COLUMNS})`)
       .eq('owner_user_id', userId)
       .order('created_at'),
   ) as unknown as OwnCollectionRow[];
@@ -163,6 +194,7 @@ export async function fetchOwnCollections(userId: string): Promise<UserCollectio
     productIds: [...r.items]
       .sort((a, b) => a.position - b.position || a.added_at.localeCompare(b.added_at))
       .flatMap((i) => (i.product ? [i.product.slug] : [])),
+    ...(r.kind === 'wishlist' ? { wishes: wishesOf(r.items) } : null),
   }));
 }
 
@@ -228,6 +260,20 @@ export async function addCollectionItem(userId: string, slug: string, productSlu
     await supabase
       .from('collection_items')
       .upsert({ collection_id: collectionId, product_id: productId, position }, { onConflict: 'collection_id,product_id', ignoreDuplicates: true }),
+  );
+}
+
+/** Sätter önskemålen på en rad i en egen önskelista (brief 137, §11b). */
+export async function setCollectionItemWish(userId: string, slug: string, productSlug: string, wish: Wish): Promise<void> {
+  const [collectionId, ids] = await Promise.all([collectionUuid(userId, slug), productIds()]);
+  const productId = ids.get(productSlug);
+  if (!collectionId || !productId) throw new Error('Listan eller produkten finns inte');
+  must(
+    await supabase
+      .from('collection_items')
+      .update({ variant_id: wish.variantId, quantity: wish.quantity, note: wish.note })
+      .eq('collection_id', collectionId)
+      .eq('product_id', productId),
   );
 }
 

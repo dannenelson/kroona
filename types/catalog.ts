@@ -192,6 +192,21 @@ export interface UserCollection {
   productIds: string[];
   /** ISO-tid. */
   createdAt: string;
+  /** Önskemål per produkt (önskelistor, brief 137, §11b), nyckel = produktens slug.
+   *  Saknas för produkter utan önskemål. */
+  wishes?: Record<string, Wish>;
+}
+
+/** Ägarens önskemål på en rad i en önskelista (brief 137, §11b). */
+export interface Wish {
+  /** Vald variant (storlek), eller null = valfri. */
+  variantId: string | null;
+  /** Storleken på den valda varianten, för visning. */
+  size: string | null;
+  /** Antal, 1–10. */
+  quantity: number;
+  /** Anteckning, högst 140 tecken. */
+  note: string | null;
 }
 
 /** En person man kan följa (brief 37). Fas 0: dummydata, inga konton. */

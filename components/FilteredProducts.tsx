@@ -10,7 +10,7 @@ import { Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { makeStyles, typography, spacing, filterList } from '../theme';
 import FilterRow from './FilterRow';
 import ResultBar from './ResultBar';
-import ProductList from './ProductList';
+import ProductList, { type CardExtras } from './ProductList';
 import Button from './Button';
 import { LoadError, ProductGridPlaceholder } from './LoadState';
 import { useFilterSheet } from './FilterSheet';
@@ -35,6 +35,12 @@ type Props = {
   transitionAware?: boolean;
   /** Egen lista (brief 111): "Ta bort ur listan" på kort som inte längre säljs. */
   onRemoveItem?: (id: string) => void;
+  /** Tillägg per kort (önskelistor, brief 137). */
+  cardExtras?: CardExtras;
+  /** Pillar först i filterraden (brief 137: Ledig). */
+  leadingPills?: ComponentProps<typeof FilterRow>['leadingPills'];
+  /** Pull-to-refresh (brief 137: delad önskelista). */
+  refreshControl?: ComponentProps<typeof ProductList>['refreshControl'];
   style?: StyleProp<ViewStyle>;
 };
 
@@ -48,6 +54,9 @@ export default function FilteredProducts({
   contentBottom = 0,
   transitionAware = false,
   onRemoveItem,
+  cardExtras,
+  leadingPills,
+  refreshControl,
   style,
 }: Props) {
   const styles = useStyles();
@@ -59,7 +68,7 @@ export default function FilteredProducts({
       {header}
       {replaceList ?? (
         <View style={{ marginTop: header ? headerGap : 0 }}>
-          <FilterRow filters={filters} onOpenFilter={() => openFilterSheet(filters)} />
+          <FilterRow filters={filters} onOpenFilter={() => openFilterSheet(filters)} leadingPills={leadingPills} />
           <ResultBar
             count={filters.total}
             loading={filters.refreshing}
@@ -105,6 +114,8 @@ export default function FilteredProducts({
       contentBottom={contentBottom}
       transitionAware={transitionAware}
       onRemoveItem={onRemoveItem}
+      cardExtras={cardExtras}
+      refreshControl={refreshControl}
       style={style}
     />
   );

@@ -1,0 +1,163 @@
+// Önskemål per rad (brief 137, wireframes.md §11b): ägarens önskemål på en
+// produkt i den egna önskelistan. Storlek (pillar ur produktens varianter, bara
+// när det finns fler än en, "Valfri" förvald), Antal (stegare 1–10) och
+// Anteckning (högst 140 tecken). Spara skriver till collection_items.
+import { useState } from 'react';
+import { ScrollView, Text, TextInput, View } from 'react-native';
+import { useQuery } from '@tanstack/react-query';
+import { makeStyles, typography, spacing, wishlist as wishlistTokens } from '../../theme';
+import { SheetContent, useSheet, type SheetStep } from '../Sheet';
+import Button from '../Button';
+import Pill from '../Pill';
+import QuantityStepper from './QuantityStepper';
+import { useFieldStyles } from '../fieldStyles';
+import { useUserCollections } from '../../context/UserCollectionsContext';
+import { productUuid } from '../../lib/db/userData';
+import { supabase } from '../../lib/supabase';
+import type { UserCollection, Wish } from '../../types/catalog';
+
+export const WISH_TEXT = {
+  title: 'Önskemål',
+  size: 'Storlek',
+  any: 'Valfri',
+  quantity: 'Antal',
+  note: 'Anteckning',
+  notePlaceholder: 'T.ex. helst den mörka',
+  save: 'Spara',
+  /** Kortets tryckbara text när produkten har flera storlekar och ingen är vald (bara ägaren). */
+  chooseSize: 'Välj storlek',
+};
+
+const DEFAULT_WISH: Wish = { variantId: null, size: null, quantity: 1, note: null };
+
+/** Önskemålen som en rad på kortet: "M · 2 st · helst den mörka". Tomma värden visas inte. */
+export function formatWish(wish: Wish | undefined): string | undefined {
+  if (!wish) return undefined;
+  const parts = [wish.size, wish.quantity > 1 ? `${wish.quantity} st` : null, wish.note].filter(Boolean);
+  return parts.length ? parts.join(' · ') : undefined;
+}
+
+export function makeWishStep(collection: UserCollection, productId: string, productName: string): SheetStep {
+  return {
+    title: WISH_TEXT.title,
+    render: () => <WishForm collection={collection} productId={productId} productName={productName} />,
+  };
+}
+
+type SizeOption = { variantId: string; size: string };
+
+/** Produktens storlekar (en variant per storlek), i storleksordning. */
+async function fetchSizes(productSlug: string): Promise<SizeOption[]> {
+  const id = await productUuid(productSlug);
+  if (!id) return [];
+  const { data, error } = await supabase
+    .from('variants')
+    .select('id, size, size_sort')
+    .eq('product_id', id)
+    .not('size', 'is', null)
+    .order('size_sort', { nullsFirst: false })
+    .order('size');
+  if (error) throw new Error(error.message);
+  const seen = new Set<string>();
+  return (data as { id: string; size: string }[]).flatMap((v) => {
+    if (seen.has(v.size)) return [];
+    seen.add(v.size);
+    return [{ variantId: v.id, size: v.size }];
+  });
+}
+
+function WishForm({ collection, productId, productName }: { collection: UserCollection; productId: string; productName: string }) {
+  const styles = useStyles();
+  const fields = useFieldStyles();
+  const sheet = useSheet();
+  const { setWish, getUserCollection } = useUserCollections();
+  const current = getUserCollection(collection.id)?.wishes?.[productId] ?? DEFAULT_WISH;
+  const sizes = useQuery({ queryKey: ['variantSizes', productId], queryFn: () => fetchSizes(productId) });
+  const [variantId, setVariantId] = useState<string | null>(current.variantId);
+  const [quantity, setQuantity] = useState(current.quantity);
+  const [note, setNote] = useState(current.note ?? '');
+  const [focused, setFocused] = useState(false);
+  const options = sizes.data ?? [];
+
+  const save = () => {
+    const trimmed = note.trim();
+    setWish(collection.id, productId, {
+      variantId,
+      size: options.find((o) => o.variantId === variantId)?.size ?? (variantId === current.variantId ? current.size : null),
+      quantity,
+      note: trimmed ? trimmed : null,
+    });
+    sheet.close();
+  };
+
+  return (
+    <SheetContent footer={<Button onPress={save}>{WISH_TEXT.save}</Button>}>
+      <Text style={styles.product} numberOfLines={2}>
+        {productName}
+      </Text>
+      {options.length > 1 ? (
+        <View style={styles.group}>
+          <Text style={fields.label}>{WISH_TEXT.size}</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pills}>
+            <Pill size="filter" haptics="selection" selected={variantId === null} onPress={() => setVariantId(null)}>
+              {WISH_TEXT.any}
+            </Pill>
+            {options.map((o) => (
+              <Pill
+                key={o.variantId}
+                size="filter"
+                haptics="selection"
+                selected={variantId === o.variantId}
+                onPress={() => setVariantId(o.variantId)}
+              >
+                {o.size}
+              </Pill>
+            ))}
+          </ScrollView>
+        </View>
+      ) : null}
+      <View style={styles.group}>
+        <Text style={fields.label}>{WISH_TEXT.quantity}</Text>
+        <QuantityStepper value={quantity} max={wishlistTokens.quantityMax} onChange={setQuantity} label={WISH_TEXT.quantity} />
+      </View>
+      <View style={styles.group}>
+        <Text style={fields.label} nativeID="wish-note-label">
+          {WISH_TEXT.note}
+        </Text>
+        <TextInput
+          value={note}
+          onChangeText={setNote}
+          maxLength={wishlistTokens.noteMax}
+          placeholder={WISH_TEXT.notePlaceholder}
+          placeholderTextColor={fields.placeholder.color}
+          returnKeyType="done"
+          onSubmitEditing={save}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          selectionColor={fields.input.color}
+          accessibilityLabelledBy="wish-note-label"
+          accessibilityLabel={WISH_TEXT.note}
+          style={[fields.input, focused && fields.inputFocused]}
+        />
+        <Text style={styles.count}>{`${note.trim().length}/${wishlistTokens.noteMax}`}</Text>
+      </View>
+    </SheetContent>
+  );
+}
+
+const useStyles = makeStyles((t) => ({
+  product: {
+    ...typography.body,
+    color: t.colors.textSecondary,
+  },
+  group: {},
+  pills: {
+    gap: spacing.sm,
+  },
+  count: {
+    ...typography.caption,
+    color: t.colors.textTertiary,
+    alignSelf: 'flex-end',
+    marginTop: spacing.xs,
+  },
+}));

@@ -29,10 +29,12 @@ export function FilterButton({ count, onPress }: { count: number; onPress: () =>
 type Props = {
   filters: ProductFilters;
   onOpenFilter: () => void;
+  /** Snabbval först, direkt efter Filter (brief 137: Ledig i en delad önskelista). Ligger utanför filtertillståndet. */
+  leadingPills?: { key: string; label: string; selected: boolean; onPress: () => void }[];
   style?: StyleProp<ViewStyle>;
 };
 
-export default function FilterRow({ filters, onOpenFilter, style }: Props) {
+export default function FilterRow({ filters, onOpenFilter, leadingPills = [], style }: Props) {
   const { state, setState, picks } = filters;
   // Butikernas namn till pillarna kommer från lib/db (brief 87).
   const retailers = useRetailers().data ?? [];
@@ -42,6 +44,11 @@ export default function FilterRow({ filters, onOpenFilter, style }: Props) {
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row} style={[styles.scroll, style]}>
       <FilterButton count={selected.length} onPress={onOpenFilter} />
+      {leadingPills.map((p) => (
+        <Pill key={p.key} size="filter" haptics="selection" selected={p.selected} onPress={p.onPress}>
+          {p.label}
+        </Pill>
+      ))}
       {extra.map((s) => (
         <Pill key={s.key} size="filter" haptics="selection" selected onPress={() => setState(s.remove(state))}>
           {s.label}

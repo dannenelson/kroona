@@ -44,6 +44,20 @@ import ProductCard from './ProductCard';
 import type { ViewMode } from '../hooks/useSessionViewMode';
 import { masonryRatio } from '../lib/followFeed';
 import type { CardItem } from '../lib/db/list';
+import type { ContextMenuItem } from './ProductContextMenu';
+
+/**
+ * Tillägg per kort i en önskelista (brief 137): önskemålen under priset, läget
+ * per produkt under textblocket, extra menyval och nedtonad bild. Skärmen
+ * bestämmer; kortet ritar bara.
+ */
+export type CardExtras = {
+  wish?: (item: CardItem) => { text?: string; action?: { label: string; onPress: () => void } } | undefined;
+  footer?: (item: CardItem) => ReactNode;
+  menuItems?: (item: CardItem) => ContextMenuItem[];
+  dimmed?: (item: CardItem) => boolean;
+};
+const ExtrasContext = createContext<CardExtras | undefined>(undefined);
 
 const AnimatedFlashList = Reanimated.createAnimatedComponent(FlashList<CardItem>);
 
@@ -115,6 +129,8 @@ type Props = {
   onRemoveItem?: (id: string) => void;
   /** Listan, för att skrolla till toppen vid tryck på aktiv flik (Följer, brief 126). */
   listRef?: Ref<FlashListRef<CardItem>>;
+  /** Tillägg per kort (önskelistor, brief 137). */
+  cardExtras?: CardExtras;
   style?: StyleProp<ViewStyle>;
 };
 
@@ -132,6 +148,7 @@ export default function ProductList({
   refreshControl,
   onRemoveItem,
   listRef,
+  cardExtras,
   style,
 }: Props) {
   const styles = useStyles();
@@ -151,6 +168,7 @@ export default function ProductList({
   return (
     <DimContext.Provider value={dim}>
       <RemoveContext.Provider value={onRemoveItem}>
+      <ExtrasContext.Provider value={cardExtras}>
       <AnimatedFlashList
         ref={listRef}
         // Samma lista i båda vyerna: FlashList byter layout (masonry/en kolumn)
@@ -182,7 +200,10 @@ export default function ProductList({
         onEndReachedThreshold={1}
         contentContainerStyle={styles.content}
         style={style}
+        // Korten ritas om när tilläggen ändras (t.ex. reservationsläget).
+        extraData={cardExtras}
       />
+      </ExtrasContext.Provider>
       </RemoveContext.Provider>
     </DimContext.Provider>
   );
@@ -193,19 +214,28 @@ const ListCard = memo(function ListCard({ item, single }: { item: CardItem; sing
   const styles = useStyles();
   const dim = useContext(DimContext);
   const remove = useContext(RemoveContext);
+  const extras = useContext(ExtrasContext);
   const onRemove = item.unavailable && remove ? () => remove(item.id) : undefined;
+  const extraProps = extras
+    ? {
+        wish: extras.wish?.(item),
+        footer: extras.footer?.(item),
+        extraMenuItems: extras.menuItems?.(item),
+        dimImage: extras.dimmed?.(item) ?? false,
+      }
+    : undefined;
   const dimStyle = useAnimatedStyle(() => ({ opacity: dim ? dim.value : 1 }));
   if (single) {
     return (
       <Reanimated.View style={[styles.cell, styles.singleCell, dimStyle]}>
-        <ProductCard {...item} size="L" aspectRatio={followFeed.singleRatio} saveButton onRemove={onRemove} />
+        <ProductCard {...item} size="L" aspectRatio={followFeed.singleRatio} saveButton onRemove={onRemove} {...extraProps} />
       </Reanimated.View>
     );
   }
   // Bilden får kolumnens bredd och höjden ur proportionen; FlashList mäter kortet.
   return (
     <Reanimated.View style={[styles.cell, styles.masonryCell, dimStyle]}>
-      <ProductCard {...item} aspectRatio={masonryRatio(item)} onRemove={onRemove} />
+      <ProductCard {...item} aspectRatio={masonryRatio(item)} onRemove={onRemove} {...extraProps} />
     </Reanimated.View>
   );
 });
