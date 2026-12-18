@@ -49,7 +49,7 @@ import Pill from '../../components/Pill';
 import IconButton from '../../components/IconButton';
 import type { Product } from '../../types/product';
 import type { IconName } from '../../components/Icon';
-import { isShared, useWishlistSharing } from '../../lib/db/wishlists';
+import { isShared, useSharedWishlists, useWishlistSharing } from '../../lib/db/wishlists';
 import { makeShareWishlistStep } from '../../components/wishlist/ShareWishlistStep';
 import { useSheet } from '../../components/Sheet';
 import { WISH_TEXT, formatWish, makeWishStep } from '../../components/wishlist/WishStep';
@@ -90,14 +90,18 @@ export default function CollectionScreen() {
   const { savedProductsInOrder: savedProducts, toggleSaved, isSaved } = useSavedProducts();
   const { getUserCollection, markCollectionOpened, removeProductFromCollection } = useUserCollections();
   const userCollection = getUserCollection(id);
+  // Delad önskelista hos mottagaren (brief 137, §11d): listan ur Delat med mig.
+  const sharedLists = useSharedWishlists();
+  const sharedList = userCollection ? undefined : sharedLists.lists.find((l) => l.slug === id);
   // Katalogdata från Supabase (brief 87). Egna samlingar slås upp via slug
   // (saknade hoppas över); kuraterade hämtas sida för sida ur listmotorn (brief 95).
   // Egen lista: även produkter som inte längre säljs (brief 111).
-  const userProducts = useProductsBySlugs(userCollection?.productIds ?? [], { includeUnavailable: true });
+  const userProducts = useProductsBySlugs(userCollection?.productIds ?? sharedList?.productIds ?? [], { includeUnavailable: true });
   const collectionsQuery = useCollections();
   const retailers = useRetailers().data ?? [];
   const people = usePeople().data ?? [];
-  const curated = id === ALL_SAVED_ID || userCollection ? undefined : collectionsQuery.data?.all.find((x) => x.id === id);
+  const curated =
+    id === ALL_SAVED_ID || userCollection || sharedList ? undefined : collectionsQuery.data?.all.find((x) => x.id === id);
   const selection = useMemo(() => ({ collection: id }), [id]);
   // Covern (mosaik) och menyns bild: första sidan utan filter.
   const curatedFirstPage = useProductList(selection, EMPTY_FILTER_STATE, 'recommended', !!curated);
@@ -159,6 +163,20 @@ export default function CollectionScreen() {
             : 'Produkter du lägger här visas i den här samlingen.',
       };
     }
+    if (sharedList) {
+      return {
+        id,
+        name: sharedList.name,
+        products: userProducts.products,
+        byline: `Önskelista av ${sharedList.ownerName}`,
+        bylineIcon: 'gift',
+        followable: false,
+        followers: 0,
+        byBrand: false,
+        emptyTitle: 'Önskelistan är tom',
+        emptyHint: '',
+      };
+    }
     const c = curated;
     if (!c) return undefined;
     // Kurator (brief 29, 37): Kroona, ett varumärke (→ Partnerdetalj) eller en person (→ profil).
@@ -187,7 +205,7 @@ export default function CollectionScreen() {
       emptyTitle: 'Samlingen är tom',
       emptyHint: '',
     };
-  }, [id, savedProducts, userCollection, userProducts.products, curated, retailers, people, sharing]);
+  }, [id, savedProducts, userCollection, sharedList, userProducts.products, curated, retailers, people, sharing]);
   const products = useMemo(() => collection?.products ?? [], [collection]);
   // Erbjudandena till Sparade produkter (samma fråga som SavedProductsContext, delad cache).
   const savedOffers = useProductsBySlugs(id === ALL_SAVED_ID ? savedProducts.map((p) => p.id) : []).offers;
@@ -197,8 +215,8 @@ export default function CollectionScreen() {
   const ownFilters = useProductFilters(products, {
     screen: 'collection',
     hideBrandAndStore: company,
-    // Sparade produkter och egna listor ligger i tilläggsordning.
-    ownList: id === ALL_SAVED_ID || !!userCollection,
+    // Sparade produkter, egna listor och delade önskelistor ligger i tilläggsordning.
+    ownList: id === ALL_SAVED_ID || !!userCollection || !!sharedList,
     offers: id === ALL_SAVED_ID ? savedOffers : userProducts.offers,
   });
   const curatedFilters = useListFilters(selection, { screen: 'collection', hideBrandAndStore: company }, !!curated);
@@ -244,6 +262,11 @@ export default function CollectionScreen() {
       menuItems: (item) => [{ label: WISH_TEXT.title, icon: 'gift', onPress: () => openWish(item.id) }],
     };
   }, [ownWishlist, products, sheet]);
+  // Delad önskelista (brief 137, §11b.2): ägarens önskemål under priset.
+  const sharedCardExtras = useMemo<CardExtras | undefined>(
+    () => (sharedList ? { wish: (item) => ({ text: formatWish(sharedList.wishes[item.id]) }) } : undefined),
+    [sharedList],
+  );
   const coverImages = curated
     ? (curatedFirstPage.items ?? []).slice(0, 4).map((p) => p.imageUrl)
     : products.slice(0, 4).map((p) => p.thumbUrl ?? p.imageUrl);
@@ -279,7 +302,8 @@ export default function CollectionScreen() {
   const back = () => router.back();
 
   // Kuraterad samling: väntar på samlingarna. Fel: text och Försök igen.
-  const waitingForCurated = id !== ALL_SAVED_ID && !userCollection && collectionsQuery.isLoading;
+  const waitingForCurated =
+    id !== ALL_SAVED_ID && !userCollection && !sharedList && (collectionsQuery.isLoading || sharedLists.isLoading);
   if (waitingForCurated) {
     return (
       <View style={styles.container}>
@@ -309,8 +333,9 @@ export default function CollectionScreen() {
   }
 
   // Egen lista: hämtas den första gången visas platshållare, inte "tom" (kuraterade: listan själv).
-  const productsLoading = !curated && !!userCollection && userProducts.isLoading;
-  const productsError = !curated && !!userCollection && userProducts.isError && !userProducts.data;
+  const ownOrShared = !!userCollection || !!sharedList;
+  const productsLoading = !curated && ownOrShared && userProducts.isLoading;
+  const productsError = !curated && ownOrShared && userProducts.isError && !userProducts.data;
   const isEmpty = curated ? filters.baseTotal === 0 : products.length === 0;
   const followed = isFollowed(collection.id);
   const { curatorHref } = collection;
@@ -347,8 +372,8 @@ export default function CollectionScreen() {
         filters={filters}
         transitionAware
         onScroll={onScroll}
-        onRemoveItem={curated ? undefined : removeItem}
-        cardExtras={ownCardExtras}
+        onRemoveItem={curated || sharedList ? undefined : removeItem}
+        cardExtras={ownCardExtras ?? sharedCardExtras}
         contentBottom={insets.bottom + spacing.xxxl}
         headerGap={0}
         replaceList={

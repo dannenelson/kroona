@@ -11,6 +11,8 @@ export const REQUIRE_ACCOUNT_TEXT = {
   list: 'Du behöver ett konto för att skapa samlingar och önskelistor.',
   person: 'Du behöver ett konto för att följa personer.',
   avatar: 'Du behöver ett konto för att ha en profilbild.',
+  /** Delad önskelista (brief 137, §11c.3). */
+  wishlist: 'Du behöver ett konto för att reservera.',
 };
 
 /**

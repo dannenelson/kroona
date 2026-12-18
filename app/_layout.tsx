@@ -35,6 +35,7 @@ import { queryClient } from '../lib/db/hooks';
 import { SnackbarProvider } from '../components/Snackbar';
 import SystemAppearance from '../components/SystemAppearance';
 import UserDataErrors from '../components/UserDataErrors';
+import PendingWishlistJoin from '../components/wishlist/PendingWishlistJoin';
 import { removeObsoleteKeys } from '../lib/localData';
 import { SheetProvider } from '../components/Sheet';
 import ProfilePanelHost from '../components/profile/ProfilePanel';
@@ -106,6 +107,8 @@ function AppShell() {
           <SnackbarProvider>
           {/* Snackbar när en ändring i sparat, listor eller följningar inte sparades (brief 88). */}
           <UserDataErrors />
+          {/* En delad önskelista som väntade på en inloggning när appen stängdes (brief 137). */}
+          <PendingWishlistJoin />
           {/* Förankrad meny vid knappar (⋯, brief 70), ovanför skärmar och sheets. */}
           <AnchoredMenuProvider>
           {/* Helskärmslager för miniflöden (Sheet, brief 33). */}

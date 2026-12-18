@@ -42,6 +42,7 @@ import { useSheet } from '../../components/Sheet';
 import { useUserCollectionMenu } from '../../hooks/useUserCollectionMenu';
 import { makeCreateStepOfKind } from '../../components/saved/CreateCollectionStep';
 import { isShared, useWishlistSharing } from '../../lib/db/wishlists';
+import { getSavedListKind, onSavedListKind, setSavedListKind } from '../../lib/savedListKind';
 
 const TABS = ['Mina listor', 'Följer'] as const;
 /** Samlingar eller Önskelistor (brief 83), samma textsegment som typvalet i Skapa. */
@@ -50,8 +51,7 @@ const LIST_KINDS: { value: ListKind; label: string; text: string }[] = [
   { value: 'collection', label: 'Samlingar', text: 'Samlingar' },
   { value: 'wishlist', label: 'Önskelistor', text: 'Önskelistor' },
 ];
-// Valet hålls under sessionen (inte lagrat).
-let sessionListKind: ListKind = 'collection';
+
 type ViewMode = 'rows' | 'cards';
 const VIEW_MODES: { value: ViewMode; icon: IconName; label: string }[] = [
   { value: 'rows', icon: 'list', label: 'Rader' },
@@ -101,16 +101,23 @@ export default function SavedScreen() {
   const PRODUCTS = useProductsBySlugs(listSlugs, { includeUnavailable: true }).products;
   // A–Ö i svensk ordning vid visning (brief 42); Sparade produkter ligger fast först.
   // Segmentet Samlingar | Önskelistor (brief 83) väljer vilken lista som visas.
-  const [listKind, setListKindState] = useState<ListKind>(sessionListKind);
-  const setListKind = (k: ListKind) => {
-    sessionListKind = k;
-    setListKindState(k);
-  };
+  // Valet hålls under sessionen (lib/savedListKind.ts).
+  const [listKind, setListKindState] = useState<ListKind>(getSavedListKind);
+  const setListKind = (k: ListKind) => setSavedListKind(k);
   const items = useMemo(
     () => sortByName(userCollections, (c) => c.name).filter((c) => c.kind === listKind),
     [userCollections, listKind],
   );
   const [tab, setTab] = useState<(typeof TABS)[number]>('Mina listor');
+  // Sparat är redan monterat (flik): "Visa" (brief 137) byter till Mina listor › Önskelistor.
+  useEffect(
+    () =>
+      onSavedListKind((k) => {
+        setListKindState(k);
+        setTab('Mina listor');
+      }),
+    [],
+  );
   const [viewMode, setViewMode] = useViewMode();
   // "+" och tomläget öppnar Skapa med typen i segmentet förvald.
   // Egna listor kräver ett riktigt konto (brief 91): en gäst loggar in först,

@@ -7,6 +7,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../supabase';
 import { useUserDataUserId, userKeys } from './userHooks';
+import { ITEM_COLUMNS, wishesOf } from './userData';
+import type { Wish } from '../../types/catalog';
 
 function must<T>(result: { data: T; error: { message: string } | null }): T {
   if (result.error) throw new Error(result.error.message);
@@ -16,6 +18,8 @@ function must<T>(result: { data: T; error: { message: string } | null }): T {
 export const wishlistKeys = {
   sharing: (userId: string | null) => [...userKeys.all(userId), 'wishlistSharing'] as const,
   members: (userId: string | null, slug: string) => [...userKeys.all(userId), 'wishlistMembers', slug] as const,
+  shared: (userId: string | null) => [...userKeys.all(userId), 'sharedWishlists'] as const,
+  state: (userId: string | null, uuid: string) => [...userKeys.all(userId), 'wishlistState', uuid] as const,
 };
 
 // ---------------------------------------------------------------------------
@@ -110,4 +114,147 @@ export function useRefreshSharing() {
       queryClient.invalidateQueries({ queryKey: wishlistKeys.sharing(userId) }),
       slug ? queryClient.invalidateQueries({ queryKey: wishlistKeys.members(userId, slug) }) : null,
     ]);
+}
+
+// ---------------------------------------------------------------------------
+// Mottagaren
+// ---------------------------------------------------------------------------
+
+export type JoinStatus = 'joined' | 'already' | 'owner' | 'guest' | 'invalid';
+
+/** Går med i listan bakom länken (brief 136: wishlist_join). */
+export async function joinWishlist(token: string): Promise<{ status: JoinStatus; collectionId: string | null }> {
+  const data = must(await supabase.rpc('wishlist_join', { p_token: token })) as { status: JoinStatus; collection_id: string | null };
+  return { status: data.status, collectionId: data.collection_id };
+}
+
+/** Slug för en lista man kan läsa (egen eller delad), från databasens id. */
+export async function collectionSlug(uuid: string): Promise<string | null> {
+  const row = must(await supabase.from('collections').select('slug').eq('id', uuid).maybeSingle()) as { slug: string } | null;
+  return row?.slug ?? null;
+}
+
+/** En lista som någon delat med mig (Delat med mig, §11c.7). */
+export type SharedWishlist = {
+  /** Databasens id (funktionerna tar det). */
+  uuid: string;
+  /** Listans slug (routen /collection/<slug>). */
+  slug: string;
+  name: string;
+  ownerId: string;
+  ownerName: string;
+  ownerAvatarUrl: string | null;
+  /** Den aktiva länken, för mottagarens Dela (§11c.8). Null om ägaren slutat dela. */
+  token: string | null;
+  joinedAt: string;
+  /** Produkternas slugs i listans ordning. */
+  productIds: string[];
+  /** Ägarens önskemål per produkt (slug). */
+  wishes: Record<string, Wish>;
+};
+
+type SharedRow = {
+  collection_id: string;
+  name: string;
+  owner_id: string;
+  owner_name: string;
+  owner_avatar_url: string | null;
+  item_count: number;
+  token: string | null;
+  joined_at: string;
+};
+
+/** Listorna som delats med mig, senast tillagd först. */
+export async function fetchSharedWithMe(): Promise<SharedWishlist[]> {
+  const rows = must(await supabase.rpc('wishlists_shared_with_me')) as SharedRow[];
+  if (!rows.length) return [];
+  const lists = must(
+    await supabase
+      .from('collections')
+      .select(`id, slug, items:collection_items(${ITEM_COLUMNS})`)
+      .in(
+        'id',
+        rows.map((r) => r.collection_id),
+      ),
+  ) as unknown as { id: string; slug: string; items: Parameters<typeof wishesOf>[0] }[];
+  const byId = new Map(lists.map((l) => [l.id, l]));
+  return rows.flatMap((r) => {
+    const list = byId.get(r.collection_id);
+    if (!list) return [];
+    const items = [...list.items].sort((a, b) => a.position - b.position || a.added_at.localeCompare(b.added_at));
+    return [
+      {
+        uuid: r.collection_id,
+        slug: list.slug,
+        name: r.name,
+        ownerId: r.owner_id,
+        ownerName: r.owner_name,
+        ownerAvatarUrl: r.owner_avatar_url,
+        token: r.token,
+        joinedAt: r.joined_at,
+        productIds: items.flatMap((i) => (i.product ? [i.product.slug] : [])),
+        wishes: wishesOf(items) ?? {},
+      },
+    ];
+  });
+}
+
+const NO_SHARED: SharedWishlist[] = [];
+
+/** Listorna som delats med mig (tom lista för gäster och tills de finns). */
+export function useSharedWishlists() {
+  const userId = useUserDataUserId();
+  const query = useQuery({
+    queryKey: wishlistKeys.shared(userId),
+    queryFn: fetchSharedWithMe,
+    enabled: !!userId,
+  });
+  return { ...query, lists: query.data ?? NO_SHARED };
+}
+
+/** Läser om Delat med mig (efter att man gått med eller lämnat). */
+export function useRefreshShared() {
+  const queryClient = useQueryClient();
+  const userId = useUserDataUserId();
+  return () => queryClient.invalidateQueries({ queryKey: wishlistKeys.shared(userId) });
+}
+
+/** Lämnar listan: medlemskapet och de egna reservationerna tas bort. */
+export async function leaveWishlist(uuid: string): Promise<void> {
+  must(await supabase.rpc('wishlist_leave', { p_collection: uuid }));
+}
+
+// ---------------------------------------------------------------------------
+// Gästen och webben: listan bakom länken, utan reservationer
+// ---------------------------------------------------------------------------
+
+export type PublicWishlistItem = {
+  productId: string;
+  unavailable: boolean;
+  size: string | null;
+  quantity: number;
+  note: string | null;
+};
+
+export type PublicWishlist = { ownerName: string; name: string; items: PublicWishlistItem[] };
+
+/** Listan bakom länken (shared_wishlist), eller null för en okänd eller återkallad länk. */
+export async function fetchPublicWishlist(token: string): Promise<PublicWishlist | null> {
+  const data = must(await supabase.rpc('shared_wishlist', { p_token: token })) as {
+    owner_name: string;
+    name: string;
+    items: { slug: string; unavailable: boolean; size: string | null; quantity: number; note: string | null }[];
+  } | null;
+  if (!data) return null;
+  return {
+    ownerName: data.owner_name,
+    name: data.name,
+    items: data.items.map((i) => ({
+      productId: i.slug,
+      unavailable: i.unavailable,
+      size: i.size,
+      quantity: i.quantity,
+      note: i.note,
+    })),
+  };
 }
