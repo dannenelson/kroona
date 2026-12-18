@@ -1,5 +1,5 @@
 // Menyn för en egen samling (Fas 0, lokalt): Redigera (namn och synlighet, brief 75),
-// Redigera innehåll, Dela,
+// Redigera innehåll, Dela (önskelistor: Dela önskelista, brief 137),
 // Ta bort samling. Delas av Sparat (långt tryck och mer-knappen på raden) och
 // ⋯-menyn på Samlingsdetalj (brief 74), så att flödena bara finns på ett ställe.
 // Ta bort bekräftas med systemets dialogruta och följs av en snackbar.
@@ -9,6 +9,7 @@ import { useUserCollections } from '../context/UserCollectionsContext';
 import { useSheet } from '../components/Sheet';
 import { useSnackbar } from '../components/Snackbar';
 import { makeEditCollectionStep } from '../components/saved/EditCollectionStep';
+import { makeShareWishlistStep } from '../components/wishlist/ShareWishlistStep';
 import type { ContextMenuItem } from '../components/ProductContextMenu';
 import type { UserCollection } from '../types/catalog';
 
@@ -49,7 +50,15 @@ export function useUserCollectionMenu(): (c: UserCollection, options?: Options) 
       onPress:
         onEditContent ?? (() => router.push({ pathname: '/collection/[id]', params: { id: c.id, edit: '1' } })),
     },
-    { label: 'Dela', icon: 'share', onPress: () => snackbar.show({ icon: 'share', text: 'Delning kommer senare', thumbUri }) },
+    // Önskelistor delas (brief 137, §11a); för samlingar är Dela kvar som platshållare.
+    {
+      label: 'Dela',
+      icon: 'share',
+      onPress:
+        c.kind === 'wishlist'
+          ? () => sheet.open(makeShareWishlistStep(c))
+          : () => snackbar.show({ icon: 'share', text: 'Delning kommer senare', thumbUri }),
+    },
     {
       label: c.kind === 'wishlist' ? 'Ta bort önskelista' : 'Ta bort samling',
       icon: 'trash',

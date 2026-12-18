@@ -41,6 +41,7 @@ import UserCollectionCard from '../../components/saved/UserCollectionCard';
 import { useSheet } from '../../components/Sheet';
 import { useUserCollectionMenu } from '../../hooks/useUserCollectionMenu';
 import { makeCreateStepOfKind } from '../../components/saved/CreateCollectionStep';
+import { isShared, useWishlistSharing } from '../../lib/db/wishlists';
 
 const TABS = ['Mina listor', 'Följer'] as const;
 /** Samlingar eller Önskelistor (brief 83), samma textsegment som typvalet i Skapa. */
@@ -128,9 +129,13 @@ export default function SavedScreen() {
   const userCollectionMenu = useUserCollectionMenu();
   const collectionMenu = (c: UserCollection, thumb?: string) => userCollectionMenu(c, { thumbUri: thumb });
   // Önskelista: gåva och "Önskelista · N" i stället för lås och Privat (alltid privat, brief 75).
+  // Delad önskelista (brief 137, §11a.3): "Önskelista · N produkter · Delad".
+  const sharing = useWishlistSharing();
   const visibility = (c: UserCollection) => {
     const n = countLabel(c.productIds.filter((id) => PRODUCTS.some((p) => p.id === currentSlug(id))).length, 'produkt', 'produkter');
-    if (c.kind === 'wishlist') return { subtitle: `Önskelista · ${n}`, icon: 'gift' as IconName };
+    if (c.kind === 'wishlist') {
+      return { subtitle: `Önskelista · ${n}${isShared(sharing.get(c.id)) ? ' · Delad' : ''}`, icon: 'gift' as IconName };
+    }
     return {
       subtitle: `${c.visibility === 'public' ? 'Publik' : 'Privat'} · ${n}`,
       icon: (c.visibility === 'public' ? undefined : 'lock') as IconName | undefined,

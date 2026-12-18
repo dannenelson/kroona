@@ -79,6 +79,8 @@ export type SnackbarOptions = {
   subject?: string;
   /** Namnet som avslutar meningen (t.ex. samlingsnamnet): fetstil, kortas sist med ellipsis. */
   object?: string;
+  /** Text efter `object` (brief 137): "Länken till **<lista>** är kopierad". */
+  after?: string;
   /** Miniatyr (t.ex. produktbilden) till vänster. */
   thumbUri?: string;
   /** Märke på miniatyren (brief 71): plus när en produkt lades till, minus när den togs bort. Kräver `thumbUri`. */
@@ -239,7 +241,7 @@ export function SnackbarProvider({ children }: { children: ReactNode }) {
               <View
                 style={styles.textBlock}
                 accessible
-                accessibilityLabel={[current.subject, current.text, current.object].filter(Boolean).join(' ')}
+                accessibilityLabel={[current.subject, current.text, current.object, current.after].filter(Boolean).join(' ')}
               >
                 {current.subject ? (
                   <Text style={[styles.text, styles.name]} numberOfLines={1}>
@@ -249,6 +251,7 @@ export function SnackbarProvider({ children }: { children: ReactNode }) {
                 <Text style={styles.text} numberOfLines={2}>
                   {current.text}
                   {current.object ? <Text style={styles.name}>{` ${current.object}`}</Text> : null}
+                  {current.after ? ` ${current.after}` : null}
                 </Text>
               </View>
               {current.action ? (

@@ -49,6 +49,9 @@ import Pill from '../../components/Pill';
 import IconButton from '../../components/IconButton';
 import type { Product } from '../../types/product';
 import type { IconName } from '../../components/Icon';
+import { isShared, useWishlistSharing } from '../../lib/db/wishlists';
+import { makeShareWishlistStep } from '../../components/wishlist/ShareWishlistStep';
+import { useSheet } from '../../components/Sheet';
 
 /** Det skärmen visar, oavsett om samlingen är kuraterad, egen eller "Sparade produkter". */
 type CollectionView = {
@@ -104,6 +107,9 @@ export default function CollectionScreen() {
   const anchoredMenu = useAnchoredMenu();
   const followToggle = useFollowToggle();
   const userCollectionMenu = useUserCollectionMenu();
+  const sheet = useSheet();
+  // Egen önskelista (brief 137): delningsläget till heroraden. Aldrig något om reservationer.
+  const sharing = useWishlistSharing().get(id);
   useEffect(() => {
     if (isUserCollection) markCollectionOpened(id);
   }, [id, isUserCollection, markCollectionOpened]);
@@ -130,9 +136,12 @@ export default function CollectionScreen() {
         name: userCollection.name,
         products: userProducts.products,
         // Önskelista (brief 75): alltid privat, gåva i stället för lås.
+        // Delad (brief 137, §11a.3): "Önskelista av dig · delad med N".
         byline:
           userCollection.kind === 'wishlist'
-            ? 'Önskelista av dig'
+            ? isShared(sharing)
+              ? `Önskelista av dig · delad med ${sharing?.memberCount ?? 0}`
+              : 'Önskelista av dig'
             : userCollection.visibility === 'public'
               ? 'Publik samling av dig'
               : 'Privat samling av dig',
@@ -176,7 +185,7 @@ export default function CollectionScreen() {
       emptyTitle: 'Samlingen är tom',
       emptyHint: '',
     };
-  }, [id, savedProducts, userCollection, userProducts.products, curated, retailers, people]);
+  }, [id, savedProducts, userCollection, userProducts.products, curated, retailers, people, sharing]);
   const products = useMemo(() => collection?.products ?? [], [collection]);
   // Erbjudandena till Sparade produkter (samma fråga som SavedProductsContext, delad cache).
   const savedOffers = useProductsBySlugs(id === ALL_SAVED_ID ? savedProducts.map((p) => p.id) : []).offers;
@@ -371,18 +380,35 @@ export default function CollectionScreen() {
               : undefined
           }
           // Hitta fler (brief 127): egna samlingar och önskelistor med innehåll.
+          // Dela (brief 137, §11a): egna önskelistor, bredvid Hitta fler.
           action={
-            userCollection && products.length > 0 ? (
-              <Pill
-                variant="glass"
-                tone="photo"
-                size="filter"
-                icon="find"
-                accessibilityLabel={`Hitta fler produkter som ${collection.name}`}
-                onPress={() => router.push({ pathname: '/more-like/[id]', params: { id: collection.id } })}
-              >
-                Hitta fler
-              </Pill>
+            userCollection && (products.length > 0 || userCollection.kind === 'wishlist') ? (
+              <View style={styles.heroActions}>
+                {userCollection.kind === 'wishlist' ? (
+                  <Pill
+                    variant="glass"
+                    tone="photo"
+                    size="filter"
+                    icon="share"
+                    accessibilityLabel={`Dela ${collection.name}`}
+                    onPress={() => sheet.open(makeShareWishlistStep(userCollection))}
+                  >
+                    Dela
+                  </Pill>
+                ) : null}
+                {products.length > 0 ? (
+                  <Pill
+                    variant="glass"
+                    tone="photo"
+                    size="filter"
+                    icon="find"
+                    accessibilityLabel={`Hitta fler produkter som ${collection.name}`}
+                    onPress={() => router.push({ pathname: '/more-like/[id]', params: { id: collection.id } })}
+                  >
+                    Hitta fler
+                  </Pill>
+                ) : null}
+              </View>
             ) : undefined
           }
         />
@@ -482,6 +508,11 @@ const useStyles = makeStyles((t) => ({
     paddingTop: filterList.rowTop,
     gap: spacing.md,
     backgroundColor: t.colors.bg,
+  },
+  heroActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
   },
   editList: {
     paddingHorizontal: spacing.screenMargin,

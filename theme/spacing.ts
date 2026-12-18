@@ -338,3 +338,11 @@ export const tabHeader = {
 export const savedList = {
   tabsToSaved: spacing.xl,
 } as const;
+
+/** Delade önskelistor (brief 137, wireframes.md §11): mottagarnas avatar i
+ *  Hantera delning, gränserna för önskemål och stegaren. */
+export const wishlist = {
+  memberAvatar: 40,
+  quantityMax: 10,
+  noteMax: 140,
+} as const;

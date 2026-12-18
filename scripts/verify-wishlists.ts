@@ -35,6 +35,9 @@ export async function checkSharedWishlists({ pg, admin, report, newPermanent, gu
     return;
   }
   const count = async (sql: string, params: unknown[] = []) => Number((await pg.query(sql, params)).rows[0].n);
+  // Delningsläget för ägaren (brief 137). Innan migrationen är körd hoppas det över.
+  const hasSharing = (await pg.query(`select to_regprocedure('public.wishlist_sharing()') is not null as ok`)).rows[0].ok;
+  if (!hasSharing) console.log('⚠️  wishlist_sharing: INTE KONTROLLERAT (kör migrationen 20261219090000_wishlist_sharing_status)');
 
   // Seeden skapar länken direkt i wishlist_links med secret key (service role),
   // och token kommer från kolumnens standardvärde (brief 136, tillägg 2).
@@ -160,10 +163,24 @@ export async function checkSharedWishlists({ pg, admin, report, newPermanent, gu
         await call(o, 'wishlist_share_link', { p_collection: list }),
         await call(o, 'wishlist_reserve', { p_collection: list, p_product: p3, p_quantity: 1 }),
         await call(o, 'wishlists_shared_with_me'),
+        hasSharing ? await call(o, 'wishlist_sharing') : null,
         (await o.from('notifications').select('*')).data,
         await call(o, 'shared_wishlist', { p_token: t2 }),
       ]);
     const before = await ownerView();
+
+    if (hasSharing) {
+      type Sharing = { collection_id: string; link_active: boolean; member_count: number }[];
+      const mine = ((await call(o, 'wishlist_sharing')) as Sharing).find((r) => r.collection_id === list);
+      const others = (await call(a.client, 'wishlist_sharing')) as Sharing;
+      const asGuestSharing = (await call(g.client, 'wishlist_sharing')) as Sharing;
+      report(
+        mine?.link_active === true && mine.member_count === 2 && !others.some((r) => r.collection_id === list) &&
+          asGuestSharing.length === 0 && Object.keys(mine).sort().join() === 'collection_id,link_active,member_count,slug',
+        'wishlist_sharing: ägaren ser länk och antal mottagare, inga andra fält; mottagare och gäster ser inte listan',
+        JSON.stringify(mine),
+      );
+    }
 
     // Fall 4: två reserverar samma rad med antal 1 samtidigt, fem gånger.
     const races: string[] = [];
