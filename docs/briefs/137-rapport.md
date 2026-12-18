@@ -23,7 +23,7 @@ Sju commits, en per del, alla pushade. tsc och Metro var gröna före varje comm
    - Tre ingångar: ⋯, raden i Sparat och pillen Dela i heron.
    - "Önskelista · N produkter · Delad" och "Önskelista av dig · delad med N".
    - Migrationen `20261219090000_wishlist_sharing_status.sql` (`wishlist_sharing()`), med en kontroll i `scripts/verify-wishlists.ts`.
-   - I dev finns länkarna Kopiera applänk och Öppna applänk.
+   - I dev finns länkarna Kopiera appens länk och Öppna appens länk.
 3. **Önskemål, §11b** (`217726b`):
    - Sheeten Önskemål med storlek, `QuantityStepper` och anteckning.
    - Önskemålsraden i `ProductCardText`, och "Välj storlek" för ägaren.
