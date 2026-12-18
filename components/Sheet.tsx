@@ -109,6 +109,13 @@ const SheetContext = createContext<SheetApi | null>(null);
 /** Headerns underkant i lagret (från SheetProvider), för stegens marginaler. */
 const SheetLayoutContext = createContext(0);
 
+/**
+ * Kortets luft nedtill inne i kortet (rättelse efter brief 137): kortet ligger
+ * `sheetCard.inset` från skärmens nederkant, som vid sidorna, och den del av
+ * safe area som kortet täcker blir padding i innehållet (CTA och listor).
+ */
+const SheetCardBottomContext = createContext(0);
+
 /** 'card' inne i kort-sheeten (brief 40), annars 'fullscreen'. */
 const SheetPresentationContext = createContext<'fullscreen' | 'card'>('fullscreen');
 
@@ -476,7 +483,10 @@ function CardLayer({
   const insets = useSafeAreaInsets();
   const reduceMotion = useReduceMotion();
   const { height: windowHeight } = useWindowDimensions();
-  const bottomGap = insets.bottom + sheetCard.inset;
+  // Lika mycket luft nedtill som vid sidorna; safe area hanteras inne i kortet.
+  const bottomGap = sheetCard.inset;
+  const safeInside = Math.max(0, insets.bottom - sheetCard.inset);
+  const contentBottom = Math.max(spacing.lg, safeInside + spacing.sm);
   const full = windowHeight - insets.top - sheetCard.inset - bottomGap;
   const mid = Math.min(full, windowHeight * sheetCard.midRatio);
   const headerBottom = spacing.md + touchTarget;
@@ -588,11 +598,13 @@ function CardLayer({
           <SheetPresentationContext.Provider value="card">
             <SheetCardScrollContext.Provider value={cardScroll}>
               <SheetLayoutContext.Provider value={headerBottom}>
-                <KeyboardAvoidingView behavior="padding" style={styles.flex}>
-                  <Animated.View key={stepKey} style={[styles.flex, stepStyle]}>
-                    {children}
-                  </Animated.View>
-                </KeyboardAvoidingView>
+                <SheetCardBottomContext.Provider value={contentBottom}>
+                  <KeyboardAvoidingView behavior="padding" style={styles.flex}>
+                    <Animated.View key={stepKey} style={[styles.flex, stepStyle]}>
+                      {children}
+                    </Animated.View>
+                  </KeyboardAvoidingView>
+                </SheetCardBottomContext.Provider>
               </SheetLayoutContext.Provider>
             </SheetCardScrollContext.Provider>
           </SheetPresentationContext.Provider>
@@ -647,6 +659,7 @@ export function SheetContent({
   const insets = useSafeAreaInsets();
   const headerBottom = useContext(SheetLayoutContext);
   const presentation = useContext(SheetPresentationContext);
+  const cardBottom = useContext(SheetCardBottomContext);
   const [fixedHeight, setFixedHeight] = useState(0);
   const [footerHeight, setFooterHeight] = useState(0);
   const fade = control.sheetFadeHeight;
@@ -656,7 +669,7 @@ export function SheetContent({
     ? fixedTop + fixedHeight + spacing.md
     : headerBottom + (presentation === 'card' ? spacing.sm : spacing.xxl);
   // I kortet finns alltid luft och blur nedtill, även utan CTA (brief 41).
-  const bottom = footer ? footerHeight : presentation === 'card' ? spacing.lg : 0;
+  const bottom = footer ? footerHeight : presentation === 'card' ? cardBottom : 0;
   const value = useMemo(() => ({ top, bottom }), [top, bottom]);
 
   return (
@@ -687,8 +700,8 @@ export function SheetContent({
             onLayout={(e) => setFooterHeight(e.nativeEvent.layout.height)}
             style={[
               styles.footer,
-              // I kortet ligger CTA:n en bit över kortets kant; i helskärm över safe area.
-              { paddingBottom: presentation === 'card' ? spacing.lg : Math.max(insets.bottom, snackbar.bottomOffset) },
+              // I kortet ligger CTA:n över safe area (minst spacing.lg från kortets kant); i helskärm över safe area.
+              { paddingBottom: presentation === 'card' ? cardBottom : Math.max(insets.bottom, snackbar.bottomOffset) },
             ]}
           >
             {footer}
