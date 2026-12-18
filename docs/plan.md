@@ -1,6 +1,6 @@
 # Kroona — Plan
 
-*En sida. Svarar på "vad jobbar vi med nu, och vad kommer sen". Uppdateras när något ändras, aldrig med nya idéer (de går till `idebank`). Senast: 2026-12-04.*
+*En sida. Svarar på "vad jobbar vi med nu, och vad kommer sen". Uppdateras när något ändras, aldrig med nya idéer (de går till `idebank`). Senast: 2026-12-18.*
 
 ## Mål för Fas 0 (bekräftat 2026-11-17)
 Ett demo i telefonen som Daniel kan visa en pilotpartner och som håller i en 5-minuters genomgång av hela köpresan: **Hem → Produktdetalj → Samling → Sparat**, plus Hitta och Följer.
@@ -117,11 +117,12 @@ Supabase-projekt och schema (collections, collection_items, follows) · konton �
 - [ ] **Före release: sänk gränsen för anonyma inloggningar** i Supabase (Auth › Rate limits). Höjd från 30 till 3000 per timme och IP under utvecklingen (Daniel 2026-12-07), eftersom db:verify annars stoppas.
 - [ ] **Importen nollställer lagret vid prisändring (fynd brief 120, 2026-12-14):** `portal:verify` visar stock in_stock→null när bara priset ändras i filen. Felet fanns före brief 120. Det påverkar lagerraden på butikskortet (brief 114/119), så ta det i en egen brief i kod-/datatråden.
 - [ ] **Samling ritar om alla kort i egen lista (fynd brief 124, 2026-12-14):** kommer från brief 111, kostar prestanda. Memoisera i en liten fix.
-- [ ] **Delade önskelistor före lansering (Daniel 2026-12-15, spec-forslag K):** delning via länk, reservation som skaparen inte ser, "Delat med mig", publik webbsida för den utan konto. Design i egen tråd först, sedan datamodell. Infotexten i Sparat lovar redan funktionen (brief 129).
+- [ ] **Delade önskelistor före lansering (Daniel 2026-12-15, spec-forslag K):** design klar 2026-12-18 (`wireframes.md` §11, beslut i K, data i `fas05-datamodell.md` › Delade önskelistor). Nästa: kodbriefer för databas och åtkomstregler, appen, webbsidan på kroona.com och länken genom installation. Förutsätter riktiga notiser i appen, universal links och App Links, och en spärr på `go` via GET (fynd brief 103). Öppet: var webbsidan ligger (förslag `kroona.com/o/<token>`).
 - [ ] **Startbakgrund i app.json är fast mörk (fynd brief 132, 2026-12-15):** syns innan JS läst temat, så ljust tema kan få ett mörkt blink vid start. Märks först i eget bygge (steg F); lös där, t.ex. med splash per ljust/mörkt.
 - [ ] **Före lansering: moderering av profilbilder och visningsnamn (2026-12-15, efter brief 133):** rapportera olämplig bild, admin kan ta bort i portalen. Ev. automatisk kontroll vid uppladdning.
 - [ ] **Barnstorlekar (fynd brief 110, 2026-12-07):** tal utanför 20–60 i Kläder (t.ex. 110, 128) blir ingen storlek idag. Utöka tolkningen när barnkläder läses in.
 - [ ] **Portalen: kategoribilder (Daniel 2026-12-07).** Daniel eller en admin väljer bilden för varje kategori i portalen (Kroona-admin, t.ex. i Kategorimappning): ladda upp en bild eller välj en av kategorins produktbilder. Sparas i `categories.image_url` (finns), som Kategorivyns kortrad och Hittas kategorikort redan läser före reservbilden (första produkten, brief 108). Hör till portaltråden.
+- [ ] **Statistik i appen (Fas 0.5/1, förslag 2026-12-18):** egna händelser i Supabase, samma upplägg som klickloggen (steg E). Inga tredjeparts-SDK:er (Firebase/GA4, Meta), så att appen inte behöver fråga om samtycke eller om spårning på iOS (ATT). Meta och Google först om Kroona köper annonser, och då med samtycke och ATT. Integritetstext och redovisningen i App Store och Google Play behövs ändå. Referens: Dubbelkollas integritetspolicy (research-findings-log, Dubbelkolla). Hemsidans statistik är en egen fråga (`hemsida.md` §11.6).
 - [x] Förvalt följda områden: nej i 0.5. Vid release väljs områden i onboardingen (`spec-forslag.md` H, 2026-12-02).
 
 ## Spelregler

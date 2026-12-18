@@ -4,7 +4,7 @@
 
 *Avsnitt D och E (nedan) är införda i `Kroona_Spec_v1_21.docx` (2026-11-30). D är besluten, E är texten som fördes in.*
 
-*Avsnitt F (kategoriträd) och G (filter och sortering) är **inte införda** i spec:en än.*
+*Avsnitt F–M är **inte införda** i spec:en än. L och M fördes över från projektets kopia 2026-12-18, där de hette I och J.*
 
 ## A. Preciseringar (Spec bör uppdateras)
 
@@ -27,7 +27,7 @@
 3. **Elektronik är en testkategori** i demot och öppnas för fler kategorier senare. Ingen Spec-ändring utöver att kategorierna inte är låsta till kläder och möbler.
 4. **Spara och mer-meny** (produktkort): inga synliga CTA:er i gridar, bara långt tryck (Pinterest-stil). På Produktdetalj ersätter mer-knappen (⋯) Dela, och Dela flyttas in i menyn. Se brief 70.
 
-5. **Samlingar och Önskelistor** (Daniel, 2026-11-27). Två typer av egna listor. **Samling** (som idag): spara och kategorisera produkter man är intresserad av, privat eller publik. **Önskelista**: alltid privat, men kan delas med andra användare. Mottagarna ser den under "Delas med dig" (arbetsnamn). Mottagare kan **se och reservera** produkter i någon annans önskelista, och andra inbjudna ser vad som är reserverat. **Ägaren ser inte vad som är reserverat** (som GoWish, så att överraskningen bevaras). Det här kräver konton, inbjudningar och synk och är därför **Fas 1+**. I Fas 0 byggs bara typen (Samling/Önskelista), att redigera en samling (namn och Privat/Publik) och Önskelistor som alltid privata, lokalt (brief 75). Spec: lägg till som Fas 1+-krav (Spec nämner redan önskelistor som "senare"), och flytta fram dem i prioritet.
+5. **Samlingar och Önskelistor** (Daniel, 2026-11-27). Två typer av egna listor. **Samling** (som idag): spara och kategorisera produkter man är intresserad av, privat eller publik. **Önskelista**: alltid privat, men kan delas med andra användare. Mottagarna ser den under "Delas med dig" (arbetsnamn). Mottagare kan **se och reservera** produkter i någon annans önskelista, och andra inbjudna ser vad som är reserverat. **Ägaren ser inte vad som är reserverat** (som GoWish, så att överraskningen bevaras). Det här kräver konton, inbjudningar och synk och är därför **Fas 1+**. I Fas 0 byggs bara typen (Samling/Önskelista), att redigera en samling (namn och Privat/Publik) och Önskelistor som alltid privata, lokalt (brief 75). Spec: lägg till som Fas 1+-krav (Spec nämner redan önskelistor som "senare"), och flytta fram dem i prioritet. *Ändrat 2026-12-15 och 2026-12-18 genom K: delning, "Delat med mig" och reservation byggs i 0.5 före lansering.*
 
 ## C. Orört i Spec (stämmer)
 
@@ -241,12 +241,53 @@ Ingen konstgjord knapphet eller brådska. Lager och rabatter visas bara som käl
 
 Sorteringen visas öppet (brief 115): ovanför erbjudandena står "Sorterat på lägsta pris" ("inkl. frakt" när växeln är på), så att det syns att ordningen är neutral och att ingen kan betala för att hamna överst. Pristrend ("Lägre än vanligt") visas bara när prishistorik bevisar den, som text, utan pil eller färg.
 
-## K. Delade önskelistor före lansering (Daniel, 2026-12-15, ej infört)
-Ändrar wireframes.md ("Delning är Fas 1+"). Önskelistor ska kunna delas, och det ska finnas på plats när appen lanseras. Motivering (Daniel): folk måste se maximalt värde i appen från dag ett, annars används den inte.
+## K. Delade önskelistor före lansering (Daniel, 2026-12-15, design beslutad 2026-12-18, ej infört)
+Ändrar B5 och wireframes.md ("Delning är Fas 1+"). Önskelistor ska kunna delas, och det ska finnas på plats när appen lanseras. Motivering (Daniel): folk måste se maximalt värde i appen från dag ett, annars används den inte. **Fas:** byggs i 0.5, före lansering. Design i `wireframes.md` §11, data i `fas05-datamodell.md` (Delade önskelistor).
 - Skaparen delar en önskelista med andra via en länk.
-- Mottagare med konto ser listan i sin app (förslag: "Delat med mig" i Sparat) och kan **reservera** produkter.
+- Mottagare med konto ser listan i sin app under "Delat med mig" i Sparat och kan **reservera** produkter.
 - **Skaparen ser inte vem som reserverat eller vad.** Överraskningen ska finnas kvar.
-- En mottagare **utan konto** öppnar länken som en webbsida och kan läsa listan utan krav på konto. Sidan uppmuntrar till att ladda ner appen och skapa konto för att kunna reservera och få mer.
+- En mottagare **utan konto** öppnar länken som en webbsida och kan läsa listan utan krav på konto. Sidan uppmuntrar till att ladda ner appen och skapa konto för att kunna reservera.
 - Infotexten i Sparat (brief 129) beskriver redan funktionen.
-- Öppet: designen (egen tråd), datamodell och integritetsregler för reservationer (fas05-datamodell.md), var webbsidan hostas (kroona.com eller egen underdomän) och i vilket steg av Fas 0.5 det byggs.
 
+**Beslut (Daniel, 2026-12-18, designtråden):**
+1. **Reservera kräver konto.** Webben är läsläge. Reservationer från gäster skulle kräva ångra-länkar och e-post, alltså mer att bygga och svagare spärrar.
+2. **Länken är inbjudan.** Den som öppnar den i appen med konto läggs till under "Delat med mig". Ägaren kan skapa en ny länk (den gamla slutar fungera, de som redan har listan behåller den), se mottagarna och ta bort dem.
+3. **Reservationer syns aldrig på webben**, bara i appen för inloggade mottagare som inte är ägaren. Då kan ägaren inte se dem genom att öppna sin egen länk utloggad eller på någon annans telefon.
+4. **Den som reserverat får veta när något ändras**, till exempel när ägaren tar bort produkten, ändrar storlek eller antal eller tar bort listan. Ägaren märker inget.
+5. **Namnet är "Delat med mig".**
+6. **Webben har köplänkar** via Kroonas redirect, och klicket märks som webb. Sidan uppmanar att kolla i appen först, så att ingen köper samma sak. Annars riskerar vi att tappa besökaren till Google eller Prisjakt, och provisionen med.
+7. **Andra mottagare ser bara "Reserverad"**, inte vem som reserverat. Det kan läggas till senare utan att datan ändras.
+8. **Önskemål per rad:** storlek (bland produktens varianter), antal (1–10) och en kort anteckning. Färg väljs genom att välja produkt, eftersom varje färg är en egen produkt (beslut 2026-12-03).
+9. **Länken överlever installation och inloggning.** Android: Play Install Referrer. iOS: webbsidan kopierar länken till urklipp när man trycker på Hämta appen, och appen läser urklipp en gång vid första start (iOS frågar själv om lov). Om det inte fungerar: "Öppna länken igen". En gäst som öppnar länken landar i listan efter inloggningen. Ingen tredjepartstjänst för deferred deep links, eftersom det skulle krocka med förslaget att undvika tredjeparts-SDK:er och ATT (plan.md 2026-12-18).
+
+**Öppet:** var webbsidan ligger. Förslag: `kroona.com/o/<token>` på hemsidan (Astro, Loopia), en statisk sida som hämtar listan i webbläsaren via en funktion i Supabase. Domänen behövs ändå för universal links (`apple-app-site-association`) och Android App Links.
+
+**Senare (idébanken):** ett "köpt"-läge, och att visa vem som reserverat.
+
+**Spec-konsekvens:** §3 "Samlingar och Önskelistor": delning, "Delat med mig" och reservation flyttas från Fas 1+ till före lansering, med punkterna ovan.
+
+## L. AI-sök och drift i skala (Daniel, 2026-12-02, ej infört)
+
+*Underlag: driftkalkyl och genomgång av AI-sök i stor katalog (tråd 2026-12-02). **Fas:** Fas 1, när katalogen går från tiotals till hundratusentals produkter. Inget byggs nu. Ersätter Fas 0-beslutet i spec §3 (AI-dialogen) om att hela katalogen skickas i systemprompten, som spec:en själv säger ska omprövas i Fas 1.*
+
+1. **Databasen hittar, AI:n tolkar och väljer.** AI:n läser aldrig hela katalogen. Flödet:
+   - **Vid import:** varje produkt får en embedding (talvektor som beskriver betydelsen, från titel, beskrivning och material), sparad i Postgres med pgvector i Supabase. Räknas om bara när produkten ändras.
+   - **I dialogen:** AI:n gör om användarens text till en strukturerad sökning via tool calling (fråga, kategori, maxpris, skick, storlek …).
+   - **Hybridsök i databasen:** först hårda filter (pris, kategori, skick, i lager), sedan rankning på betydelse (vektorsök) och ordträff (fritextsök).
+   - **De 20–50 bästa** skickas tillbaka till AI:n, som jämför, väljer, förklarar och ställer motfrågor. Varje svar kan bli en ny, smalare sökning.
+2. **Billigaste modellen först** (Daniel). Haiku som standard. Modellerna jämförs med samma testfrågor när det finns riktig katalog, och ett byte görs bara om skillnaden märks.
+3. **Embedding-modellen väljs separat.** Claude gör inga embeddings. Kandidater: Voyage AI, OpenAI eller en öppen modell. Krav: klarar svenska. Supabases inbyggda modell testas men är främst byggd för engelska.
+4. **Samma index används även för** fritextsök i Hitta, "liknande produkter" på Produktdetalj och rekommendationer i Följer. Bild-embeddings (sök på utseende) är en senare möjlighet.
+5. **Bilder via CDN** (Daniel: kommer att behövas). Produktbilder levereras inte från Supabase Storage i skala, eftersom trafiken (egress) blir den största driftkostnaden i ett bildflöde. Vilken lösning (handlarnas egna bildadresser via CDN, Cloudflare R2 eller liknande) är inte beslutat. I Fas 0.5 ligger demobilderna i Storage (`catalog`), vilket är okej med påhittad data.
+
+**Spec-konsekvens:** §3 AI-dialogen: ersätt "katalogen skickas i sin helhet i systemprompten" med punkt 1 som Fas 1-arkitektur. §6 eller ett nytt tekniskt stycke får punkt 5 kort. Modell- och leverantörsval (2–3) hålls utanför spec:en.
+
+## M. Dubbelkolla och positionering (förslag 2026-12-17, ej infört, kräver Daniels godkännande)
+
+*Underlag: research-findings-log, sektionen "Dubbelkolla.se — konkurrentanalys" (2026-12-17). **Fas:** positionering och konkurrentanalys, ingen byggfråga.*
+
+1. **§14 Konkurrentanalys — lägg till Dubbelkolla.se** (Sverige, lanserad 2026-10-14, Sweden Buyersclub AB). Prisjämförelse sent i köpresan, 16 breda kategorier, rangordning på lägsta pris som inte kan köpas, gratis anslutning, betalt bara vid köp (direkt eller via affiliatenätverk). Ägs av en återförsäljare som listar sig själv. Premium (channel manager, AI-berikning, omdömen, prisrådgivning, instant checkout) är aviserat men inte lanserat.
+2. **§1 och §14.7 — "den enda kanalen utan dold agenda" håller inte längre.** Dubbelkolla och Prisjakt lovar båda att prisordningen inte kan köpas. Förslag: släpp "enda" och luta positioneringen mot det som fortfarande är Kroonas — upptäckt tidigt i köpresan, nytt och begagnat i samma flöde, hållbarhet som passagerare, och **oberoende ägande** (Kroona säljer inget själv). Den formulering som redan finns i §1 (personaliserat, köpbart, användaren har kontrollen, inget köptryck) bär positioneringen bättre än neutralitetslöftet.
+3. **§11 Säljargument mot AF — komplettera.** "Gratis, ingen CPC, betala bara vid köp" finns nu hos en svensk aktör med volym och räcker inte som skillnad. Lägg till vad Kroona ger som en prisjämförelse inte gör: köpintention innan kunden vet exakt vad den ska ha, och att produkten visas i sitt sammanhang (stil, varumärke, begagnat, hållbarhet) i stället för i en priskamp.
+
+**Spec-konsekvens:** §14 får en ny post. §1 och §14.7 justeras i formulering. §11 får ett tillägg. Inget i datamodell eller UX ändras.

@@ -241,7 +241,37 @@ Ett register med namn, utfärdare och förklaring (`data/certifications.ts`). Ce
 
 **Förvalt följda** (`defaultFollowed`): räknas inte längre som data. Det blir något som ges till nya konton, till exempel att Kroonas samlingar följs från start. *0.5.*
 
-**Fas 1+:** delade önskelistor, "Delas med dig" och reservationer (B5). Kommentarer med tumme upp/ner (B2). Riktiga följarsiffror. I 0.5 är siffrorna påhittade eller räknas fram från påhittade följningar.
+**Fas 1+:** kommentarer med tumme upp/ner (B2). Riktiga följarsiffror. I 0.5 är siffrorna påhittade eller räknas fram från påhittade följningar. *Delade önskelistor, "Delat med mig" och reservationer (B5) flyttades 2026-12-15 till före lansering (spec-forslag K), se nedan.*
+
+### Delade önskelistor (spec-forslag K, design 2026-12-18)
+
+*0.5, före lansering. Riktning för kodbriefen, som bestämmer namn och detaljer. Design i `wireframes.md` §11.*
+
+| Var | Fält | Kommentar |
+|---|---|---|
+| Samlingsrad (bara önskelistor) | `variant_id` (valfri), `quantity` (1–10, standard 1), `note` (valfri, högst 140 tecken) | Ägarens önskemål. Varianten måste höra till radens produkt. Färg är en egen produkt och behöver inget fält |
+| Delningslänk (`wishlist_links`) | önskelista, `token`, skapad, återkallad | Token slumpas (minst 128 bitar) och går inte att gissa. Högst en aktiv länk per lista: en ny länk återkallar den gamla |
+| Mottagare (`wishlist_members`) | önskelista, användare, tillagd, via länk | Skapas när ett riktigt konto (inte gäst, inte ägaren) öppnar en aktiv länk. Ägaren kan ta bort, mottagaren kan lämna |
+| Reservation (`wishlist_reservations`) | samlingsrad, användare, antal, tid | Summan av antal per rad får inte överstiga radens `quantity`. Kontrolleras i databasen, så att två som reserverar samtidigt inte båda lyckas |
+
+**Åtkomstregler:**
+- **Ägaren läser aldrig reservationer**, varken i tabellen, som antal eller via en vy eller funktion. Inget som ägaren kan anropa får ge ett svar som beror på reservationer.
+- **Mottagare** läser listan, raderna och reservationerna på listan. Användar-id syns bara på de egna. Andras visas som "Reserverad", utan vem (K7).
+- **Webben:** funktionen `shared_wishlist(token)` (security definer, öppen för anon) ger ägarens visningsnamn, listans namn och raderna med önskemål och kortdata. Aldrig reservationer eller mottagare. En återkallad token ger samma svar som en okänd. Gästen i appen använder samma funktion.
+- Att bli mottagare och att reservera kräver riktigt konto (`is_anonymous` falskt i JWT:n), som övriga regler från brief 91.
+
+**När något ändras:**
+- Ägaren **tar bort en rad** eller **tar bort listan**: berörda reservationer tas bort, och de som reserverat får en notis.
+- Ägaren **sänker antalet** under det som är reserverat: reservationerna tas bort i omvänd ordning (senaste först) tills summan ryms, med notis.
+- Ägaren **byter storlek**: reservationen ligger kvar, och den som reserverat får en notis.
+- En mottagare **tas bort eller lämnar**: hennes reservationer tas bort, utan notis.
+- **Radera konto:** medlemskap och reservationer tas bort (cascade). Ägarens listor tas bort, med notis till dem som reserverat.
+- Ägaren märker aldrig något av detta.
+
+**Övrigt:**
+- **Klick** från webbsidan sparas med "var i appen" = webb, delad önskelista. Redirecten är `go` via GET (steg E).
+- **Notiser** kräver en riktig notistabell (i dag dummy). Före lansering räcker notiser i appens notislista. Push är öppet.
+- Länken som väntar genom installation eller inloggning (K9) sparas bara på enheten, aldrig i databasen.
 
 ---
 
@@ -345,6 +375,19 @@ Samma väg för testbutiken i 0.5 och för riktiga butiker i Fas 1.
 7. **Spara resultatet**: antal nya, uppdaterade, utgångna och fel, med felorsak per rad. Det är detta handlaren ser i portalen i Fas 1.
 
 **Hur ofta:** i 0.5 körs inläsningen med en knapp eller ett skript och dessutom ett par gånger om dagen. I Fas 1 räcker inte "minst dagligen" (spec §9), utan siktet är 4 gånger per dygn och bara när filen faktiskt ändrats, som hos Prisjakt och PriceRunner (research v24).
+
+### Prisets aktualitet — Fas 1 (förslag 2026-12-18, ej beslutat)
+
+*Bakgrund: Daniel hittade Dubbelkolla som billigast i Google Shopping, men priset på sajten stämde inte (research-findings-log, Dubbelkolla 2026-12-17). Några timmars fördröjning är branschstandard. Att visa ett pris som inte gäller är ett förtroendeproblem för Kroona, kan vara vilseledande marknadsföring, och skulle stoppa produkterna i Google Shopping (idébanken, Webben som ingång).*
+
+Förslag, inget byggs i 0.5:
+1. **Visa när priset senast kontrollerades** på Produktdetalj och i erbjudandelistan ("Pris kontrollerat i dag 14:10"). Kräver ett fält per erbjudande: **pris senast bekräftat** (tid för senaste inläsning där raden fanns med och priset lästes). Skiljer sig från "senast sedd i källan", som bara säger att raden fanns.
+2. **Märk gamla priser.** Ett erbjudande vars pris inte bekräftats på till exempel 24 timmar får en brasklapp och räknas inte som "lägst pris" i sortering och jämförelse. Exakt gräns sätts med riktig data.
+3. **Stickprovskontroll mot butikens sida.** Ett jobb hämtar butikens produktsida för ett urval erbjudanden och jämför priset med strukturerad data på sidan (schema.org), som Google gör. Avvikelser loggas och syns för butiken i portalen som fel per rad. Upprepade avvikelser kan dölja erbjudandet.
+4. **Pris som gäller alla.** Priset i filen ska vara det som vem som helst kan köpa för. Medlemspriser och pris efter inloggning räknas inte som erbjudandets pris (kan visas som en egen rad senare). Krav i villkoren för butiker.
+5. **Kontroll vid klick är inte möjlig i realtid** utan att hämta butikens sida medan användaren väntar. Förkastat tills vidare.
+
+**Fält att lägga till i Fas 1:** Erbjudande → `price_confirmed_at`. Avvikelselogg (erbjudande, vårt pris, butikens pris, tid).
 
 ### Matchning: är det här samma produkt?
 

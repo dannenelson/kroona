@@ -18,7 +18,9 @@ Idéer som inte är prioriterade än. Flytta till `plan.md` när de ska byggas.
 - **Kommentarer på produkter** (2026-11-27, Fas 1+): användare kommenterar produkter, andra ger tumme upp/ner (hjälpsam eller inte), profilen visar antal bidrag. Uppmuntrar användare att bygga profiler. Kräver konton och moderering.
 - **Betygens datakälla** (2026-11-27, Fas 1+): bara bekräftade köp, eller alla? Öppet. Ett tomt betygsfält är inte önskvärt.
 - **Certifikat och initiativ per produkt** (2026-11-27): hur de ska visas på företag och produkt är öppet. Hållbarhetsindexet får en sheet "Så räknar vi" (brief 70).
-- **Önskelistor med delning och reservation** (2026-11-27, Fas 1+): delas med andra användare, visas hos mottagaren under "Delas med dig", mottagare reserverar produkter, andra inbjudna ser reservationer, ägaren ser dem inte. Lik GoWish. Se spec-forslag.md B5.
+- ~~**Önskelistor med delning och reservation** (2026-11-27, Fas 1+): delas med andra användare, visas hos mottagaren under "Delas med dig", mottagare reserverar produkter, andra inbjudna ser reservationer, ägaren ser dem inte. Lik GoWish. Se spec-forslag.md B5.~~ Flyttad till plan.md 2026-12-15 (spec-forslag K), design 2026-12-18 (wireframes §11).
+- **"Köpt" på delade önskelistor** (2026-12-18): ett läge efter Reserverad, som i GoWish. Kan kopplas till Kroonas klick och köp när köpet gått via Kroona.
+- **Visa vem som reserverat** för andra mottagare (2026-12-18): underlättar samordning ("Pappa tar skorna"). I dag bara "Reserverad" (spec-forslag K7).
 - **Hälsningsfraserna på Hem med och utan namn** (Daniel, 2026-12-02): se över alla fraser i `lib/greetings.ts` så att varje fras har en variant som fungerar utan namn (gäst, konto utan namn). I dag tas namnet bara bort, och "Nattugglan" ensamt blir konstigt.
 
 ## Webbplatsen (kroona.com)
