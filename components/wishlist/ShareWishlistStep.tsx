@@ -10,7 +10,7 @@
 //
 // Utvecklingsläget: innan universal links finns (brief 139) går appens egen
 // adress att kopiera eller öppna härifrån, så att flödet kan provas.
-import { useEffect, useRef, type ComponentRef } from 'react';
+import { useEffect, useRef, type ComponentRef, type ReactNode } from 'react';
 import { Alert, Platform, Pressable, Share, Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import * as Linking from 'expo-linking';
@@ -75,7 +75,6 @@ export async function shareWishlistUrl(token: string, name: string) {
 
 function ShareWishlist({ collection }: { collection: UserCollection }) {
   const styles = useStyles();
-  const insets = useSheetInsets();
   const sheet = useSheet();
   const snackbar = useSnackbar();
   const anchoredMenu = useAnchoredMenu();
@@ -178,11 +177,7 @@ function ShareWishlist({ collection }: { collection: UserCollection }) {
 
   return (
     <SheetContent edgeToEdge>
-      <SheetScrollView
-        style={styles.scroll}
-        contentContainerStyle={[styles.body, { paddingTop: insets.top + spacing.md, paddingBottom: insets.bottom + spacing.lg }]}
-        showsVerticalScrollIndicator={false}
-      >
+      <ShareScroll>
         {shared ? (
           <View style={styles.section}>
             <Text style={styles.heading} accessibilityRole="header">
@@ -225,8 +220,27 @@ function ShareWishlist({ collection }: { collection: UserCollection }) {
             <TextLink label={SHARE_TEXT.devOpen} onPress={() => void openAppLink()} subtle />
           </View>
         ) : null}
-      </SheetScrollView>
+      </ShareScroll>
     </SheetContent>
+  );
+}
+
+/**
+ * Listan i steget. Ett eget barn till SheetContent: marginalerna
+ * (`useSheetInsets`) finns bara inuti SheetContent. Läst i samma komponent som
+ * ritar SheetContent blev de 0, och innehållet började bakom rubriken.
+ */
+function ShareScroll({ children }: { children: ReactNode }) {
+  const styles = useStyles();
+  const insets = useSheetInsets();
+  return (
+    <SheetScrollView
+      style={styles.scroll}
+      contentContainerStyle={[styles.body, { paddingTop: insets.top + spacing.md, paddingBottom: insets.bottom + spacing.lg }]}
+      showsVerticalScrollIndicator={false}
+    >
+      {children}
+    </SheetScrollView>
   );
 }
 
