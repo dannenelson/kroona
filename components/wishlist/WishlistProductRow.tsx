@@ -1,12 +1,12 @@
 // Produktdetalj öppnad från en delad önskelista (brief 137, §11d.6; ändrad
 // 2026-12-21): direkt under produktinformationen, ovanför Hållbarhet, i en
-// ram som butikskorten (hårlinje `border`, ingen bakgrund, `radius.card`,
+// ram som butikskorten (1 px `pressed`, ingen bakgrund, `radius.card`,
 // padding 16). Innehåll: listans namn, önskemålen som märkta rader
 // (WishDetails) och läget med Reservera / Ångra. Köp går som vanligt via
 // erbjudandena. Säljs den inte längre visas ingen Reservera (brief 111).
 // Läget läses om när skärmen får fokus.
 import { useCallback, type ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { makeStyles, typography, spacing, iconSize, radius } from '../../theme';
 import Icon from '../Icon';
@@ -98,8 +98,10 @@ const useStyles = makeStyles((t) => ({
     marginHorizontal: spacing.screenMargin,
     padding: spacing.lg,
     gap: spacing.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: t.colors.border,
+    // 1 px i `pressed` (2026-12-21): hårlinjen i `border` syntes knappt.
+    // Mörkt #353840 mot #15171B, ljust #DCDFE3 mot #F5F6F8.
+    borderWidth: 1,
+    borderColor: t.colors.pressed,
     borderRadius: radius.card,
     borderCurve: 'continuous',
   },
