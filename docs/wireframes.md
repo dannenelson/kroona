@@ -136,7 +136,7 @@ Varumärkesidentitet täcks av Partnerdetalj.
 **Roll:** det man sparat och följer, där man hanterar det.
 
 1. Header — "Sparat" + **"+"** uppe till höger (öppnar Sheet: Skapa samling). Ersätter "Ny samling"-kortet.
-2. Flikar överst: **Mina listor | Följer** (brief 85, tidigare "Mina samlingar").
+2. Flikar överst: **Mina listor | Delat med mig | Följer** (brief 85, tidigare "Mina samlingar"; Delat med mig sedan 2026-12-21, bara när användaren har minst en delad lista, se §11c.7).
 3. **Mina listor:** Sparade produkter alltid som rad, 24 under flikarnas understrykning, oberoende av vyväljaren (brief 85).
    - **"Sparade produkter"** (hette Gillade produkter före brief 61) som egen specialrad överst: *inte* en samling. Bokmärket sparar dit, och en produkt kan ligga både där och i en samling.
    - Egna samlingar som **rader** (standard) eller **kort** (växlare). Mosaikomslag av de fyra första produkterna, namn, antal, Privat/Publik.
@@ -279,7 +279,7 @@ Beslut i `spec-forslag.md` K, data i `fas05-datamodell.md` (Delade önskelistor)
 4. **Ägaren** som öppnar sin egen länk ser sin egen önskelista, som vanligt.
 5. **Ogiltig länk:** "Länken fungerar inte längre" och "Be den som delade listan om en ny." Inget namn visas.
 6. **Efter installation:** appen läser den sparade länken vid första start (K9) och fortsätter som i 2–3.
-7. **Sparat › Mina listor › Önskelistor:** de egna önskelistorna först, sedan underrubriken **Delat med mig** (bara när det finns någon). Rad: mosaik, listans namn, "Från <namn> · N produkter". Tomläget "Inga önskelistor än" visas bara när båda saknas. "+" skapar fortfarande en egen önskelista.
+7. **Sparat › Delat med mig** (egen flik sedan 2026-12-21, först underrubrik i Mina listor › Önskelistor): fliken mellan Mina listor och Följer, bara när användaren har minst en delad lista. Rad: mosaik, listans namn, "Från <namn> · N produkter"; rad- och kortvy som Mina listor. Önskelistor i Mina listor visar bara egna listor. Lämnar man den sista delade listan medan fliken visas byts den till Mina listor. "Visa" i snackbaren efter att man gått med öppnar fliken.
 8. Mottagarens ⋯ på raden och i listan: **Dela** (samma länk via systemets delning) och **Lämna listan** (bekräftelse: "Dina reservationer tas bort.").
 
 ### 11d. Reservera (mottagare med konto) — ✅ brief 137

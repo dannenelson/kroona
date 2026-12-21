@@ -31,7 +31,7 @@ import {
   wishlistKeys,
   type PublicWishlist,
 } from '../../lib/db/wishlists';
-import { setSavedListKind } from '../../lib/savedListKind';
+import { showSharedInSaved } from '../../lib/savedListKind';
 
 export const ENTRY_TEXT = {
   invalidTitle: 'Länken fungerar inte längre',
@@ -92,7 +92,7 @@ export default function SharedWishlistEntry() {
             action: {
               label: ENTRY_TEXT.show,
               onPress: () => {
-                setSavedListKind('wishlist');
+                showSharedInSaved();
                 router.navigate('/saved');
               },
             },

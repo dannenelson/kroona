@@ -43,9 +43,10 @@ import { useUserCollectionMenu } from '../../hooks/useUserCollectionMenu';
 import { makeCreateStepOfKind } from '../../components/saved/CreateCollectionStep';
 import { isShared, useSharedWishlists, useWishlistSharing, type SharedWishlist } from '../../lib/db/wishlists';
 import { useSharedWishlistMenu } from '../../hooks/useSharedWishlistMenu';
-import { getSavedListKind, onSavedListKind, setSavedListKind } from '../../lib/savedListKind';
+import { getSavedListKind, onSavedListKind, onShowShared, setSavedListKind, takeSharedRequest } from '../../lib/savedListKind';
 
-const TABS = ['Mina listor', 'Följer'] as const;
+const TABS = ['Mina listor', 'Delat med mig', 'Följer'] as const;
+type Tab = (typeof TABS)[number];
 /** Samlingar eller Önskelistor (brief 83), samma textsegment som typvalet i Skapa. */
 type ListKind = UserCollection['kind'];
 const LIST_KINDS: { value: ListKind; label: string; text: string }[] = [
@@ -97,8 +98,9 @@ export default function SavedScreen() {
   const { userCollections } = useUserCollections();
   // Produkterna i de egna listorna hämtas via slug (brief 96: bara de som
   // visas, inte hela katalogen). Listorna är små.
-  // Delat med mig (brief 137, §11c.7): listor som andra delat, efter de egna önskelistorna.
-  const shared = useSharedWishlists().lists;
+  // Delat med mig (brief 137, §11c.7; egen flik efter testet): listor som andra delat.
+  const sharedQuery = useSharedWishlists();
+  const shared = sharedQuery.lists;
   const listSlugs = useMemo(
     () => [...userCollections.flatMap((c) => c.productIds), ...shared.flatMap((l) => l.productIds)],
     [userCollections, shared],
@@ -114,8 +116,7 @@ export default function SavedScreen() {
     () => sortByName(userCollections, (c) => c.name).filter((c) => c.kind === listKind),
     [userCollections, listKind],
   );
-  const [tab, setTab] = useState<(typeof TABS)[number]>('Mina listor');
-  // Sparat är redan monterat (flik): "Visa" (brief 137) byter till Mina listor › Önskelistor.
+  const [tab, setTab] = useState<Tab>(() => (takeSharedRequest() ? 'Delat med mig' : 'Mina listor'));
   useEffect(
     () =>
       onSavedListKind((k) => {
@@ -124,6 +125,22 @@ export default function SavedScreen() {
       }),
     [],
   );
+  // "Visa" efter att man gått med i en delad lista: fliken Delat med mig.
+  useEffect(
+    () =>
+      onShowShared(() => {
+        takeSharedRequest();
+        setTab('Delat med mig');
+      }),
+    [],
+  );
+  // Fliken syns bara med minst en delad lista; lämnar man den sista: Mina listor.
+  const hasShared = shared.length > 0;
+  const tabs = useMemo(() => TABS.filter((t) => t !== 'Delat med mig' || hasShared), [hasShared]);
+  const sharedLoaded = sharedQuery.isFetched;
+  useEffect(() => {
+    if (tab === 'Delat med mig' && sharedLoaded && !hasShared) setTab('Mina listor');
+  }, [tab, sharedLoaded, hasShared]);
   const [viewMode, setViewMode] = useViewMode();
   // "+" och tomläget öppnar Skapa med typen i segmentet förvald.
   // Egna listor kräver ett riktigt konto (brief 91): en gäst loggar in först,
@@ -135,7 +152,6 @@ export default function SavedScreen() {
       closeAfter: false,
     });
   const wishlists = listKind === 'wishlist';
-  const sharedShown = wishlists ? shared : [];
   const sharedMenu = useSharedWishlistMenu();
   const sharedSubtitle = (l: SharedWishlist) =>
     `Från ${l.ownerName} · ${countLabel(
@@ -183,7 +199,7 @@ export default function SavedScreen() {
           }
           style={styles.header}
         />
-        <TextTabs items={TABS} selected={tab} onSelect={setTab} style={styles.tabs} />
+        <TextTabs items={tabs} selected={tab} onSelect={setTab} style={styles.tabs} />
 
         {tab === 'Mina listor' ? (
           <>
@@ -208,7 +224,7 @@ export default function SavedScreen() {
               <SegmentedIcons items={VIEW_MODES} selected={viewMode} onSelect={setViewMode} />
             </View>
 
-            {items.length === 0 && sharedShown.length === 0 ? (
+            {items.length === 0 ? (
               <View style={styles.empty}>
                 <Text style={styles.emptyText}>{wishlists ? 'Inga önskelistor än' : 'Inga samlingar än'}</Text>
                 <Button variant="secondary" onPress={openCreate}>
@@ -229,23 +245,6 @@ export default function SavedScreen() {
                     menuButton
                   />
                 ))}
-                {sharedShown.length > 0 ? (
-                  <Text style={styles.groupLabel} accessibilityRole="header">
-                    Delat med mig
-                  </Text>
-                ) : null}
-                {sharedShown.map((l) => (
-                  <CollectionListRow
-                    key={l.slug}
-                    id={l.slug}
-                    title={l.name}
-                    subtitle={sharedSubtitle(l)}
-                    subtitleIcon="gift"
-                    images={imagesFor(l.productIds, PRODUCTS)}
-                    menuItems={sharedMenu(l)}
-                    menuButton
-                  />
-                ))}
               </View>
             ) : (
               <View style={styles.grid}>
@@ -261,12 +260,34 @@ export default function SavedScreen() {
                     menuItems={collectionMenu(c, imagesFor(c.productIds, PRODUCTS)[0])}
                   />
                 ))}
-                {sharedShown.length > 0 ? (
-                  <Text style={[styles.groupLabel, styles.gridLabel]} accessibilityRole="header">
-                    Delat med mig
-                  </Text>
-                ) : null}
-                {sharedShown.map((l) => (
+              </View>
+            )}
+          </>
+        ) : tab === 'Delat med mig' ? (
+          <>
+            {/* Delat med mig (rättelse efter brief 137): listor som andra delat,
+                samma rad- och kortvy som Mina listor. */}
+            <View style={[styles.toolbar, styles.toolbarEnd]}>
+              <SegmentedIcons items={VIEW_MODES} selected={viewMode} onSelect={setViewMode} />
+            </View>
+            {viewMode === 'rows' ? (
+              <View>
+                {shared.map((l) => (
+                  <CollectionListRow
+                    key={l.slug}
+                    id={l.slug}
+                    title={l.name}
+                    subtitle={sharedSubtitle(l)}
+                    subtitleIcon="gift"
+                    images={imagesFor(l.productIds, PRODUCTS)}
+                    menuItems={sharedMenu(l)}
+                    menuButton
+                  />
+                ))}
+              </View>
+            ) : (
+              <View style={styles.grid}>
+                {shared.map((l) => (
                   <UserCollectionCard
                     key={l.slug}
                     id={l.slug}
@@ -375,19 +396,9 @@ const useStyles = makeStyles((t) => ({
   savedIcon: {
     color: t.colors.textPrimary,
   },
-  // Underrubriken Delat med mig (brief 137), som grupp-etiketterna i Spara i ….
-  groupLabel: {
-    ...typography.label,
-    color: t.colors.textSecondary,
-    paddingHorizontal: spacing.screenMargin,
-    paddingTop: spacing.lg,
-    paddingBottom: spacing.xs,
-  },
-  // I kortvyn tar rubriken hela raden (gridens marginal finns redan).
-  gridLabel: {
-    width: '100%',
-    paddingHorizontal: 0,
-    paddingBottom: 0,
+  // Delat med mig: bara vyväljaren, högerställd som i Mina listor.
+  toolbarEnd: {
+    justifyContent: 'flex-end',
   },
   empty: {
     alignItems: 'center',
