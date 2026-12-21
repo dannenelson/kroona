@@ -21,6 +21,7 @@ Idéer som inte är prioriterade än. Flytta till `plan.md` när de ska byggas.
 - ~~**Önskelistor med delning och reservation** (2026-11-27, Fas 1+): delas med andra användare, visas hos mottagaren under "Delas med dig", mottagare reserverar produkter, andra inbjudna ser reservationer, ägaren ser dem inte. Lik GoWish. Se spec-forslag.md B5.~~ Flyttad till plan.md 2026-12-15 (spec-forslag K), design 2026-12-18 (wireframes §11).
 - **"Köpt" på delade önskelistor** (2026-12-18): ett läge efter Reserverad, som i GoWish. Kan kopplas till Kroonas klick och köp när köpet gått via Kroona.
 - **Visa vem som reserverat** för andra mottagare (2026-12-18): underlättar samordning ("Pappa tar skorna"). I dag bara "Reserverad" (spec-forslag K7).
+- **Listans namn och bild i förhandsvisningen** av en delad önskelista (Daniel 2026-12-21): när länken `kroona.com/o/<token>` delas i Messenger, iMessage eller Slack visar förhandsvisningen i dag en allmän text, eftersom sidan är statisk (brief 139 / sajtens brief 07). Med en server bakom `/o/` (t.ex. en Edge Function som skriver `og:title` och `og:image` per lista) kan den visa "Annas önskelista" och en produktbild. Tänk på integriteten: förhandsvisningen hämtas av tredje part.
 - **Hälsningsfraserna på Hem med och utan namn** (Daniel, 2026-12-02): se över alla fraser i `lib/greetings.ts` så att varje fras har en variant som fungerar utan namn (gäst, konto utan namn). I dag tas namnet bara bort, och "Nattugglan" ensamt blir konstigt.
 
 ## Webbplatsen (kroona.com)
