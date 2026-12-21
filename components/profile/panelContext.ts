@@ -1,7 +1,15 @@
 // Navigeringen inne i profilpanelen (brief 135).
 import { createContext, useContext } from 'react';
 
-export type PanelPageName = 'home' | 'settings' | 'name' | 'handle' | 'publicProfile' | 'deleteAccount' | 'help';
+export type PanelPageName =
+  | 'home'
+  | 'settings'
+  | 'notifications'
+  | 'name'
+  | 'handle'
+  | 'publicProfile'
+  | 'deleteAccount'
+  | 'help';
 
 export type PanelApi = {
   /** Öppnar en undersida från höger inne i panelen. */

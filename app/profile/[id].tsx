@@ -3,6 +3,13 @@
 // avatar, namn, @handle, följare, bio, Följ och hyllan Samlingar (personens
 // publika samlingar). Samma hierarkirörelse som övriga detaljvyer: avataren
 // är zoommålet (profileScreenOptions i components/product/productTransition.ts).
+//
+// Den egna profilen (brief 141, routen /profile/me från Min profil i panelen):
+// byggs ur den egna profilen och de egna samlingarna, så att den syns även när
+// profilen är privat. Samlingarna är de som är Publik, som andra skulle se dem
+// (inga önskelistor eller privata samlingar). Följ ersätts av Redigera profil,
+// som öppnar profilpanelen direkt på Inställningar. Privat profil: raden "Din
+// profil är privat. Bara du ser det här." under namnet.
 import { ScrollView, Text, View } from 'react-native';
 import { REQUIRE_ACCOUNT_TEXT, useRequireAccount } from '../../components/auth/useRequireAccount';
 import Reanimated, { Extrapolation, interpolate, useAnimatedStyle } from 'react-native-reanimated';
@@ -23,6 +30,21 @@ import SectionTitle from '../../components/SectionTitle';
 import PartnerCard from '../../components/PartnerCard';
 import Avatar from '../../components/Avatar';
 import Pill from '../../components/Pill';
+import { OWN_PROFILE_ID } from '../../lib/ownProfile';
+import { useOwnProfile } from '../../lib/db/profile';
+import { useSession } from '../../lib/session';
+import { useUserCollections } from '../../context/UserCollectionsContext';
+import { useProductsBySlugs } from '../../lib/db/hooks';
+import { cardImage } from '../../lib/catalog';
+import { currentSlug } from '../../data/productSlugs';
+import { openProfilePanel } from '../../lib/profilePanel';
+import type { Person } from '../../types/catalog';
+
+/** Texterna på den egna profilen (brief 141). */
+const OWN_TEXT = {
+  edit: 'Redigera profil',
+  private: 'Din profil är privat. Bara du ser det här.',
+};
 
 const formatCount = (n: number) => n.toLocaleString('sv-SE');
 
@@ -39,8 +61,47 @@ export default function ProfileScreen() {
   const collectionsQuery = useCollections();
   // Samlingskortens antal från databasen (collection_summaries, brief 96).
   const summaries = useCollectionSummaries().data;
-  const person = peopleQuery.data?.find((p) => p.id === id);
-  const collections = person && collectionsQuery.data ? getPersonCollections(person.id, collectionsQuery.data.peopleCollections) : [];
+  // Den egna profilen: ur den egna profilen och de egna publika samlingarna.
+  const own = id === OWN_PROFILE_ID;
+  const { userId } = useSession();
+  const ownProfile = useOwnProfile();
+  const { userCollections } = useUserCollections();
+  const ownPublic = own ? userCollections.filter((c) => c.kind === 'collection' && c.visibility === 'public') : [];
+  const ownCovers = useProductsBySlugs(ownPublic.flatMap((c) => c.productIds.slice(0, 1)));
+  const ownPerson: Person | undefined =
+    own && ownProfile && userId
+      ? {
+          id: OWN_PROFILE_ID,
+          kind: 'person',
+          name: ownProfile.name,
+          handle: ownProfile.handle ?? '',
+          bio: '',
+          initial: ownProfile.name.charAt(0).toUpperCase(),
+          userId,
+          ...(ownProfile.avatarUrl ? { avatarUrl: ownProfile.avatarUrl } : {}),
+          // DUMMY som för övriga personer (riktiga siffror Fas 1).
+          followers: 0,
+        }
+      : undefined;
+  const ownCollections = ownPublic.map((c) => ({
+    id: c.id,
+    name: c.name,
+    tag: '',
+    imageUrl: cardImage(ownCovers.products.find((p) => p.id === currentSlug(c.productIds[0] ?? ''))) ?? '',
+    count: c.productIds.length,
+  }));
+  const person = own ? ownPerson : peopleQuery.data?.find((p) => p.id === id);
+  const collections = own
+    ? ownCollections
+    : person && collectionsQuery.data
+      ? getPersonCollections(person.id, collectionsQuery.data.peopleCollections).map((c) => ({
+          id: c.id,
+          name: c.name,
+          tag: c.tag,
+          imageUrl: c.imageUrl,
+          count: summaries?.get(c.id)?.count ?? 0,
+        }))
+      : [];
   const barHeight = touchTarget + spacing.sm * 2;
 
   // Innehållet under avataren tonas in på slutet av övergången (som övriga detaljvyer).
@@ -60,14 +121,14 @@ export default function ProfileScreen() {
   const back = () => router.back();
 
   // Laddar: bara toppen (sidan är kort och tonar in). Fel: text och Försök igen.
-  if (peopleQuery.isLoading) {
+  if (own ? !ownPerson : peopleQuery.isLoading) {
     return (
       <View style={[styles.container, { paddingTop: insets.top }]}>
         <TopBar tone="plain" left={{ name: 'back-arrow', accessibilityLabel: 'Tillbaka', onPress: back }} />
       </View>
     );
   }
-  if (peopleQuery.isError) {
+  if (!own && peopleQuery.isError) {
     return (
       <View style={[styles.container, { paddingTop: insets.top }]}>
         <TopBar tone="plain" left={{ name: 'back-arrow', accessibilityLabel: 'Tillbaka', onPress: back }} />
@@ -101,23 +162,31 @@ export default function ProfileScreen() {
           </Transition.Boundary>
           <Reanimated.View style={[styles.headText, revealStyle]}>
             <Text style={styles.name}>{person.name}</Text>
-            <Text style={styles.handle}>@{person.handle}</Text>
+            {own && ownProfile && !ownProfile.isPublic ? <Text style={styles.private}>{OWN_TEXT.private}</Text> : null}
+            {person.handle ? <Text style={styles.handle}>@{person.handle}</Text> : null}
             <Text style={styles.meta}>
               {formatCount(person.followers)} följare · {collections.length}{' '}
               {collections.length === 1 ? 'samling' : 'samlingar'}
             </Text>
-            <Text style={styles.bio}>{person.bio}</Text>
-            <Pill
-              variant="filled"
-              selected={following}
-              onPress={() =>
-                following
-                  ? toggleFollowPerson(person.id)
-                  : requireAccount(REQUIRE_ACCOUNT_TEXT.person, () => followPerson(person.id))
-              }
-            >
-              {following ? 'Följer' : 'Följ'}
-            </Pill>
+            {person.bio ? <Text style={styles.bio}>{person.bio}</Text> : <View style={styles.noBio} />}
+            {own ? (
+              // Redigera profil: profilpanelen öppnas direkt på Inställningar.
+              <Pill variant="filled" selected={false} onPress={() => openProfilePanel({ settings: true })}>
+                {OWN_TEXT.edit}
+              </Pill>
+            ) : (
+              <Pill
+                variant="filled"
+                selected={following}
+                onPress={() =>
+                  following
+                    ? toggleFollowPerson(person.id)
+                    : requireAccount(REQUIRE_ACCOUNT_TEXT.person, () => followPerson(person.id))
+                }
+              >
+                {following ? 'Följer' : 'Följ'}
+              </Pill>
+            )}
           </Reanimated.View>
         </View>
 
@@ -132,7 +201,7 @@ export default function ProfileScreen() {
                   name={c.name}
                   tag={c.tag}
                   imageUrl={c.imageUrl}
-                  itemCount={summaries?.get(c.id)?.count ?? 0}
+                  itemCount={c.count}
                   variant="style"
                 />
               ))}
@@ -196,6 +265,15 @@ const useStyles = makeStyles((t) => ({
     textAlign: 'center',
     marginTop: spacing.sm,
     marginBottom: spacing.md,
+  },
+  private: {
+    ...typography.body,
+    color: t.colors.textSecondary,
+    textAlign: 'center',
+  },
+  // Utan bio: samma luft ovanför knappen som bions marginal ger.
+  noBio: {
+    height: spacing.sm,
   },
   sectionTitle: {
     paddingHorizontal: spacing.screenMargin,

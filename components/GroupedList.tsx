@@ -32,18 +32,31 @@ type RowProps = {
   trailing?: ReactNode;
   /** Tryckbar rad med chevron till höger. */
   onPress?: () => void;
+  /** Hjälptext under etiketten (`caption`, `textSecondary`), brief 141. */
+  hint?: string;
 };
 
 /** En rad: ikon, text, och till höger värde, eget element eller chevron (tryckbar). */
-export function GroupedRow({ label, icon, value, trailing, onPress }: RowProps) {
+export function GroupedRow({ label, icon, value, trailing, onPress, hint }: RowProps) {
   const styles = useStyles();
   const { colors } = useTheme();
+  const labelText = (
+    <Text style={[styles.label, !hint && (value ? styles.labelWithValue : styles.labelFill)]} numberOfLines={1}>
+      {label}
+    </Text>
+  );
   const content = (
     <>
       {icon ? <Icon name={icon} color={colors.textPrimary} size={iconSize.md} /> : null}
-      <Text style={[styles.label, value ? styles.labelWithValue : styles.labelFill]} numberOfLines={1}>
-        {label}
-      </Text>
+      {hint ? (
+        // Etiketten och hjälptexten under, i en kolumn som tar platsen.
+        <View style={styles.labelColumn}>
+          {labelText}
+          <Text style={styles.hint}>{hint}</Text>
+        </View>
+      ) : (
+        labelText
+      )}
       {value ? (
         <Text style={styles.value} numberOfLines={1}>
           {value}
@@ -104,6 +117,13 @@ const useStyles = makeStyles((t) => ({
   // Etiketten syns hel; ett långt värde (visningsnamnet, brief 134) kortas.
   labelWithValue: {
     flexGrow: 1,
+  },
+  labelColumn: {
+    flex: 1,
+  },
+  hint: {
+    ...typography.caption,
+    color: t.colors.textSecondary,
   },
   value: {
     ...typography.body,

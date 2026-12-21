@@ -18,9 +18,27 @@ export type SessionState = {
   ready: boolean;
   /** Kontots e-post (riktiga konton, brief 89). Kan vara en relay-adress från Apple. */
   email: string | null;
+  /**
+   * Hur kontot loggar in (brief 141): identiteterna i Supabase Auth. Apple vinner
+   * om båda finns. null för gäster och okända sätt.
+   */
+  signInWith: 'apple' | 'email' | null;
 };
 
-const EMPTY: SessionState = { userId: null, isAnonymous: false, ready: false, email: null };
+const EMPTY: SessionState = { userId: null, isAnonymous: false, ready: false, email: null, signInWith: null };
+
+/** Inloggningssättet ur användarens identiteter (och app_metadata som reserv). */
+function signInWithOf(user: Session['user']): SessionState['signInWith'] {
+  if (user.is_anonymous) return null;
+  const providers = new Set<string>([
+    ...(user.identities ?? []).map((i) => i.provider),
+    ...((user.app_metadata?.providers as string[] | undefined) ?? []),
+    ...(typeof user.app_metadata?.provider === 'string' ? [user.app_metadata.provider] : []),
+  ]);
+  if (providers.has('apple')) return 'apple';
+  if (providers.has('email')) return 'email';
+  return null;
+}
 const RETRY_MIN_MS = 5_000;
 const RETRY_MAX_MS = 60_000;
 
@@ -33,13 +51,20 @@ let retryTimer: ReturnType<typeof setTimeout> | null = null;
 
 function setSession(session: Session | null) {
   const next: SessionState = session
-    ? { userId: session.user.id, isAnonymous: !!session.user.is_anonymous, ready: true, email: session.user.email ?? null }
+    ? {
+        userId: session.user.id,
+        isAnonymous: !!session.user.is_anonymous,
+        ready: true,
+        email: session.user.email ?? null,
+        signInWith: signInWithOf(session.user),
+      }
     : EMPTY;
   if (
     next.userId === state.userId &&
     next.isAnonymous === state.isAnonymous &&
     next.ready === state.ready &&
-    next.email === state.email
+    next.email === state.email &&
+    next.signInWith === state.signInWith
   ) {
     return;
   }

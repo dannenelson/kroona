@@ -1,11 +1,14 @@
 // Profil (brief 64), första sidan i profilpanelen (brief 135): avatar, namn,
-// @handle, räknare och rader. Inställningar och Hjälp öppnas i panelen; Sparade
-// produkter och Mina listor stänger den och öppnas i appen.
+// @handle, räknare och rader. Brief 141: Min profil (riktiga konton) stänger
+// panelen och öppnar den egna Profildetaljen; Inställningar och Hjälp öppnas i
+// panelen. Sparade produkter och Mina listor är borttagna (de finns i Sparat).
+// Längst ner versionen.
 // Brief 89: en gäst ser en neutral personikon, "Gäst" och raden "Logga in"
 // överst; ett riktigt konto ser sitt namn, @handle och sin e-post.
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import Constants from 'expo-constants';
 import { makeStyles, typography, fonts, spacing, radius, profilePanel } from '../../theme';
 import { useSession } from '../../lib/session';
 import { useProfileDisplay } from '../../lib/db/profile';
@@ -20,9 +23,9 @@ import { signOut } from '../../lib/auth';
 import { useSavedProducts } from '../../context/SavedProductsContext';
 import { useFollowedCollections } from '../../context/FollowedCollectionsContext';
 import { useFollowedPeople } from '../../context/FollowedPeopleContext';
-import { ALL_SAVED_ID } from '../../context/UserCollectionsContext';
 import Avatar from '../Avatar';
 import { GroupedRow, GroupedSection } from '../GroupedList';
+import { OWN_PROFILE_ID } from '../../lib/ownProfile';
 
 /** Avataren och namnet bredvid har passerat toppen. */
 const NAME_THRESHOLD = profilePanel.avatar;
@@ -41,6 +44,7 @@ export default function ProfileHome() {
   const snackbar = useSnackbar();
   const avatarMenu = useAvatarMenu();
   const [signingOut, setSigningOut] = useState(false);
+  const version = Constants.expoConfig?.version ?? '1.0.0';
 
   // Logga ut (brief 90): bara riktiga konton, efter en kort bekräftelse.
   const confirmSignOut = () =>
@@ -62,7 +66,12 @@ export default function ProfileHome() {
     ]);
 
   return (
-    <PanelPage title={name} largeTitle={false} threshold={NAME_THRESHOLD}>
+    <PanelPage
+      title={name}
+      largeTitle={false}
+      threshold={NAME_THRESHOLD}
+      footer={<Text style={styles.version}>{`${PROFILE_TEXT.version} ${version}`}</Text>}
+    >
       <View style={styles.head}>
         {/* Egen profilbild (brief 133): menyn, eller inloggningen för en gäst. */}
         <Pressable
@@ -103,15 +112,14 @@ export default function ProfileHome() {
         {isAnonymous ? (
           <GroupedRow icon="user" label={PROFILE_TEXT.signIn} onPress={() => sheet.open(makeLoginStep())} />
         ) : null}
-        {/* Behöver appens fulla bredd: panelen stängs först. */}
-        <GroupedRow
-          icon="bookmark"
-          label="Sparade produkter"
-          onPress={() =>
-            panel.leave(() => router.push({ pathname: '/collection/[id]', params: { id: ALL_SAVED_ID } }))
-          }
-        />
-        <GroupedRow icon="folders" label="Mina listor" onPress={() => panel.leave(() => router.navigate('/saved'))} />
+        {/* Egen profil i appens fulla bredd: panelen stängs först. Bara riktiga konton. */}
+        {!isAnonymous && profile ? (
+          <GroupedRow
+            icon="user"
+            label={PROFILE_TEXT.myProfile}
+            onPress={() => panel.leave(() => router.push({ pathname: '/profile/[id]', params: { id: OWN_PROFILE_ID } }))}
+          />
+        ) : null}
         <GroupedRow icon="settings" label="Inställningar" onPress={() => panel.push('settings')} />
         <GroupedRow icon="info" label="Hjälp" onPress={() => panel.push('help')} />
         {!isAnonymous && profile ? (
@@ -125,6 +133,8 @@ export default function ProfileHome() {
 /** Texterna överst på Profil (brief 89); går att byta här. */
 const PROFILE_TEXT = {
   signIn: 'Logga in eller skapa konto',
+  myProfile: 'Min profil',
+  version: 'Version',
   signOut: 'Logga ut',
   signOutTitle: 'Logga ut?',
   signOutMessage: 'Det du sparat finns kvar i ditt konto. Dialoger och sökningar på den här enheten tas bort.',
@@ -182,6 +192,11 @@ const useStyles = makeStyles((t) => ({
   statValue: {
     fontFamily: fonts.ui600,
     color: t.colors.textPrimary,
+  },
+  version: {
+    ...typography.caption,
+    color: t.colors.textTertiary,
+    textAlign: 'center',
   },
   divider: {
     height: StyleSheet.hairlineWidth,

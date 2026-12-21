@@ -26,6 +26,7 @@ import { removeProfilePanel, useProfilePanelRequest, type ProfilePanelRequest } 
 import { PanelContext, PanelPageContext, type PanelApi, type PanelPageName } from './panelContext';
 import ProfileHome from './ProfileHome';
 import SettingsPage from './SettingsPage';
+import NotificationsSettingsPage from './NotificationsSettingsPage';
 import NamePage from './NamePage';
 import HandlePage from './HandlePage';
 import PublicProfilePage from './PublicProfilePage';
@@ -35,6 +36,7 @@ import HelpPage from './HelpPage';
 const PAGES: Record<PanelPageName, () => ReactNode> = {
   home: () => <ProfileHome />,
   settings: () => <SettingsPage />,
+  notifications: () => <NotificationsSettingsPage />,
   name: () => <NamePage />,
   handle: () => <HandlePage />,
   publicProfile: () => <PublicProfilePage />,

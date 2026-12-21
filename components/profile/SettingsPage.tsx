@@ -1,15 +1,13 @@
-// Inställningar (brief 64), undersida i profilpanelen (brief 135). Utseende har en riktig växel
-// Ljust / Mörkt / System (sparas lokalt, gäller direkt i hela appen, se
-// theme/ThemeProvider). Notiser är dummyväxlar (inget sparas, inga riktiga
-// notiser i Fas 0). Om visar versionen. Utvecklare har dev-sidan
+// Inställningar (brief 64), undersida i profilpanelen (brief 135). Ordning från
+// brief 141: Profil (riktiga konton) · Utseende · Notiser (rad till undersidan) ·
+// Konto · Utvecklare. Utseende har en riktig växel Ljust / Mörkt / System (sparas
+// lokalt, gäller direkt i hela appen, se theme/ThemeProvider). Versionen står
+// längst ner på panelens första sida (Om är borttaget). Utvecklare har dev-sidan
 // "Komponenter (dev)", som bara nås härifrån.
-import { useState } from 'react';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
-import Constants from 'expo-constants';
 import { makeStyles, useTheme, spacing, type ThemePreference } from '../../theme';
 import SegmentedIcons from '../SegmentedIcons';
-import Toggle from '../Toggle';
 import { GroupedRow, GroupedSection } from '../GroupedList';
 import { useSession } from '../../lib/session';
 import { useOwnProfile, useProfileDisplay } from '../../lib/db/profile';
@@ -20,6 +18,7 @@ import { NAME_TEXT } from './NamePage';
 import { HANDLE_TEXT } from './HandlePage';
 import { PUBLIC_PROFILE_TEXT } from './PublicProfilePage';
 import { DELETE_TEXT } from './DeleteAccountPage';
+import { NOTIFICATION_SETTINGS_TEXT } from './NotificationsSettingsPage';
 import { usePanel } from './panelContext';
 
 const APPEARANCE: { value: ThemePreference; label: string; icon?: 'sun' | 'moon'; text?: string }[] = [
@@ -29,71 +28,41 @@ const APPEARANCE: { value: ThemePreference; label: string; icon?: 'sun' | 'moon'
 ];
 
 /** Texterna; går att byta här. */
-const ACCOUNT_TEXT = { section: 'Konto' };
-
-// Dummyväxlar (Fas 0): bara lokalt läge medan skärmen är öppen.
-const NOTIFICATION_SETTINGS = [
-  { key: 'news', label: 'Nytt från det du följer', initial: true },
-  { key: 'price', label: 'Lägre pris på sparat', initial: true },
-  { key: 'collections', label: 'Uppdaterade samlingar', initial: false },
-] as const;
+const SETTINGS_TEXT = {
+  profile: 'Profil',
+  appearance: 'Utseende',
+  theme: 'Tema',
+  account: 'Konto',
+  signedInWith: 'Inloggad med',
+  apple: 'Apple',
+  developer: 'Utvecklare',
+};
 
 export default function SettingsPage() {
   const router = useRouter();
   const styles = useStyles();
   const { preference, setPreference } = useTheme();
-  const [toggles, setToggles] = useState<Record<string, boolean>>(() =>
-    Object.fromEntries(NOTIFICATION_SETTINGS.map((s) => [s.key, s.initial])),
-  );
-  const version = Constants.expoConfig?.version ?? '1.0.0';
-  const { isAnonymous } = useSession();
+  const { isAnonymous, email, signInWith } = useSession();
   const account = isAnonymous ? DELETE_TEXT.guest : DELETE_TEXT.account;
   const profile = useOwnProfile();
+  const real = !isAnonymous && !!profile;
   const panel = usePanel();
   const { avatar } = useProfileDisplay();
   const avatarMenu = useAvatarMenu();
+  // Apple om kontot har en Apple-identitet (även om e-post också finns), annars e-postadressen.
+  const signedInWith = signInWith === 'apple' ? SETTINGS_TEXT.apple : email ?? undefined;
 
   return (
     <PanelPage title="Inställningar">
       <View style={styles.sections}>
-        <GroupedSection title="Utseende">
-          <GroupedRow
-            label="Tema"
-            trailing={<SegmentedIcons items={APPEARANCE} selected={preference} onSelect={setPreference} />}
-          />
-        </GroupedSection>
-
-        <GroupedSection title="Notiser">
-          {NOTIFICATION_SETTINGS.map((s) => (
-            <GroupedRow
-              key={s.key}
-              label={s.label}
-              trailing={
-                <Toggle
-                  accessibilityLabel={s.label}
-                  value={toggles[s.key]}
-                  onValueChange={(on) => setToggles((prev) => ({ ...prev, [s.key]: on }))}
-                />
-              }
-            />
-          ))}
-        </GroupedSection>
-
-        <GroupedSection title="Om">
-          <GroupedRow label="Version" value={version} />
-        </GroupedSection>
-        {!isAnonymous && profile ? (
-          <GroupedSection title={ACCOUNT_TEXT.section}>
+        {real ? (
+          <GroupedSection title={SETTINGS_TEXT.profile}>
             <GroupedRow
               label={AVATAR_TEXT.title}
               trailing={<Avatar {...avatar} busy={avatarMenu.busy} size={spacing.xxl} />}
               onPress={avatarMenu.open}
             />
-            <GroupedRow
-              label={NAME_TEXT.title}
-              value={profile.name || undefined}
-              onPress={() => panel.push('name')}
-            />
+            <GroupedRow label={NAME_TEXT.title} value={profile.name || undefined} onPress={() => panel.push('name')} />
             <GroupedRow
               label={HANDLE_TEXT.title}
               value={profile.handle ? `@${profile.handle}` : undefined}
@@ -106,12 +75,26 @@ export default function SettingsPage() {
             />
           </GroupedSection>
         ) : null}
-        <GroupedSection title={!isAnonymous && profile ? undefined : ACCOUNT_TEXT.section}>
+
+        <GroupedSection title={SETTINGS_TEXT.appearance}>
+          <GroupedRow
+            label={SETTINGS_TEXT.theme}
+            trailing={<SegmentedIcons items={APPEARANCE} selected={preference} onSelect={setPreference} />}
+          />
+        </GroupedSection>
+
+        <GroupedSection title={NOTIFICATION_SETTINGS_TEXT.title}>
+          <GroupedRow label={NOTIFICATION_SETTINGS_TEXT.title} onPress={() => panel.push('notifications')} />
+        </GroupedSection>
+
+        {/* Gästen: Radera mina data på samma plats, utan rubriken Konto (bara riktiga konton har Konto). */}
+        <GroupedSection title={real ? SETTINGS_TEXT.account : undefined}>
+          {real && signedInWith ? <GroupedRow label={SETTINGS_TEXT.signedInWith} value={signedInWith} /> : null}
           <GroupedRow icon="trash" label={account.row} onPress={() => panel.push('deleteAccount')} />
         </GroupedSection>
 
         {__DEV__ ? (
-          <GroupedSection title="Utvecklare">
+          <GroupedSection title={SETTINGS_TEXT.developer}>
             <GroupedRow icon="grid" label="Komponenter (dev)" onPress={() => panel.leave(() => router.push('/components'))} />
           </GroupedSection>
         ) : null}

@@ -175,15 +175,27 @@ Vid stängning i flerval, eller efter Ny samling, om något lagts till: snackbar
 **Plus/minus-märke (brief 71):** snackbarens produktminiatyr får ett litet runt märke överst till höger: plus när produkten lades till (sparade produkter, samling, N samlingar), minus när den togs bort (sparade produkter, eller ur en samling i Redigera innehåll). Kort pop när snackbaren visas.
 ---
 
-## 9. Profil, Notiser och Inställningar — ✅ Fas 0 dummy (brief 64)
-**Profil** (profilpanelen, brief 135, `components/profile/`): panel från vänster, öppnas från avataren på Hem. 85 % av skärmens bredd, appen nedtonad bakom. Uppifrån: kryss till vänster (där avataren på Hem sitter) · avatar 64 (tryck: menyn Ta foto · Välj från bilder · Ta bort bild, brief 133; en gäst loggar in först) med namn (tryck: steget Visningsnamn, brief 134, bara riktiga konton), @handle och e-post till höger om · räknare Följer/Sparade på en rad · hårlinje · rader Sparade produkter · Mina listor · Inställningar · Hjälp (platshållare "Kommer snart") · Logga ut (gäst: Logga in eller skapa konto, överst).
+## 9. Profil, Notiser och Inställningar — ✅ Fas 0 dummy (brief 64), ny struktur brief 141 (Daniel 2026-12-21)
+**Profil** (profilpanelen, brief 135, `components/profile/`): panel från vänster, öppnas från avataren på Hem. 85 % av skärmens bredd, appen nedtonad bakom. Uppifrån: kryss till vänster (där avataren på Hem sitter) · avatar 64 (tryck: menyn Ta foto · Välj från bilder · Ta bort bild, brief 133; en gäst loggar in först) med namn (tryck: steget Visningsnamn, brief 134, bara riktiga konton), @handle och e-post till höger om · räknare Följer/Sparade på en rad · hårlinje · rader **Min profil · Inställningar · Hjälp** (platshållare "Kommer snart") **· Logga ut** · längst ner, subtilt, **"Version 1.0.0"** (`caption`, `textTertiary`, centrerad, ingen tryckyta). Gäst: Logga in eller skapa konto överst, ingen Min profil.
+- **Brief 141:** Sparade produkter och Mina listor är borttagna ur panelen. De finns i fliken Sparat, och i panelen var de dubbletter. Om i Inställningar ersätts av versionsraden.
+- **Min profil** stänger panelen och öppnar den egna Profildetaljen (`/profile/[id]`) i full bredd, så som andra ser den, med knappen **Redigera profil** i stället för Följ. Den öppnar profilpanelen direkt på Inställningar. Är profilen privat ser ägaren ändå sin egen sida, med raden "Din profil är privat. Bara du ser det här." under namnet.
 - **Stänger:** krysset, tryck utanför, drag åt vänster förbi halva vägen eller en flick.
 - **Undersidor** (Inställningar och dess steg, Hjälp) glider in från höger inne i panelen. Tillbakapil på kryssets plats, eller drag från panelens vänsterkant. Tryck utanför stänger hela panelen.
-- **Ut i appen:** Sparade produkter och Mina listor stänger panelen och öppnas sedan i full bredd.
 **Notiser** (`app/notifications.tsx`, från klockan, från höger): 7 dummynotiser, Idag / Tidigare, tomläge "Inga notiser än". Prick på klockan vid olästa, borta när sidan öppnats (gäller sessionen).
-**Inställningar** (undersida i profilpanelen): Utseende (Ljust / Mörkt / System, sparas, gäller direkt), Notiser (växlar i appens palett, dummy), Om (version), Konto för riktiga konton (Profilbild med liten avatar, samma meny som på Profil, brief 133 · Visningsnamn (brief 134: 1–40 tecken, allt utom tomt, inte unikt) · Användarnamn · Publik profil med värdet På/Av, växeln ligger i steget) och Radera konto (steg med förklaring och knapp, sedan en sista fråga), Utvecklare (Komponenter (dev), bara i utvecklingsläge).
+**Inställningar** (undersida i profilpanelen, ordning från brief 141):
+1. **Profil** (bara riktiga konton): Profilbild med liten avatar (samma meny som på Profil, brief 133) · Visningsnamn (brief 134: 1–40 tecken, allt utom tomt, inte unikt) · Användarnamn · Publik profil med värdet På/Av, växeln ligger i steget.
+2. **Utseende:** Ljust / Mörkt / System (sparas, gäller direkt).
+3. **Notiser:** en rad med chevron till undersidan Notiser.
+4. **Konto** (bara riktiga konton): Inloggad med, värdet Apple eller e-postadressen (ingen tryckyta) · Radera konto (steg med förklaring och knapp, sedan en sista fråga). Gäst: Radera mina data, som i dag.
+5. **Utvecklare:** Komponenter (dev), bara i utvecklingsläge.
 
-**Fas 1+:** konto, redigera profil, riktiga notiser och push.
+**Notiser** (undersida till Inställningar, brief 141; dummy utom önskelistor, kopplas på riktigt med push i steg F):
+- **Kanaler:** I appen ("Alltid på") · Mejl ("Kommer snart") · Telefonnotis ("Kommer snart"). Inga växlar och ingen tryckyta förrän kanalen finns.
+- **Notistyper** (växlar, dummy, sparas inte): Nytt från det du följer (hjälptext: "Nya samlingar. Nya produkter syns i Följer.") · Lägre pris på sparat · Prisbevakningar · Nya följare · Omnämningar.
+- **Önskelistor:** Ändringar i det du reserverat, värdet "Alltid på", hjälptext "När någon tar bort eller ändrar en produkt du reserverat." De här notiserna är riktiga (brief 136) och kan inte stängas av: de är besked om något du har gjort, inte utskick.
+- **Senare:** Omnämningar får valet Från alla / Från de du följer när kommentarer finns (Fas 1+). Prisbevakning finns inte som funktion än.
+
+**Fas 1+ / steg F:** riktiga notisinställningar, mejl och push.
 
 ---
 
