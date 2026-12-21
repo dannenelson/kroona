@@ -257,7 +257,7 @@ Ett register med namn, utfärdare och förklaring (`data/certifications.ts`). Ce
 **Åtkomstregler:**
 - **Ägaren läser aldrig reservationer**, varken i tabellen, som antal eller via en vy eller funktion. Inget som ägaren kan anropa får ge ett svar som beror på reservationer.
 - **Mottagare** läser listan, raderna och reservationerna på listan. Användar-id syns bara på de egna. Andras visas som "Reserverad", utan vem (K7).
-- **Webben:** funktionen `shared_wishlist(token)` (security definer, öppen för anon) ger ägarens visningsnamn, listans namn och raderna med önskemål och kortdata. Aldrig reservationer eller mottagare. En återkallad token ger samma svar som en okänd. Gästen i appen använder samma funktion.
+- **Webben:** funktionen `shared_wishlist(token)` (security definer, öppen för anon) ger ägarens visningsnamn, listans namn och raderna med önskemål och kortdata. Aldrig reservationer eller mottagare. En återkallad token ger samma svar som en okänd. Gästen i appen använder samma funktion. **Sedan 2026-12-21** (sajtens brief 08, migrationen `20261221120000_shared_wishlist_store_count`) har varje rad också `store_count` (antal olika säljare med ett aktivt erbjudande, nya och begagnade) och `has_used` (minst ett av dem begagnat). Båda räknar bara säljare som syns i appen (`organizations.status = 'active'`, som policyn på `offers`), och köplänken (`offer_id`) väljs med samma regel, så att webben aldrig länkar till en dold säljare. Säljs produkten inte längre: 0 och false. Uppgifterna gäller produkten, inte listan.
 - Att bli mottagare och att reservera kräver riktigt konto (`is_anonymous` falskt i JWT:n), som övriga regler från brief 91.
 
 **När något ändras:**

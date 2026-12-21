@@ -319,6 +319,10 @@ Beslut i `spec-forslag.md` K, data i `fas05-datamodell.md` (Delade önskelistor)
 7. **Säljs inte längre:** som i appen (brief 111), utan köplänk.
 8. **Ogiltig länk:** "Den här önskelistan finns inte längre" och knappen Hämta appen.
 9. Sidfot: en rad om Kroona och länk till kroona.com.
+10. **Varför appen** (2026-12-21, sajtens brief 08, bara när appen finns i butikerna, `appLive`):
+   - **Rutan överst** ersätter raden i punkt 3: rubriken "I appen ser du" och tre punkter: "Vad som redan är reserverat, så att ni inte köper samma sak", "Alla butiker som säljer produkterna, och deras priser" och "Om produkten finns begagnad". Knapparna **Hämta appen** och **Öppna i appen**. Diskret yta, ingen accentfärg; på mobil under rubriken, före produkterna.
+   - **Raden per produkt**, under köpknappen (dämpad, mindre): "Finns hos 4 butiker · även begagnad · **Se i appen**" (2+ butiker och begagnat), "Finns hos 4 butiker · **Se i appen**" (2+ butiker) eller "Finns även begagnad · **Se i appen**" (1 butik och begagnat). Annars, och när produkten inte säljs längre, ingen rad. Se i appen gör som Öppna i appen.
+   - Inga fler butiksnamn eller priser än köpknappens. Data: `store_count` och `has_used` i `shared_wishlist` (`fas05-datamodell.md` › Delade önskelistor).
 
 ### Följder
 - **B4:** delade listor har synliga Reservera-knappar (11d.2).

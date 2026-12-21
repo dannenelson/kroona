@@ -248,6 +248,40 @@ export async function checkSharedWishlists({ pg, admin, report, newPermanent, gu
       '9 shared_wishlist som anon: listan med önskemål, utan reservationer och mottagare, säljs inte längre märkt',
     );
     report((await call(anon, 'shared_wishlist', { p_token: t1 })) === null, '9 en återkallad länk ger tomt svar');
+
+    // Brief 08 (sajten): antal butiker och begagnat per rad, bara säljare som syns i appen.
+    const webItems = (web as unknown as { items: Record<string, unknown>[] }).items;
+    if (!webItems.some((i) => 'store_count' in i)) {
+      console.log('⚠️  store_count och has_used: INTE KONTROLLERAT (kör migrationen 20261221120000_shared_wishlist_store_count)');
+    } else {
+      const expected = (
+        await pg.query<{ product_id: string; store_count: number; has_used: boolean; hidden: number }>(
+          `select p.id as product_id,
+                  count(distinct o.seller_organization_id) filter (where org.status = 'active' and p.status = 'active')::int as store_count,
+                  coalesce(bool_or(o.condition_type = 'used') filter (where org.status = 'active' and p.status = 'active'), false) as has_used,
+                  count(*) filter (where org.status <> 'active')::int as hidden
+           from public.products p
+           left join public.offers o on o.product_id = p.id and o.status = 'active'
+           left join public.organizations org on org.id = o.seller_organization_id
+           where p.id = any($1) group by p.id`,
+          [webItems.map((i) => i.product_id)],
+        )
+      ).rows;
+      const byId = new Map(expected.map((r) => [r.product_id, r]));
+      const wrong = webItems.filter((i) => {
+        const e = byId.get(i.product_id as string);
+        return !e || i.store_count !== e.store_count || i.has_used !== e.has_used || (i.unavailable === true && i.store_count !== 0);
+      });
+      const known = webItems.find((i) => (i.store_count as number) > 0);
+      report(
+        wrong.length === 0 && !!known,
+        '9 shared_wishlist: store_count och has_used per produkt (aktiva erbjudanden från säljare som syns i appen)',
+        wrong.length ? `fel för ${wrong.length} rad(er)` : `t.ex. ${known?.store_count} butiker, begagnad ${known?.has_used}`,
+      );
+      const keys = new Set<string>([...Object.keys(web as object), ...webItems.flatMap((i) => Object.keys(i))]);
+      const bad = [...keys].filter((k) => /reserv|member|recipient|mottag|joined|user/i.test(k));
+      report(bad.length === 0, '9 shared_wishlist: inga nycklar som rör reservationer eller mottagare', bad.join(', '));
+    }
     const direct = [
       (await anon.from('wishlist_links').select('token')).data?.length ?? 0,
       (await a.client.from('wishlist_links').select('token')).data?.length ?? 0,
