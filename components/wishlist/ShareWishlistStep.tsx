@@ -34,12 +34,16 @@ import {
 } from '../../lib/db/wishlists';
 import { wishlistAppUrl, wishlistShareUrl } from '../../lib/wishlistLink';
 import type { UserCollection } from '../../types/catalog';
+import { useUserCollections } from '../../context/UserCollectionsContext';
+import { useProductsBySlugs } from '../../lib/db/hooks';
 
 /** Texterna (wireframes.md §11a); går att byta här. */
 export const SHARE_TEXT = {
   title: 'Dela önskelista',
   intro:
     'Alla med länken kan se listan. De som har Kroona kan reservera det de tänker köpa. Du ser inte vad som reserveras, så överraskningen finns kvar.',
+  missingSize: (n: number) => `${n} ${n === 1 ? 'produkt saknar' : 'produkter saknar'} storlek`,
+  addSize: 'Lägg till',
   share: 'Dela länk',
   copy: 'Kopiera länk',
   copied: { text: 'Länken till', after: 'är kopierad' },
@@ -174,6 +178,14 @@ function ShareWishlist({ collection }: { collection: UserCollection }) {
     }
   };
 
+  // Produkter med flera storlekar men ingen vald (2026-12-21): en rad med
+  // "Lägg till", som stänger sheeten (inget filter, ingen markering).
+  const current = useUserCollections().getUserCollection(slug) ?? collection;
+  const products = useProductsBySlugs(current.productIds).products;
+  const missingSize = products.filter(
+    (p) => !p.unavailable && (p.sizes?.length ?? 0) > 1 && !current.wishes?.[p.id]?.variantId,
+  ).length;
+
   const list = members.data ?? [];
   const heading = list.length > 0 ? SHARE_TEXT.sharedWith(list.length) : SHARE_TEXT.nobodyYet;
 
@@ -212,6 +224,15 @@ function ShareWishlist({ collection }: { collection: UserCollection }) {
         ) : (
           <Text style={styles.intro}>{SHARE_TEXT.intro}</Text>
         )}
+
+        {missingSize > 0 ? (
+          <Text style={styles.missing}>
+            {`${SHARE_TEXT.missingSize(missingSize)} · `}
+            <Text style={styles.missingLink} onPress={() => sheet.close()} accessibilityRole="link" suppressHighlighting={false}>
+              {SHARE_TEXT.addSize}
+            </Text>
+          </Text>
+        ) : null}
 
         <View style={styles.actions}>
           <Button onPress={share}>{SHARE_TEXT.share}</Button>
@@ -326,6 +347,14 @@ const useStyles = makeStyles((t) => ({
   body: {
     gap: spacing.xl,
     paddingHorizontal: spacing.screenMargin,
+  },
+  missing: {
+    ...typography.label,
+    color: t.colors.textSecondary,
+  },
+  missingLink: {
+    color: t.colors.textPrimary,
+    textDecorationLine: 'underline',
   },
   intro: {
     ...typography.body,
