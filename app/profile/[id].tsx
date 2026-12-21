@@ -8,7 +8,7 @@
 // byggs ur den egna profilen och de egna samlingarna, så att den syns även när
 // profilen är privat. Samlingarna är de som är Publik, som andra skulle se dem
 // (inga önskelistor eller privata samlingar). Följ ersätts av Redigera profil,
-// som öppnar profilpanelen direkt på Inställningar. Privat profil: raden "Din
+// som öppnar profilpanelen direkt på Inställningar › Profil (brief 142). Privat profil: raden "Din
 // profil är privat. Bara du ser det här." under namnet.
 import { ScrollView, Text, View } from 'react-native';
 import { REQUIRE_ACCOUNT_TEXT, useRequireAccount } from '../../components/auth/useRequireAccount';
@@ -37,7 +37,7 @@ import { useUserCollections } from '../../context/UserCollectionsContext';
 import { useProductsBySlugs } from '../../lib/db/hooks';
 import { cardImage } from '../../lib/catalog';
 import { currentSlug } from '../../data/productSlugs';
-import { openProfilePanel } from '../../lib/profilePanel';
+import { openProfilePanel, PROFILE_SETTINGS_PATH } from '../../lib/profilePanel';
 import type { Person } from '../../types/catalog';
 
 /** Texterna på den egna profilen (brief 141). */
@@ -171,7 +171,7 @@ export default function ProfileScreen() {
             {person.bio ? <Text style={styles.bio}>{person.bio}</Text> : <View style={styles.noBio} />}
             {own ? (
               // Redigera profil: profilpanelen öppnas direkt på Inställningar.
-              <Pill variant="filled" selected={false} onPress={() => openProfilePanel({ settings: true })}>
+              <Pill variant="filled" selected={false} onPress={() => openProfilePanel({ pages: PROFILE_SETTINGS_PATH })}>
                 {OWN_TEXT.edit}
               </Pill>
             ) : (

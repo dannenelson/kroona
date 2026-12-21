@@ -34,10 +34,16 @@ type RowProps = {
   onPress?: () => void;
   /** Hjälptext under etiketten (`caption`, `textSecondary`), brief 141. */
   hint?: string;
+  /**
+   * Valrad (brief 142): ett av flera alternativ. Bock till höger när vald, ingen
+   * chevron; läses som en radioknapp. Kräver `onPress`.
+   */
+  selected?: boolean;
 };
 
 /** En rad: ikon, text, och till höger värde, eget element eller chevron (tryckbar). */
-export function GroupedRow({ label, icon, value, trailing, onPress, hint }: RowProps) {
+export function GroupedRow({ label, icon, value, trailing, onPress, hint, selected }: RowProps) {
+  const choice = selected !== undefined;
   const styles = useStyles();
   const { colors } = useTheme();
   const labelText = (
@@ -63,14 +69,20 @@ export function GroupedRow({ label, icon, value, trailing, onPress, hint }: RowP
         </Text>
       ) : null}
       {trailing}
-      {onPress ? <Icon name="chevron-right" color={colors.textTertiary} size={iconSize.chevron} /> : null}
+      {choice ? (
+        // Lika bred plats med eller utan bock, så att etiketterna inte flyttar sig.
+        <View style={styles.check}>{selected ? <Icon name="check" color={colors.textPrimary} size={iconSize.md} /> : null}</View>
+      ) : onPress ? (
+        <Icon name="chevron-right" color={colors.textTertiary} size={iconSize.chevron} />
+      ) : null}
     </>
   );
   if (!onPress) return <View style={styles.row}>{content}</View>;
   return (
     <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityRole={choice ? 'radio' : 'button'}
+      accessibilityState={choice ? { checked: selected } : undefined}
+      accessibilityLabel={value ? `${label}, ${value}` : label}
       onPress={onPress}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
@@ -117,6 +129,10 @@ const useStyles = makeStyles((t) => ({
   // Etiketten syns hel; ett långt värde (visningsnamnet, brief 134) kortas.
   labelWithValue: {
     flexGrow: 1,
+  },
+  check: {
+    width: iconSize.md,
+    alignItems: 'center',
   },
   labelColumn: {
     flex: 1,

@@ -1,4 +1,6 @@
 // Publik profil (brief 91), ett steg i Inställningar i profilpanelen (brief 135).
+// Brief 142: sidan Integritet på Inställningars indexsida (rubriken Integritet,
+// raden heter fortfarande Publik profil).
 // Växeln visas direkt och återställs om ändringen inte sparades.
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -12,6 +14,9 @@ import PanelPage from './PanelPage';
 /** Texterna; går att byta här. */
 export const PUBLIC_PROFILE_TEXT = {
   title: 'Publik profil',
+  page: 'Integritet',
+  public: 'Publik',
+  private: 'Privat',
   on: 'På',
   off: 'Av',
   publicHint: 'Andra kan se ditt namn, ditt användarnamn och dina publika samlingar.',
@@ -41,7 +46,7 @@ export default function PublicProfilePage() {
   };
 
   return (
-    <PanelPage title={PUBLIC_PROFILE_TEXT.title}>
+    <PanelPage title={PUBLIC_PROFILE_TEXT.page}>
       <View style={styles.content}>
         <GroupedSection footer={isPublic ? PUBLIC_PROFILE_TEXT.publicHint : PUBLIC_PROFILE_TEXT.privateHint}>
           <GroupedRow

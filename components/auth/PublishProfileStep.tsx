@@ -10,7 +10,7 @@ import Button from '../Button';
 import Avatar from '../Avatar';
 import { useProfileActions, type OwnProfile, PROFILE_NAME_TEXT } from '../../lib/db/profile';
 import { LOGIN_ERROR_TEXT } from '../../lib/auth';
-import { openProfilePanel } from '../../lib/profilePanel';
+import { openProfilePanel, PROFILE_SETTINGS_PATH } from '../../lib/profilePanel';
 import { useSession } from '../../lib/session';
 
 /** Texterna i arket; går att byta här. */
@@ -45,7 +45,8 @@ function PublishProfileStep({ profile, onConfirmed }: { profile: OwnProfile; onC
 
   const openSettings = () => {
     sheet.close();
-    openProfilePanel({ settings: true });
+    // Namn och användarnamn ändras i Inställningar › Profil (brief 142).
+    openProfilePanel({ pages: PROFILE_SETTINGS_PATH });
   };
 
   return (

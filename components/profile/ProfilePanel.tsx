@@ -26,6 +26,9 @@ import { removeProfilePanel, useProfilePanelRequest, type ProfilePanelRequest } 
 import { PanelContext, PanelPageContext, type PanelApi, type PanelPageName } from './panelContext';
 import ProfileHome from './ProfileHome';
 import SettingsPage from './SettingsPage';
+import ProfileSettingsPage from './ProfileSettingsPage';
+import AppearancePage from './AppearancePage';
+import AccountPage from './AccountPage';
 import NotificationsSettingsPage from './NotificationsSettingsPage';
 import NamePage from './NamePage';
 import HandlePage from './HandlePage';
@@ -37,6 +40,9 @@ const PAGES: Record<PanelPageName, () => ReactNode> = {
   home: () => <ProfileHome />,
   settings: () => <SettingsPage />,
   notifications: () => <NotificationsSettingsPage />,
+  profileSettings: () => <ProfileSettingsPage />,
+  appearance: () => <AppearancePage />,
+  account: () => <AccountPage />,
   name: () => <NamePage />,
   handle: () => <HandlePage />,
   publicProfile: () => <PublicProfilePage />,
@@ -79,10 +85,10 @@ function Panel({ request }: { request: ProfilePanelRequest }) {
   const [closing, setClosing] = useState(false);
   const closingRef = useRef(false);
   const afterClose = useRef<(() => void) | null>(null);
-  const nextKey = useRef(2);
+  const nextKey = useRef(request.pages.length + 1);
   const [pages, setPages] = useState<Entry[]>(() => [
     { key: 0, name: 'home', closing: false, animated: false },
-    ...(request.settings ? [{ key: 1, name: 'settings' as const, closing: false, animated: false }] : []),
+    ...request.pages.map((name, i) => ({ key: i + 1, name, closing: false, animated: false })),
   ]);
   const open = pages.filter((p) => !p.closing);
   const activeKey = open[open.length - 1].key;

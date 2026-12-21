@@ -1,24 +1,24 @@
 // Profil (brief 64), första sidan i profilpanelen (brief 135): avatar, namn,
-// @handle, räknare och rader. Brief 141: Min profil (riktiga konton) stänger
-// panelen och öppnar den egna Profildetaljen; Inställningar och Hjälp öppnas i
-// panelen. Sparade produkter och Mina listor är borttagna (de finns i Sparat).
-// Längst ner versionen.
+// @handle, räknare och rader. Brief 142: överdelen (avatar, namn, @handle,
+// e-post och "Visa profil ›") är för riktiga konton en tryckyta som stänger
+// panelen och öppnar den egna Profildetaljen. Rader: Inställningar · Hjälp ·
+// Logga ut (brief 141 tog bort Sparade produkter och Mina listor). Längst ner
+// versionen.
 // Brief 89: en gäst ser en neutral personikon, "Gäst" och raden "Logga in"
 // överst; ett riktigt konto ser sitt namn, @handle och sin e-post.
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import Constants from 'expo-constants';
-import { makeStyles, typography, fonts, spacing, radius, profilePanel } from '../../theme';
+import { makeStyles, useTheme, typography, fonts, spacing, radius, iconSize, profilePanel } from '../../theme';
+import Icon from '../Icon';
 import { useSession } from '../../lib/session';
 import { useProfileDisplay } from '../../lib/db/profile';
 import { useSheet } from '../Sheet';
 import { makeLoginStep } from '../auth/LoginStep';
 import { useSnackbar } from '../Snackbar';
 import PanelPage from './PanelPage';
-import { NAME_TEXT } from './NamePage';
 import { usePanel } from './panelContext';
-import { AVATAR_TEXT, useAvatarMenu } from '../auth/useAvatarMenu';
 import { signOut } from '../../lib/auth';
 import { useSavedProducts } from '../../context/SavedProductsContext';
 import { useFollowedCollections } from '../../context/FollowedCollectionsContext';
@@ -42,7 +42,12 @@ export default function ProfileHome() {
   const panel = usePanel();
   const sheet = useSheet();
   const snackbar = useSnackbar();
-  const avatarMenu = useAvatarMenu();
+  const { colors } = useTheme();
+  /** Riktigt konto med hämtad profil: överdelen öppnar den egna profilen. */
+  const own = !isAnonymous && !!profile;
+  // Egen profil i appens fulla bredd: panelen stängs först.
+  const openOwnProfile = () =>
+    panel.leave(() => router.push({ pathname: '/profile/[id]', params: { id: OWN_PROFILE_ID } }));
   const [signingOut, setSigningOut] = useState(false);
   const version = Constants.expoConfig?.version ?? '1.0.0';
 
@@ -72,36 +77,38 @@ export default function ProfileHome() {
       threshold={NAME_THRESHOLD}
       footer={<Text style={styles.version}>{`${PROFILE_TEXT.version} ${version}`}</Text>}
     >
-      <View style={styles.head}>
-        {/* Egen profilbild (brief 133): menyn, eller inloggningen för en gäst. */}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={AVATAR_TEXT.change}
-          accessibilityState={{ busy: avatarMenu.busy }}
-          disabled={loading}
-          onPress={avatarMenu.open}
-        >
-          <Avatar {...avatar} anonymous={guest} busy={avatarMenu.busy} size={profilePanel.avatar} />
-        </Pressable>
+      {/* Överdelen (brief 142): för ett riktigt konto en enda tryckyta som stänger
+          panelen och öppnar den egna Profildetaljen. Bild och namn ändras i
+          Inställningar › Profil. En gäst har ingen tryckyta här. */}
+      <Pressable
+        style={({ pressed }) => [styles.head, pressed && styles.pressed]}
+        disabled={!own}
+        // Gästen: ingen knapp, namnet läses som rubrik som förut.
+        accessible={own}
+        accessibilityRole={own ? 'button' : undefined}
+        accessibilityLabel={own ? PROFILE_TEXT.viewProfileLabel : undefined}
+        onPress={own ? openOwnProfile : undefined}
+      >
+        <Avatar {...avatar} anonymous={guest} size={profilePanel.avatar} />
         <View style={styles.names}>
           {loading ? (
             // Platshållare medan profilen hämtas (brief 91), i namnradens höjd.
             <View style={styles.namePlaceholder} accessibilityLabel="Laddar" accessible />
           ) : (
-            // Tryck på namnet ändrar det (brief 134), bara riktiga konton.
-            <Text
-              style={styles.name}
-              accessibilityRole="header"
-              accessibilityHint={profile ? NAME_TEXT.title : undefined}
-              onPress={profile ? () => panel.push('name') : undefined}
-            >
+            <Text style={styles.name} accessibilityRole={own ? undefined : 'header'}>
               {name}
             </Text>
           )}
           {!guest && profile?.handle ? <Text style={styles.handle}>@{profile.handle}</Text> : null}
           {!guest && email ? <Text style={styles.handle}>{email}</Text> : null}
+          {own ? (
+            <View style={styles.viewProfile}>
+              <Text style={styles.viewProfileText}>{PROFILE_TEXT.viewProfile}</Text>
+              <Icon name="chevron-right" color={colors.textSecondary} size={iconSize.chevron} />
+            </View>
+          ) : null}
         </View>
-      </View>
+      </Pressable>
       <View style={styles.stats}>
         <Stat value={following} label="Följer" />
         <Stat value={savedProducts.length} label="Sparade" />
@@ -111,14 +118,6 @@ export default function ProfileHome() {
       <GroupedSection>
         {isAnonymous ? (
           <GroupedRow icon="user" label={PROFILE_TEXT.signIn} onPress={() => sheet.open(makeLoginStep())} />
-        ) : null}
-        {/* Egen profil i appens fulla bredd: panelen stängs först. Bara riktiga konton. */}
-        {!isAnonymous && profile ? (
-          <GroupedRow
-            icon="user"
-            label={PROFILE_TEXT.myProfile}
-            onPress={() => panel.leave(() => router.push({ pathname: '/profile/[id]', params: { id: OWN_PROFILE_ID } }))}
-          />
         ) : null}
         <GroupedRow icon="settings" label="Inställningar" onPress={() => panel.push('settings')} />
         <GroupedRow icon="info" label="Hjälp" onPress={() => panel.push('help')} />
@@ -133,7 +132,8 @@ export default function ProfileHome() {
 /** Texterna överst på Profil (brief 89); går att byta här. */
 const PROFILE_TEXT = {
   signIn: 'Logga in eller skapa konto',
-  myProfile: 'Min profil',
+  viewProfile: 'Visa profil',
+  viewProfileLabel: 'Visa din profil',
   version: 'Version',
   signOut: 'Logga ut',
   signOutTitle: 'Logga ut?',
@@ -160,8 +160,20 @@ const useStyles = makeStyles((t) => ({
     paddingTop: spacing.xs,
     paddingBottom: spacing.lg,
   },
+  pressed: {
+    backgroundColor: t.colors.pressed,
+  },
   names: {
     flex: 1,
+  },
+  viewProfile: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: spacing.xs,
+  },
+  viewProfileText: {
+    ...typography.body,
+    color: t.colors.textSecondary,
   },
   name: {
     ...typography.title2,
