@@ -1,7 +1,9 @@
 // Önskemål per rad (brief 137, wireframes.md §11b): ägarens önskemål på en
 // produkt i den egna önskelistan. Storlek (pillar ur produktens varianter, bara
 // när det finns fler än en, "Valfri" förvald), Antal (stegare 1–10) och
-// Anteckning (högst 140 tecken). Spara skriver till collection_items.
+// Kommentar (högst 140 tecken). Spara skriver till collection_items.
+// Efter testet (2026-12-21): hjälptext överst, rubriker i `label` och
+// `spacing.xl` mellan grupperna, `spacing.sm` mellan rubrik och kontroll.
 import { useState } from 'react';
 import { ScrollView, Text, TextInput, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
@@ -21,7 +23,8 @@ export const WISH_TEXT = {
   size: 'Storlek',
   any: 'Valfri',
   quantity: 'Antal',
-  note: 'Anteckning',
+  intro: 'Hjälp den som köper att välja rätt. Alla du delar listan med ser önskemålen.',
+  note: 'Kommentar',
   notePlaceholder: 'T.ex. helst den mörka',
   save: 'Spara',
   /** Kortets tryckbara text när produkten har flera storlekar och ingen är vald (bara ägaren). */
@@ -66,7 +69,7 @@ async function fetchSizes(productSlug: string): Promise<SizeOption[]> {
   });
 }
 
-function WishForm({ collection, productId, productName }: { collection: UserCollection; productId: string; productName: string }) {
+function WishForm({ collection, productId }: { collection: UserCollection; productId: string; productName: string }) {
   const styles = useStyles();
   const fields = useFieldStyles();
   const sheet = useSheet();
@@ -92,12 +95,11 @@ function WishForm({ collection, productId, productName }: { collection: UserColl
 
   return (
     <SheetContent footer={<Button onPress={save}>{WISH_TEXT.save}</Button>}>
-      <Text style={styles.product} numberOfLines={2}>
-        {productName}
-      </Text>
+      <View style={styles.form}>
+      <Text style={styles.intro}>{WISH_TEXT.intro}</Text>
       {options.length > 1 ? (
         <View style={styles.group}>
-          <Text style={fields.label}>{WISH_TEXT.size}</Text>
+          <Text style={styles.label}>{WISH_TEXT.size}</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pills}>
             <Pill size="filter" haptics="selection" selected={variantId === null} onPress={() => setVariantId(null)}>
               {WISH_TEXT.any}
@@ -117,11 +119,11 @@ function WishForm({ collection, productId, productName }: { collection: UserColl
         </View>
       ) : null}
       <View style={styles.group}>
-        <Text style={fields.label}>{WISH_TEXT.quantity}</Text>
+        <Text style={styles.label}>{WISH_TEXT.quantity}</Text>
         <QuantityStepper value={quantity} max={wishlistTokens.quantityMax} onChange={setQuantity} label={WISH_TEXT.quantity} />
       </View>
       <View style={styles.group}>
-        <Text style={fields.label} nativeID="wish-note-label">
+        <Text style={styles.label} nativeID="wish-note-label">
           {WISH_TEXT.note}
         </Text>
         <TextInput
@@ -141,16 +143,27 @@ function WishForm({ collection, productId, productName }: { collection: UserColl
         />
         <Text style={styles.count}>{`${note.trim().length}/${wishlistTokens.noteMax}`}</Text>
       </View>
+      </View>
     </SheetContent>
   );
 }
 
 const useStyles = makeStyles((t) => ({
-  product: {
+  form: {
+    gap: spacing.xl,
+  },
+  intro: {
     ...typography.body,
     color: t.colors.textSecondary,
   },
-  group: {},
+  // Gruppens rubrik: label i primärfärg, spacing.sm till kontrollen.
+  label: {
+    ...typography.label,
+    color: t.colors.textPrimary,
+  },
+  group: {
+    gap: spacing.sm,
+  },
   pills: {
     gap: spacing.sm,
   },

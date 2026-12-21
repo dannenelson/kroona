@@ -267,7 +267,7 @@ Beslut i `spec-forslag.md` K, data i `fas05-datamodell.md` (Delade önskelistor)
 5. Mottagarna ser visningsnamnet (brief 134). Önskelistor kräver redan konto (brief 91).
 
 ### 11b. Önskemål per rad (ägaren) — ✅ brief 137
-1. På den egna önskelistan: långt tryck eller ⋯ på produkten › **Önskemål** öppnar en sheet med **Storlek** (pillar ur produktens varianter, bara när det finns fler än en, "Valfri" förvald), **Antal** (stegare 1–10) och **Anteckning** (fält, högst 140 tecken, platshållaren "T.ex. helst den mörka"). Knappen Spara.
+1. På den egna önskelistan: långt tryck eller ⋯ på produkten › **Önskemål** öppnar en sheet med **Storlek** (pillar ur produktens varianter, bara när det finns fler än en, "Valfri" förvald), **Antal** (stegare 1–10) och **Kommentar** (fält, högst 140 tecken, platshållaren "T.ex. helst den mörka"; hette Anteckning före 2026-12-21). Knappen Spara. Överst hjälptexten "Hjälp den som köper att välja rätt. Alla du delar listan med ser önskemålen." (`body`, `textSecondary`), rubrikerna i `label` (`textPrimary`), `spacing.xl` mellan grupperna och `spacing.sm` mellan rubrik och kontroll. Produktnamnet visas inte längre i sheeten.
 2. Kortet visar önskemålen under priset: "M · 2 st · helst den mörka". Tomma värden visas inte. En produkt med flera storlekar utan vald storlek visar "Välj storlek" som tryckbar text, bara för ägaren.
 3. Snackbaren när man sparar i en önskelista är oförändrad ("Sparad i **<lista>** · Ändra", brief 127).
 4. Ingen inställning för färg: en annan färg är en annan produkt (Finns även i).
