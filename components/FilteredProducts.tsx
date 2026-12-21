@@ -5,7 +5,7 @@
 //
 // Brief 95: listan är skärmens skrollande vy (ProductList, virtualiserad).
 // Skärmens rubrik och intro skickas som `header` och skrollar med.
-import { useState, type ComponentProps, type ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { makeStyles, typography, spacing, filterList } from '../theme';
 import FilterRow from './FilterRow';
@@ -14,7 +14,7 @@ import ProductList, { type CardExtras } from './ProductList';
 import Button from './Button';
 import { LoadError, ProductGridPlaceholder } from './LoadState';
 import { useFilterSheet } from './FilterSheet';
-import { useSessionViewMode, type ViewMode } from '../hooks/useSessionViewMode';
+import { useSessionViewMode } from '../hooks/useSessionViewMode';
 import type { ProductFilters } from '../hooks/useProductFilters';
 import { sortOptions } from '../lib/productFilters';
 
@@ -39,8 +39,6 @@ type Props = {
   cardExtras?: CardExtras;
   /** Pillar först i filterraden (brief 137: Ledig). */
   leadingPills?: ComponentProps<typeof FilterRow>['leadingPills'];
-  /** Eget vyval med det här förvalet, i stället för sessionens (brief 137: en kolumn i delade önskelistor). */
-  ownViewMode?: ViewMode;
   /** Pull-to-refresh (brief 137: delad önskelista). */
   refreshControl?: ComponentProps<typeof ProductList>['refreshControl'];
   style?: StyleProp<ViewStyle>;
@@ -58,14 +56,11 @@ export default function FilteredProducts({
   onRemoveItem,
   cardExtras,
   leadingPills,
-  ownViewMode,
   refreshControl,
   style,
 }: Props) {
   const styles = useStyles();
-  const sessionViewMode = useSessionViewMode();
-  const localViewMode = useState<ViewMode>(ownViewMode ?? 'masonry');
-  const [viewMode, setViewMode] = ownViewMode ? localViewMode : sessionViewMode;
+  const [viewMode, setViewMode] = useSessionViewMode();
   const openFilterSheet = useFilterSheet();
 
   const listHeader = (

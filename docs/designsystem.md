@@ -379,10 +379,10 @@ Alla i `components/wishlist/`. Texter enligt wireframes.md §11a–d. Tokens `wi
 - **WishDetails** (`wishLines`, 2026-12-21): önskemålen som märkta rader under rubriken "Önskemål" (`label`, `textPrimary`), en rad per värde i `body` ("Storlek: 38", "Antal: 2", "Kommentar: …"). Tomma värden och antal 1 visas inte; utan önskemål ritas ingenting. Används i ReserveStep och WishlistProductRow; kortets `formatWish` är oförändrad.
 - **ReserveStep** (`makeReserveStep`, `useReservationActions`): sheet "Reservera <produkt>?" med önskemålen (WishDetails), `QuantityStepper` (bara när fler än en är lediga för mig) och texten om vem som ser reservationen. Svaren ok / taken / unavailable / denied blir snackbarer; läget läses om.
 - **WishlistProductRow:** raden på Produktdetalj (param `wishlist` = listans slug): listans namn med `gift`, önskemålen och `ReservationState`.
-- **GuestWishlist:** gästens läsläge (titel, "Önskelista av <namn>", **Logga in för att reservera**) med korten och önskemålen, en kolumn.
+- **GuestWishlist:** gästens läsläge (titel, "Önskelista av <namn>", **Logga in för att reservera**) med korten och önskemålen, i sessionens vyval (masonry som förval, 2026-12-21).
 - **Kortet:** `ProductCardText` har en valfri önskemålsrad (`wish: { text, action }`, `caption`/`label` efter kortets storlek, `textSecondary`; `action` som understruken tryckbar text, t.ex. "Välj storlek"). `ProductCard` tar `wish`, `footer` (under textblocket, inte i S), `extraMenuItems` (först i menyn), `imageOverlay` och `wishlist`. Skärmen skickar dem per kort via `ProductList`s `cardExtras` (`CardExtras`), inte genom kortet självt.
 - **TopBar:** `rightExtra` = en egen rund knapp till vänster om höger slot (utanför kapseln), högerknappens plats oförändrad. Används för Dela på den egna önskelistan, till vänster om ⋯; titeln i toppraden får då lika stor marginal på båda sidor.
-- **FilterRow:** `leadingPills` (snabbval direkt efter Filter, utanför filtertillståndet; Ledig). **FilteredProducts:** `ownViewMode` (eget vyval med förval i stället för sessionens; delade listor `single`) och `refreshControl`.
+- **FilterRow:** `leadingPills` (snabbval direkt efter Filter, utanför filtertillståndet; Ledig). **FilteredProducts:** `refreshControl` (`ownViewMode` borttagen 2026-12-21: alla listor följer sessionens vyval).
 
 ## Öppna frågor — sammanfattat
 

@@ -53,7 +53,6 @@ export default function GuestWishlist({ list, onSignIn, onBack }: Props) {
       <FilteredProducts
         filters={filters}
         cardExtras={extras}
-        ownViewMode="single"
         contentTop={insets.top + TOP_BAR_HEIGHT}
         contentBottom={insets.bottom + spacing.xxxl}
         replaceList={

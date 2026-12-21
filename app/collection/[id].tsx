@@ -453,7 +453,6 @@ export default function CollectionScreen() {
         onRemoveItem={curated || sharedList ? undefined : removeItem}
         cardExtras={ownCardExtras ?? sharedCardExtras}
         leadingPills={freePill}
-        ownViewMode={sharedList ? 'single' : undefined}
         refreshControl={
           sharedList ? <RefreshControl refreshing={pulling} onRefresh={() => void onPull()} progressViewOffset={insets.top} /> : undefined
         }

@@ -284,7 +284,7 @@ Beslut i `spec-forslag.md` K, data i `fas05-datamodell.md` (Delade önskelistor)
 
 ### 11d. Reservera (mottagare med konto) — ✅ brief 137
 1. **Delad önskelista:** Samlingsdetalj med heroraden "Önskelista av <namn>" (gåva, tryckbar till profilen om den är publik), utan Följ. Under heron, en gång: "Det du reserverar syns för andra som listan är delad med, men inte för <förnamn>."
-2. **En kolumn som standard** (ProductCard L), eftersom reservationen är huvudhandlingen. Vyväljaren finns kvar. Avviker med flit från B4 (inga synliga CTA:er i gridar).
+2. **Masonry som alla samlingar** (2 kolumner; ändrat 2026-12-21, först en kolumn som standard). Vyväljaren finns kvar och användarens val under sessionen gäller. Reservera syns även i masonry, vilket avviker med flit från B4 (inga synliga CTA:er i gridar). Gästens läsläge följer samma vyval.
 3. **Läge per produkt**, under önskemålen:
    - **Ledig:** knappen **Reservera** (secondary, small).
    - **Reserverad av dig:** bock, "Reserverad av dig" och textknappen **Ångra**.
