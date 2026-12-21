@@ -262,7 +262,7 @@ Beslut i `spec-forslag.md` K, data i `fas05-datamodell.md` (Delade önskelistor)
 **Nås från:** önskelistans ⋯ › Dela, raden i Sparat (⋯ eller långt tryck) › Dela, och en rund ikonknapp med `share` i toppraden till vänster om ⋯, i samma storlek och stil som tillbaka och ⋯ (ändrat 2026-12-18 efter test; först pillen Dela i heron). Hitta fler ligger kvar i heron. För önskelistor ersätter detta platshållaren. För samlingar är Dela fortfarande en platshållare.
 1. **Första gången:** sheet "Dela önskelista" med texten "Alla med länken kan se listan. De som har Kroona kan reservera det de tänker köpa. Du ser inte vad som reserveras, så överraskningen finns kvar." Knappen **Dela länk** (primary) öppnar systemets delning, och textlänken **Kopiera länk** visar snackbaren "Länken till **<lista>** är kopierad".
 2. **Hantera delning** (samma sheet när listan har en länk): rubrik "Delad med N" (eller "Ingen har öppnat länken än"), mottagarna som rader (avatar 40, namn, ⋯ › Ta bort, utan notis till mottagaren; tryck på raden öppnar personens profil om den är publik, annars går raden inte att trycka på, 2026-12-21), Dela länk, Kopiera länk, **Skapa ny länk** (bekräftelse: "Den gamla länken slutar fungera. De som redan har listan behåller den.") och **Sluta dela** (destruktiv, bekräftelse: "Ingen kommer åt listan längre, och länken slutar fungera.").
-3. Raden i Sparat: "Önskelista · N produkter · Delad". Heroraden: "Önskelista av dig · delad med N".
+3. Raden i Sparat: "Önskelista · N produkter · Delad". Heroraden: "Önskelista av dig · delad med N", eller "Önskelista av dig · delad" när listan har en länk men inga mottagare (siffran visas från 1, 2026-12-21).
 4. **Ägaren ser aldrig något som beror på reservationer:** inga märken, ingen varning när hon tar bort en produkt, samma lista som före delningen.
 5. Mottagarna ser visningsnamnet (brief 134). Önskelistor kräver redan konto (brief 91).
 
@@ -299,7 +299,6 @@ Beslut i `spec-forslag.md` K, data i `fas05-datamodell.md` (Delade önskelistor)
 
 **Avvikelser i bygget (brief 137):**
 - Länken i appen är `kroona://o/<token>` (i Expo Go `exp://…/--/o/<token>`, som Expo Go kräver); `https://kroona.com/o/<token>` är det som delas, och den öppnar appen först med universal links (brief 139).
-- Heroraden "delad med 0" när listan har en länk men ingen mottagare än.
 - Kortet visar inte "1 st"; antal visas från 2.
 - Ingen snackbar när önskemål sparas.
 - Ta bort mottagare utan bekräftelse, med snackbaren "<namn> togs bort från <lista>". Snackbarer efter Skapa ny länk och Sluta dela.

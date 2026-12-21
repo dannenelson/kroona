@@ -154,11 +154,14 @@ export default function CollectionScreen() {
         name: userCollection.name,
         products: userProducts.products,
         // Önskelista (brief 75): alltid privat, gåva i stället för lås.
-        // Delad (brief 137, §11a.3): "Önskelista av dig · delad med N".
+        // Delad (brief 137, §11a.3): "Önskelista av dig · delad med N", eller
+        // "· delad" när listan har en länk men ingen mottagare än (siffran från 1).
         byline:
           userCollection.kind === 'wishlist'
             ? isShared(sharing)
-              ? `Önskelista av dig · delad med ${sharing?.memberCount ?? 0}`
+              ? sharing?.memberCount
+                ? `Önskelista av dig · delad med ${sharing.memberCount}`
+                : 'Önskelista av dig · delad'
               : 'Önskelista av dig'
             : userCollection.visibility === 'public'
               ? 'Publik samling av dig'
