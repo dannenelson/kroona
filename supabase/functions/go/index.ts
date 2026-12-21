@@ -17,6 +17,16 @@
 // inte via en webbläsare. verify_jwt = false i config.toml, eftersom GET saknar
 // JWT; POST läser JWT:n själv med auth.getUser.
 //
+// Spärren (brief 138), i public.go_register (migrationen go_rate):
+// - Nyckel per besökare: user_id för POST med användare, annars en HMAC-SHA256
+//   av klientens IP (första adressen i x-forwarded-for) och dagens datum (UTC)
+//   med secreten GO_RATE_SECRET. Saknas secreten: ingen IP-nyckel, en varning,
+//   och bara taket per erbjudande gäller.
+// - Samma nyckel och erbjudande inom fönstret: samma click_id och adress.
+// - Tak enligt GO_LIMITS. Över taket sparas inget, men användaren kommer ändå
+//   fram: GET 302 till erbjudandets vanliga adress, POST { url, click_id: null }.
+// - HEAD och förhandsvisningar/robotar (user agent, BOT_UA): 302 utan klick.
+//
 // Deploy: npx supabase functions deploy go --project-ref <ref>
 
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.120.0";
@@ -24,6 +34,21 @@ import { buildTarget, newClickId, type Channel } from "./link.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+const RATE_SECRET = Deno.env.get("GO_RATE_SECRET") ?? "";
+
+/** Spärrens tal (brief 138). Ändra här och deploya om go. */
+const GO_LIMITS = {
+  /** Fönstret för dubbletter och tak, i minuter. */
+  windowMinutes: 10,
+  /** Nya klick per nyckel och fönster, över alla erbjudanden. */
+  maxPerKey: 30,
+  /** Nya klick per erbjudande och fönster via GET (och POST utan nyckel), oavsett nyckel. */
+  maxPerOffer: 120,
+} as const;
+
+/** Förhandsvisningar och sökrobotar: skapar inga klick. */
+const BOT_UA =
+  /bot|crawler|spider|facebookexternalhit|Slackbot|Twitterbot|WhatsApp|TelegramBot|Discordbot|LinkedInBot|SkypeUriPreview|Applebot|Googlebot|bingbot/i;
 
 const ORIGINS = ["product_detail", "dialog", "web"] as const;
 type Origin = (typeof ORIGINS)[number];
@@ -49,6 +74,42 @@ function json(body: unknown, status = 200): Response {
 
 const notFound = () => json({ error: "not_found" }, 404);
 
+const redirect = (location: string) =>
+  new Response(null, { status: 302, headers: { Location: location, "Cache-Control": "no-store" } });
+
+let warnedNoSecret = false;
+let hmacKey: Promise<CryptoKey> | null = null;
+
+/** Klientens IP enligt Supabase Edge Functions: första adressen i x-forwarded-for. */
+function clientIp(req: Request): string | null {
+  const first = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  return first || null;
+}
+
+/**
+ * 'ip:' + HMAC-SHA256(GO_RATE_SECRET, "<YYYY-MM-DD>|<ip>") i hex, eller null om
+ * secreten eller IP:t saknas. IP:t sparas aldrig.
+ */
+async function ipKey(req: Request): Promise<string | null> {
+  if (!RATE_SECRET) {
+    if (!warnedNoSecret) console.warn("go: GO_RATE_SECRET saknas, ingen IP-nyckel (bara taket per erbjudande)");
+    warnedNoSecret = true;
+    return null;
+  }
+  const ip = clientIp(req);
+  if (!ip) return null;
+  hmacKey ??= crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(RATE_SECRET),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const day = new Date().toISOString().slice(0, 10);
+  const sig = await crypto.subtle.sign("HMAC", await hmacKey, new TextEncoder().encode(`${day}|${ip}`));
+  return `ip:${Array.from(new Uint8Array(sig), (b) => b.toString(16).padStart(2, "0")).join("")}`;
+}
+
 async function userFromToken(db: SupabaseClient, req: Request): Promise<{ id: string | null; isAdmin: boolean }> {
   const token = req.headers.get("Authorization")?.replace(/^Bearer\s+/i, "") ?? "";
   if (!token) return { id: null, isAdmin: false };
@@ -60,13 +121,15 @@ async function userFromToken(db: SupabaseClient, req: Request): Promise<{ id: st
   return { id, isAdmin: profile?.is_kroona_admin === true };
 }
 
-async function click(
+type Offer = OfferLookup & { url: string; seller: NonNullable<OfferLookup["seller"]> };
+
+/** Erbjudandet om det får klickas, annars null (404). */
+async function findOffer(
   db: SupabaseClient,
   offerId: string,
-  origin: Origin,
-  user: { id: string | null; isAdmin: boolean },
+  user: { isAdmin: boolean },
   viaGet: boolean,
-): Promise<{ url: string; click_id: string } | null> {
+): Promise<Offer | null> {
   const { data, error } = await db
     .from("offers")
     .select("id, product_id, variant_id, url, status, source_id, seller:organizations(id, status, commercial_mode), source:sources(network)")
@@ -77,8 +140,21 @@ async function click(
   if (!offer || offer.status !== "active" || !offer.url || !offer.seller) return null;
   const sellerOk =
     offer.seller.status === "active" || (offer.seller.status === "hidden" && (user.isAdmin || viaGet));
-  if (!sellerOk) return null;
+  return sellerOk ? (offer as Offer) : null;
+}
 
+/**
+ * Sparar klicket via spärren. click_id är null när ett tak slog till; url är
+ * då erbjudandets vanliga adress, så att användaren ändå kommer fram.
+ */
+async function click(
+  db: SupabaseClient,
+  offer: Offer,
+  origin: Origin,
+  userId: string | null,
+  visitorKey: string | null,
+  perOffer: boolean,
+): Promise<{ url: string; click_id: string | null }> {
   const channel = offer.seller.commercial_mode;
   const network = channel === "network" ? (offer.source?.network ?? null) : null;
 
@@ -86,22 +162,39 @@ async function click(
   for (let attempt = 0; attempt < 3; attempt++) {
     const clickId = newClickId();
     const target = buildTarget(offer.url, clickId, channel, network);
-    if (target.warning) console.warn(`go: ${target.warning} (offer ${offer.id})`);
-    const { error: insertError } = await db.from("clicks").insert({
-      click_id: clickId,
-      offer_id: offer.id,
-      product_id: offer.product_id,
-      variant_id: offer.variant_id,
-      seller_organization_id: offer.seller.id,
-      source_id: offer.source_id,
-      channel,
-      network,
-      user_id: user.id,
-      origin,
-      target_url: target.url,
+    const { data, error } = await db.rpc("go_register", {
+      p_visitor_key: visitorKey,
+      p_per_offer: perOffer,
+      p_window_minutes: GO_LIMITS.windowMinutes,
+      p_max_per_key: GO_LIMITS.maxPerKey,
+      p_max_per_offer: GO_LIMITS.maxPerOffer,
+      p_click_id: clickId,
+      p_offer_id: offer.id,
+      p_product_id: offer.product_id,
+      p_variant_id: offer.variant_id,
+      p_seller_organization_id: offer.seller.id,
+      p_source_id: offer.source_id,
+      p_channel: channel,
+      p_network: network,
+      p_user_id: userId,
+      p_origin: origin,
+      p_target_url: target.url,
     });
-    if (!insertError) return { url: target.url, click_id: clickId };
-    if (insertError.code !== "23505") throw new Error(`clicks: ${insertError.message}`);
+    if (error) {
+      if (error.code === "23505") continue;
+      throw new Error(`go_register: ${error.message}`);
+    }
+    const row = (data as { status: string; click_id: string | null; url: string | null }[] | null)?.[0];
+    if (row?.status === "new") {
+      if (target.warning) console.warn(`go: ${target.warning} (offer ${offer.id})`);
+      return { url: target.url, click_id: clickId };
+    }
+    if (row?.status === "repeat" && row.click_id && row.url) return { url: row.url, click_id: row.click_id };
+    if (row?.status === "limited") {
+      console.warn(`go: tak nått, klicket räknas inte (offer ${offer.id})`);
+      return { url: offer.url, click_id: null };
+    }
+    throw new Error(`go_register: oväntat svar ${JSON.stringify(data)}`);
   }
   throw new Error("clicks: kunde inte skapa ett unikt click_id");
 }
@@ -116,16 +209,19 @@ Deno.serve(async (req) => {
   });
 
   try {
-    if (req.method === "GET") {
+    if (req.method === "GET" || req.method === "HEAD") {
       const url = new URL(req.url);
       // /functions/v1/go/<offer_id> (eller /go/<offer_id>): sista ledet är id:t.
       const offerId = url.pathname.split("/").filter(Boolean).pop() ?? "";
       if (!UUID.test(offerId)) return notFound();
+      const offer = await findOffer(db, offerId, { isAdmin: false }, true);
+      if (!offer) return notFound();
+      // HEAD, förhandsvisningar och robotar: vidare till butiken, utan klick.
+      if (req.method === "HEAD" || BOT_UA.test(req.headers.get("user-agent") ?? "")) return redirect(offer.url);
       const from = url.searchParams.get("from");
       const origin: Origin = ORIGINS.includes(from as Origin) ? (from as Origin) : "web";
-      const result = await click(db, offerId, origin, { id: null, isAdmin: false }, true);
-      if (!result) return notFound();
-      return new Response(null, { status: 302, headers: { Location: result.url, "Cache-Control": "no-store" } });
+      const result = await click(db, offer, origin, null, await ipKey(req), true);
+      return redirect(result.url);
     }
 
     if (req.method === "POST") {
@@ -139,8 +235,11 @@ Deno.serve(async (req) => {
       if (!UUID.test(offerId)) return notFound();
       if (!ORIGINS.includes(body.origin as Origin)) return json({ error: "invalid_origin" }, 400);
       const user = await userFromToken(db, req);
-      const result = await click(db, offerId, body.origin as Origin, user, false);
-      if (!result) return notFound();
+      const offer = await findOffer(db, offerId, user, false);
+      if (!offer) return notFound();
+      const visitorKey = user.id ? `u:${user.id}` : await ipKey(req);
+      // Utan nyckel (secreten saknas) gäller taket per erbjudande även för POST.
+      const result = await click(db, offer, body.origin as Origin, user.id, visitorKey, visitorKey === null);
       return json(result);
     }
 

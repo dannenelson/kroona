@@ -100,6 +100,12 @@ async function main() {
   const created: string[] = [];
   const clickRow = async (clickId: string) =>
     (await q<ClickRow>(`select * from public.clicks where click_id = $1`, [clickId]))[0];
+  // Spärren i go (brief 138) gör samma klick inom 10 minuter till ett. Skriptet
+  // vill ha nya klick varje gång, så spärrens rad för varje klick tas bort direkt.
+  const hasRate = (await q<{ ok: boolean }>(`select to_regclass('private.go_rate') is not null as ok`))[0].ok;
+  const forgetRate = async (clickId: string | undefined | null) => {
+    if (hasRate && clickId) await pg.query(`delete from private.go_rate where click_id = $1`, [clickId]);
+  };
 
   try {
     // --- Databasen -----------------------------------------------------------------
@@ -145,12 +151,15 @@ async function main() {
 
     // --- POST med gästens JWT --------------------------------------------------------
     console.log('\nPOST (appen)');
-    const post = (offerId: string, origin = 'product_detail', token = guest.token) =>
-      fetch(GO, {
+    const post = async (offerId: string, origin = 'product_detail', token = guest.token) => {
+      const res = await fetch(GO, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}`, apikey: env.anonKey, 'content-type': 'application/json' },
         body: JSON.stringify({ offer_id: offerId, origin }),
       });
+      await forgetRate(((await res.clone().json().catch(() => ({}))) as { click_id?: string }).click_id);
+      return res;
+    };
     const res = await post(homeroom.id);
     const body = (await res.json().catch(() => ({}))) as { url?: string; click_id?: string };
     if (body.click_id) created.push(body.click_id);
@@ -182,8 +191,11 @@ async function main() {
 
     // --- GET utan JWT ------------------------------------------------------------------
     console.log('\nGET (webben)');
-    const get = (offerId: string, from?: string) =>
-      fetch(`${GO}/${offerId}${from ? `?from=${from}` : ''}`, { redirect: 'manual' });
+    const get = async (offerId: string, from?: string) => {
+      const res = await fetch(`${GO}/${offerId}${from ? `?from=${from}` : ''}`, { redirect: 'manual' });
+      await forgetRate((res.headers.get('location') ?? '').match(/(?:cid|clickref)=(kr_[a-z0-9]{12})/)?.[1]);
+      return res;
+    };
     const g = await get(testshop.id);
     const location = g.headers.get('location') ?? '';
     const gClick = location.match(/cid=(kr_[a-z0-9]{12})/)?.[1];

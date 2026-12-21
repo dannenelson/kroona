@@ -549,6 +549,16 @@ Då går hela kedjan att visa i telefonen.
 8. **Inga riktiga köp** hos HomeRoom i 0.5. Det provas senare.
 9. **Köp via nätverk utan Kroona-klick** (ingen clickref, eller en okänd) sparas ändå som köp, märkta "utan Kroona-klick". Pengarna kommer från nätverket oavsett. Kroonas klickstatistik räknar dem inte (brief 105).
 
+### Spärr på klicken (brief 138, 2026-12-21)
+
+Ingen ska kunna fylla klickloggen med falska eller dubbla klick, men en riktig användare kommer alltid fram till butiken.
+
+- **Nyckel per besökare:** `user_id` för POST med användare (anonym eller inloggad). POST utan användare och alla GET får en HMAC-SHA256 av klientens IP (första adressen i `x-forwarded-for`) och dagens datum (UTC), med secreten `GO_RATE_SECRET`. Saknas secreten finns ingen IP-nyckel: `go` loggar en varning och bara taket per erbjudande gäller.
+- **Dubbletter:** samma nyckel till samma erbjudande inom 10 minuter, med det tidigare klicket fortfarande giltigt, ger samma `click_id` och adress och ingen ny rad (GET och POST).
+- **Tak:** högst 30 nya klick per nyckel och 10 minuter, och högst 120 nya klick per erbjudande och 10 minuter via GET (och POST utan nyckel). Över taket sparas inget, men GET svarar ändå 302 till erbjudandets vanliga adress och POST `{ url, click_id: null }`. Talen står i `GO_LIMITS` i `supabase/functions/go/index.ts`.
+- **Förhandsvisningar och robotar** (user agent enligt en kort lista, t.ex. `facebookexternalhit`, `Slackbot`, `bot`) och `HEAD`: 302 till den vanliga adressen, inget klick.
+- **Lagring:** `private.go_rate` (nyckel, erbjudande, click_id, tid), RLS utan policyer. Kontroll och registrering sker i ett anrop, `public.go_register` (security definer, bara service_role), med transaktionslås per nyckel och erbjudande. Nyckeln och raderna finns aldrig i `clicks`. pg_cron (`go-rate-cleanup`, minut 17 varje timme) tar bort rader äldre än 24 timmar. Inget IP i klartext, ingen user agent och inga cookies sparas någonstans.
+
 ---
 
 ## Kategoriträdet (D0, beslutat av Daniel 2026-12-02)

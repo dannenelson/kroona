@@ -27,6 +27,7 @@ import { checkLogos } from './verify-logos';
 import { checkAvatar } from './verify-avatar';
 import { checkDisplayNameRules } from './verify-display-name';
 import { checkSharedWishlists } from './verify-wishlists';
+import { checkGoLimits } from './verify-go-limits';
 import { resetTestGuest, testGuest } from './lib/test-guest';
 
 /**
@@ -743,6 +744,10 @@ async function main() {
     // --- Delade önskelistor (brief 136) ---------------------------------------------
     console.log('\nDelade önskelistor (brief 136)');
     await checkSharedWishlists({ pg, admin, report, newPermanent, guest: testGuest });
+
+    // --- Spärren på klicken i go (brief 138) ----------------------------------------
+    console.log('\nSpärren i go (brief 138)');
+    await checkGoLimits({ pg, report, guest: testGuest });
 
     // --- Constraints (i en transaktion som rullas tillbaka) ------------------
     console.log('\nConstraints');
