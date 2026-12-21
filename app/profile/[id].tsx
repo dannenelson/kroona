@@ -11,11 +11,12 @@
 // som öppnar profilpanelen direkt på Inställningar › Profil (brief 142). Privat profil: raden "Din
 // profil är privat. Bara du ser det här." under namnet.
 //
-// Toppen (brief 143, wireframes §4): med omslagsbild ProfileHero (cover,
-// parallax, toning) och avataren som överlappar coverns nederkant till vänster
-// med en ring i bakgrundsfärgen, knappen till höger i samma höjd, texten
-// vänsterställd under. Utan omslagsbild den centrerade toppen som förut. Under
-// namnet: bio (radbrytningar visas, inga länkar) och raden med sociala kanaler.
+// Toppen (brief 143, wireframes §4): samma uppbyggnad med och utan omslagsbild
+// (brief 143b). Avataren till vänster och knappen till höger på samma rad,
+// texten vänsterställd under: namn, @handle, följare och samlingar, bio
+// (radbrytningar visas, inga länkar) och raden med sociala kanaler. Med
+// omslagsbild ligger ProfileHero (cover, parallax, toning) ovanför, och
+// avataren överlappar coverns nederkant med en ring i bakgrundsfärgen.
 import { Linking, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { REQUIRE_ACCOUNT_TEXT, useRequireAccount } from '../../components/auth/useRequireAccount';
 import Reanimated, {
@@ -219,17 +220,16 @@ export default function ProfileScreen() {
       {following ? 'Följer' : 'Följ'}
     </Pill>
   );
-  const align = hasCover ? styles.start : styles.center;
   const texts = (
     <>
-      <Text style={[styles.name, align]}>{person.name}</Text>
-      {isPrivate ? <Text style={[styles.private, align]}>{OWN_TEXT.private}</Text> : null}
+      <Text style={styles.name}>{person.name}</Text>
+      {isPrivate ? <Text style={styles.private}>{OWN_TEXT.private}</Text> : null}
       {person.handle ? <Text style={styles.handle}>@{person.handle}</Text> : null}
       <Text style={styles.meta}>
         {formatCount(person.followers)} följare · {collections.length} {collections.length === 1 ? 'samling' : 'samlingar'}
       </Text>
-      {person.bio ? <Text style={[styles.bio, align]}>{person.bio}</Text> : null}
-      <SocialRow entries={person.social ?? []} centered={!hasCover} />
+      {person.bio ? <Text style={styles.bio}>{person.bio}</Text> : null}
+      <SocialRow entries={person.social ?? []} />
     </>
   );
 
@@ -246,30 +246,21 @@ export default function ProfileScreen() {
         }}
       >
         {hasCover ? (
-          <>
-            <ProfileHero
-              width={width}
-              height={coverHeight}
-              parallaxStyle={parallaxStyle}
-              cover={<ProductImage uri={person.coverUrl} style={{ width, height: coverHeight }} />}
-            />
-            <View style={styles.coverBody}>
-              <View style={styles.coverRow}>
-                <View style={styles.ring}>{avatar}</View>
-                <Reanimated.View style={[styles.coverButton, revealStyle]}>{button}</Reanimated.View>
-              </View>
-              <Reanimated.View style={[styles.coverText, revealStyle]}>{texts}</Reanimated.View>
-            </View>
-          </>
-        ) : (
-          <View style={styles.head}>
-            {avatar}
-            <Reanimated.View style={[styles.headText, revealStyle]}>
-              {texts}
-              <View style={styles.buttonGap}>{button}</View>
-            </Reanimated.View>
+          <ProfileHero
+            width={width}
+            height={coverHeight}
+            parallaxStyle={parallaxStyle}
+            cover={<ProductImage uri={person.coverUrl} style={{ width, height: coverHeight }} />}
+          />
+        ) : null}
+        {/* Samma topp med och utan omslagsbild (brief 143b); bara covern, ringen och överlappet skiljer. */}
+        <View style={styles.topBody}>
+          <View style={[styles.topRow, hasCover && styles.overlap]}>
+            <View style={hasCover ? styles.ring : undefined}>{avatar}</View>
+            <Reanimated.View style={[hasCover && styles.ringButton, revealStyle]}>{button}</Reanimated.View>
           </View>
-        )}
+          <Reanimated.View style={[styles.topText, revealStyle]}>{texts}</Reanimated.View>
+        </View>
 
         {collections.length > 0 && (
           <Reanimated.View style={revealStyle}>
@@ -312,12 +303,12 @@ export default function ProfileScreen() {
  * tryck öppnar tjänstens app eller webb; adressen byggs bara ur det validerade
  * namnet (lib/social.ts).
  */
-function SocialRow({ entries, centered }: { entries: NonNullable<Person['social']>; centered: boolean }) {
+function SocialRow({ entries }: { entries: NonNullable<Person['social']> }) {
   const styles = useStyles();
   const { colors } = useTheme();
   if (entries.length === 0) return null;
   return (
-    <View style={[styles.social, centered && styles.socialCentered]}>
+    <View style={styles.social}>
       {entries.map(({ service, username }) => {
         const info = SOCIAL_INFO[service];
         const Brand = brandIconRegistry[info.icon];
@@ -354,16 +345,6 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.textSecondary,
     paddingHorizontal: spacing.screenMargin,
   },
-  head: {
-    alignItems: 'center',
-    paddingHorizontal: spacing.screenMargin,
-    paddingTop: spacing.lg,
-    gap: spacing.lg,
-  },
-  headText: {
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
   name: {
     ...typography.title1,
     color: t.colors.textPrimary,
@@ -382,37 +363,35 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.textPrimary,
     marginTop: spacing.sm,
   },
-  center: {
-    textAlign: 'center',
-  },
-  start: {
-    textAlign: 'left',
-  },
-  // Utan omslagsbild: luft mellan texten och knappen (förut bions marginal).
-  buttonGap: {
-    marginTop: spacing.md,
-  },
-  // Med omslagsbild: innehållet ligger på temats bakgrund ovanpå heroens nederkant.
-  coverBody: {
+  // Toppen under covern (eller under tillbakapilen): på temats bakgrund, så att
+  // covern glider in bakom vid parallax.
+  topBody: {
     backgroundColor: t.colors.bg,
     paddingHorizontal: spacing.screenMargin,
   },
-  // Avataren överlappar coverns nederkant med halva sin höjd (och ringen).
-  coverRow: {
+  // Avatar vänster, knapp höger, nederkanterna i linje.
+  topRow: {
     flexDirection: 'row',
     alignItems: 'flex-end',
     justifyContent: 'space-between',
+  },
+  // Med omslagsbild: avataren överlappar coverns nederkant med halva sin höjd.
+  overlap: {
     marginTop: -(profileAvatar / 2 + spacing.xs),
   },
+  // Ringen i bakgrundsfärgen; den negativa marginalen håller avataren vid
+  // sidmarginalen, som utan omslagsbild.
   ring: {
     padding: spacing.xs,
+    marginLeft: -spacing.xs,
     borderRadius: radius.full,
     backgroundColor: t.colors.bg,
   },
-  coverButton: {
+  // Knappens nederkant i linje med avatarens, inte ringens.
+  ringButton: {
     paddingBottom: spacing.xs,
   },
-  coverText: {
+  topText: {
     alignItems: 'flex-start',
     gap: spacing.xs,
     paddingTop: spacing.md,
@@ -423,9 +402,6 @@ const useStyles = makeStyles((t) => ({
     columnGap: spacing.lg,
     rowGap: spacing.sm,
     marginTop: spacing.sm,
-  },
-  socialCentered: {
-    justifyContent: 'center',
   },
   socialItem: {
     flexDirection: 'row',

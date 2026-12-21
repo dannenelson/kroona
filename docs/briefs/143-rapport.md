@@ -87,6 +87,11 @@ Migrationen heter `supabase/migrations/20261221140000_profile_top.sql`.
 - **§9 Profil:** "Senare (brief 143)" är ersatt med den byggda ordningen.
 
 ## Fynd
+- **Efter Daniels körning (2026-12-21), rättat av Daniel:**
+  - **Seed:** `scripts/seed.ts` ger nu företagsanvändarna `social: {}` och `cover_url: null`. En upsert med flera rader fyller saknade kolumner med null, och `social` är not null.
+  - **Rättigheter:** migrationen `20261221150000_profile_top_grant.sql` ger authenticated execute på `private.social_username_valid`. Triggern körs som användaren, så utan rättigheten nekades varje ändring av kanalerna med `42501`.
+  - Båda är körda och `db:verify` är grön.
+- **Avvikelse återställd:** toppen utan omslagsbild ändrades i brief 143b till samma vänsterställda uppbyggnad som med omslagsbild.
 - Profilbildens städning skulle ha raderat omslaget (se ovan). Det är rättat.
 - Omslaget i appen läses ur `Person.coverUrl` från `people`-frågan, och för den egna profilen ur `useOwnProfile`. Ett nytt omslag syns direkt på den egna profilen. Personlistan hämtas om i bakgrunden.
 

@@ -511,7 +511,9 @@ async function main() {
           social: Object.fromEntries((p.social ?? []).map((s) => [s.service, s.username])),
           is_public: true,
         })),
-        ...COMPANY_USERS.map((u) => ({ id: companyUserId.get(u.slug), name: u.name, is_public: false })),
+        // Samma nycklar som personerna: en upsert med flera rader fyller saknade kolumner med null,
+        // och social är not null (brief 143).
+        ...COMPANY_USERS.map((u) => ({ id: companyUserId.get(u.slug), name: u.name, is_public: false, cover_url: null, social: {} })),
       ],
       { onConflict: 'id' },
     ),

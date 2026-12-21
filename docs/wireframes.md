@@ -92,7 +92,7 @@ Varumärkesidentitet täcks av Partnerdetalj.
 
 **Toppen före release (Daniel 2026-12-21, byggs i brief 143, `spec-forslag.md` H4):**
 1. **Med omslagsbild:** `ProfileHero` som på Partnerdetalj och Samlingsdetalj, cover 60 % av 4:5 med parallax och svag toning. Tillbakapil ovanpå covern (⋯ kommer med rapportera och blockera, brief 145; brief 143 lägger ingen tom meny). Avataren (96) överlappar coverns nederkant till vänster, med en ring i sidans bakgrundsfärg. Till höger i samma höjd: **Följ/Följer**, eller **Redigera profil** på den egna profilen (öppnar Inställningar › Profil).
-2. **Utan omslagsbild:** dagens centrerade topp, oförändrad enligt brief 143 (avatar, text, knappen under bion), utan tom yta eller påhittad toning. Bio och kanaler centrerade.
+2. **Utan omslagsbild:** samma vänsterställda uppbyggnad som med omslagsbild, bara utan covern (Daniel 2026-12-21, brief 143b): avatar 96 till vänster och knappen till höger på samma rad, nederkanterna i linje, under tillbakapilen; texten vänsterställd under. Ingen tom yta eller påhittad toning. Profilen ska se likadan ut med och utan omslagsbild, så att toppen inte byter form när någon lägger till en.
 3. Under: namn, @handle, "N följare · M samlingar".
 4. **Bio:** högst 160 tecken, ingen formatering, radbrytningar tillåts (högst 3). Länkar i bion är vanlig text, aldrig klickbara.
 5. **Sociala kanaler:** en rad med ikon och @användarnamn per kanal, i ordningen Instagram · TikTok · Pinterest · YouTube. Högst ett per tjänst. Användaren anger bara användarnamnet; appen bygger länken och öppnar tjänstens app eller webb. Ingen egen webbplats, LinkedIn eller X (Daniel 2026-12-21).
