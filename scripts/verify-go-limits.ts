@@ -8,7 +8,13 @@
 //
 // Alla GET från skriptet kommer från samma IP, alltså samma nyckel. Fall 2
 // fyller nyckelns tak och körs därför sist; räkningen utgår från de rader
-// nyckeln redan har i fönstret.
+// nyckeln redan har i fönstret och görs i private.go_rate, inte via Location.
+//
+// Bara erbjudanden vars säljare har en kanal som bär click_id i länken
+// (direct, eller network med Awin). Kanal none får länken orörd: klicket
+// sparas ändå, men syns inte i Location. Städningen går via spärrtabellen:
+// alla rader för testets nycklar (IP och testgästen) som skapats under
+// körningen, och klicken de pekar på.
 import type { Client } from 'pg';
 import { env } from './lib/env';
 
@@ -32,26 +38,25 @@ export async function checkGoLimits({ pg, report, guest }: Deps) {
   }
   const count = async (sql: string, params: unknown[] = []) => Number((await pg.query(sql, params)).rows[0].n);
   const created: string[] = [];
+  const runStart = (await pg.query<{ t: Date }>(`select now() as t`)).rows[0].t;
+  const keys: string[] = [];
   const keep = (id: string | null | undefined) => {
     if (id) created.push(id);
     return id ?? null;
   };
 
-  // Aktiva erbjudanden med länk som går att nå via GET (även dolda säljare).
+  // Aktiva erbjudanden med länk och spårbar kanal, som går att nå via GET (även dolda säljare).
+  const TRACKED = `from public.offers o
+       join public.organizations s on s.id = o.seller_organization_id
+       left join public.sources src on src.id = o.source_id
+       where o.status = 'active' and o.url is not null
+         and (s.commercial_mode = 'direct' or (s.commercial_mode = 'network' and src.network = 'awin'))`;
   const offers = (
-    await pg.query<OfferRow>(
-      `select o.id, o.url from public.offers o join public.organizations s on s.id = o.seller_organization_id
-       where o.status = 'active' and o.url is not null and s.status in ('active', 'hidden')
-       order by o.id`,
-    )
+    await pg.query<OfferRow>(`select o.id, o.url ${TRACKED} and s.status in ('active', 'hidden') order by o.id`)
   ).rows;
   // POST som vanlig användare kräver en aktiv säljare.
   const postable = (
-    await pg.query<OfferRow>(
-      `select o.id, o.url from public.offers o join public.organizations s on s.id = o.seller_organization_id
-       where o.status = 'active' and o.url is not null and s.status = 'active'
-       order by o.id limit 2`,
-    )
+    await pg.query<OfferRow>(`select o.id, o.url ${TRACKED} and s.status = 'active' order by o.id limit 2`)
   ).rows;
   if (offers.length < MAX_PER_KEY + 4 || postable.length < 2) {
     report(false, 'spärren i go: för få aktiva erbjudanden att prova med', `${offers.length} st`);
@@ -104,6 +109,7 @@ export async function checkGoLimits({ pg, report, guest }: Deps) {
 
     // 4. POST med samma användare två gånger: samma click_id.
     const user = await guest();
+    keys.push(`u:${user.id}`);
     const p1 = (await (await post(postable[0].id, user.token)).json().catch(() => ({}))) as { url?: string; click_id?: string | null };
     const p2 = (await (await post(postable[0].id, user.token)).json().catch(() => ({}))) as { url?: string; click_id?: string | null };
     keep(p1.click_id);
@@ -142,6 +148,7 @@ export async function checkGoLimits({ pg, report, guest }: Deps) {
 
     // 2. Taket per nyckel: fyll upp till 30 nya klick, det 31:a räknas inte.
     const key = rate1?.visitor_key ?? null;
+    if (key) keys.push(key);
     if (!key) {
       report(false, '2. det 31:a klicket ger 302 utan click_id och ingen rad', 'ingen IP-nyckel att prova med');
     } else {
@@ -154,30 +161,46 @@ export async function checkGoLimits({ pg, report, guest }: Deps) {
       const usedOffers = new Set(used.map((r) => r.offer_id));
       const fresh = offers.filter((o) => !usedOffers.has(o.id));
       const toFill = MAX_PER_KEY - used.length;
-      let filled = 0;
       for (const o of fresh.slice(0, Math.max(0, toFill))) {
         const r = await get(o.id);
-        if (keep(r.headers.get('location')?.match(CLICK)?.[1])) filled++;
+        keep(r.headers.get('location')?.match(CLICK)?.[1]);
       }
+      const inWindow = () =>
+        count(
+          `select count(*) as n from private.go_rate where visitor_key = $1 and created_at > now() - make_interval(mins => $2)`,
+          [key, WINDOW_MINUTES],
+        );
+      const full = await inWindow();
+      const filled = full - used.length;
       const last = fresh[Math.max(0, toFill)];
       const beforeLast = await clicksFor(last.id);
       const over = await get(last.id);
       const overLocation = over.headers.get('location') ?? '';
       keep(overLocation.match(CLICK)?.[1]);
       report(
-        filled === toFill && over.status === 302 && overLocation === last.url && (await clicksFor(last.id)) === beforeLast,
+        full === MAX_PER_KEY && over.status === 302 && overLocation === last.url &&
+          (await clicksFor(last.id)) === beforeLast && (await inWindow()) === MAX_PER_KEY,
         `2. ${MAX_PER_KEY + 1}:a klicket från samma nyckel ger 302 utan click_id och ingen rad`,
         `${used.length} i fönstret före, ${filled} nya, sista ${over.status}`,
       );
     }
   } finally {
-    if (created.length) {
-      await pg.query(`delete from private.go_rate where click_id = any($1)`, [created]);
-      await pg.query(`delete from public.clicks where click_id = any($1)`, [created]);
+    // Alla rader för testets nycklar från körningen, och klicken de pekar på.
+    const fromRate = (
+      await pg.query<{ click_id: string }>(
+        `delete from private.go_rate where visitor_key = any($1) and created_at >= $2 returning click_id`,
+        [keys, runStart],
+      )
+    ).rows.map((r) => r.click_id);
+    const all = [...new Set([...created, ...fromRate])];
+    if (all.length) {
+      await pg.query(`delete from private.go_rate where click_id = any($1)`, [all]);
+      await pg.query(`delete from public.clicks where click_id = any($1)`, [all]);
     }
     const left =
-      (await count(`select count(*) as n from public.clicks where click_id = any($1)`, [created])) +
-      (await count(`select count(*) as n from private.go_rate where click_id = any($1)`, [created]));
-    report(left === 0, 'spärrens testklick och rader i go_rate är borttagna', `${created.length} st`);
+      (await count(`select count(*) as n from public.clicks where click_id = any($1)`, [all])) +
+      (await count(`select count(*) as n from private.go_rate where click_id = any($1)`, [all])) +
+      (await count(`select count(*) as n from private.go_rate where visitor_key = any($1) and created_at >= $2`, [keys, runStart]));
+    report(left === 0, 'spärrens testklick och rader i go_rate är borttagna', `${all.length} st`);
   }
 }
