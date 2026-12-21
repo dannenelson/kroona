@@ -24,7 +24,8 @@ import WishDetails from './WishDetails';
 
 export const RESERVE_TEXT = {
   title: (product: string) => `Reservera ${product}?`,
-  quantity: 'Antal',
+  // Stegarens rubrik (2026-12-21: "Du reserverar", tidigare "Antal", som krockade med önskemålens Antal).
+  quantity: 'Du reserverar',
   info: (firstName: string) => `De andra som listan är delad med ser att den är reserverad. ${firstName} ser det inte.`,
   reserve: 'Reservera',
   done: 'Du har reserverat',
