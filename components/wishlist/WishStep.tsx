@@ -1,4 +1,4 @@
-// Önskemål per rad (brief 137, wireframes.md §11b): ägarens önskemål på en
+// Detaljer per rad (brief 137, wireframes.md §11b; hette Önskemål till 2026-12-21): ägarens önskemål på en
 // produkt i den egna önskelistan. Storlek (pillar ur produktens varianter, bara
 // när det finns fler än en, "Valfri" förvald), Antal (stegare 1–10) och
 // Kommentar (högst 140 tecken). Spara skriver till collection_items.
@@ -19,11 +19,17 @@ import { supabase } from '../../lib/supabase';
 import type { UserCollection, Wish } from '../../types/catalog';
 
 export const WISH_TEXT = {
-  title: 'Önskemål',
+  /** Sheetens titel (ägaren, 2026-12-21: "Detaljer", tidigare "Önskemål"). */
+  title: 'Detaljer',
+  /** Menyval och länkar: utan detaljer / med detaljer. */
+  add: 'Lägg till detaljer',
+  edit: 'Ändra detaljer',
+  /** Mottagarens rubrik (WishDetails), oförändrad. */
+  recipientTitle: 'Önskemål',
   size: 'Storlek',
   any: 'Valfri',
   quantity: 'Antal',
-  intro: 'Hjälp den som köper att välja rätt. Alla du delar listan med ser önskemålen.',
+  intro: 'Ange storlek, antal eller en kommentar, så blir det rätt. Alla du delar listan med ser det.',
   note: 'Kommentar',
   notePlaceholder: 'T.ex. helst den mörka',
   save: 'Spara',
@@ -32,6 +38,12 @@ export const WISH_TEXT = {
 };
 
 const DEFAULT_WISH: Wish = { variantId: null, size: null, quantity: 1, note: null };
+
+/** Har raden några detaljer (storlek, antal över 1 eller kommentar)? */
+export const hasWish = (wish: Wish | undefined) => !!formatWish(wish);
+
+/** "Lägg till detaljer" utan detaljer, annars "Ändra detaljer". */
+export const wishActionLabel = (wish: Wish | undefined) => (hasWish(wish) ? WISH_TEXT.edit : WISH_TEXT.add);
 
 /** Önskemålen som en rad på kortet: "M · 2 st · helst den mörka". Tomma värden visas inte. */
 export function formatWish(wish: Wish | undefined): string | undefined {

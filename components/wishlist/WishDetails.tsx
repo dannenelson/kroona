@@ -24,7 +24,7 @@ export default function WishDetails({ wish }: { wish: Wish | undefined }) {
   if (!lines.length) return null;
   return (
     <View style={styles.group}>
-      <Text style={styles.label}>{WISH_TEXT.title}</Text>
+      <Text style={styles.label}>{WISH_TEXT.recipientTitle}</Text>
       {lines.map((l) => (
         <Text key={l} style={styles.line}>
           {l}

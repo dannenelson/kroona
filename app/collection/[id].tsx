@@ -63,7 +63,7 @@ import { firstName, useReservationActions } from '../../components/wishlist/Rese
 import { useSharedWishlistMenu } from '../../hooks/useSharedWishlistMenu';
 import { makeShareWishlistStep } from '../../components/wishlist/ShareWishlistStep';
 import { useSheet } from '../../components/Sheet';
-import { WISH_TEXT, formatWish, makeWishStep } from '../../components/wishlist/WishStep';
+import { WISH_TEXT, formatWish, makeWishStep, wishActionLabel } from '../../components/wishlist/WishStep';
 import type { CardExtras } from '../../components/ProductList';
 
 /** Det skärmen visar, oavsett om samlingen är kuraterad, egen eller "Sparade produkter". */
@@ -318,7 +318,7 @@ export default function CollectionScreen() {
           action: needsSize ? { label: WISH_TEXT.chooseSize, onPress: () => openWish(item.id) } : undefined,
         };
       },
-      menuItems: (item) => [{ label: WISH_TEXT.title, icon: 'gift', onPress: () => openWish(item.id) }],
+      menuItems: (item) => [{ label: wishActionLabel(ownWishlist.wishes?.[item.id]), icon: 'gift', onPress: () => openWish(item.id) }],
     };
   }, [ownWishlist, products, sheet]);
   // Delad önskelista (brief 137, §11b.2, §11d.3): ägarens önskemål under
