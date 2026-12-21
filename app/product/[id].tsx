@@ -568,9 +568,8 @@ export default function ProductScreen() {
             )}
           </View>
 
-          <SectionTitle title="Hållbarhet" leadingIcon="leaf" style={[styles.sectionTitle, styles.firstSectionTitle]} />
-          <FactList facts={facts} />
-
+          {/* Från en delad önskelista (brief 137; flyttad 2026-12-21): direkt
+              under produktinformationen, ovanför Hållbarhet. */}
           {wishlist ? (
             <View style={styles.wishlistRow}>
               <WishlistProductRow
@@ -582,6 +581,9 @@ export default function ProductScreen() {
               />
             </View>
           ) : null}
+
+          <SectionTitle title="Hållbarhet" leadingIcon="leaf" style={[styles.sectionTitle, styles.firstSectionTitle]} />
+          <FactList facts={facts} />
 
           {data.used.length > 0 && (
             <>
@@ -773,9 +775,9 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.textSecondary,
   },
   // Säljs inte längre (brief 111): prisets storlek, vanlig vikt, dämpad.
-  // Raden från en delad önskelista (brief 137): samma avstånd som en sektionsrubrik.
+  // Raden från en delad önskelista (brief 137): samma avstånd som Hållbarhet har till produktinformationen.
   wishlistRow: {
-    paddingTop: spacing.xxl,
+    paddingTop: spacing.xl,
   },
   unavailablePrice: {
     ...typography.price,

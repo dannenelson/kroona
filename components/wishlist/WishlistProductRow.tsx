@@ -1,15 +1,18 @@
-// Produktdetalj öppnad från en delad önskelista (brief 137, §11d.6): en rad
-// ovanför "Köp hos" med listans namn, ägarens önskemål, läget och knappen.
-// Köp går som vanligt via erbjudandena. Säljs den inte längre visas ingen
-// Reservera (brief 111). Läget läses om när skärmen får fokus.
+// Produktdetalj öppnad från en delad önskelista (brief 137, §11d.6; ändrad
+// 2026-12-21): direkt under produktinformationen, ovanför Hållbarhet, i en
+// ram som butikskorten (hårlinje `border`, ingen bakgrund, `radius.card`,
+// padding 16). Innehåll: listans namn, önskemålen som märkta rader
+// (WishDetails) och läget med Reservera / Ångra. Köp går som vanligt via
+// erbjudandena. Säljs den inte längre visas ingen Reservera (brief 111).
+// Läget läses om när skärmen får fokus.
 import { useCallback } from 'react';
-import { Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
-import { makeStyles, typography, spacing, iconSize } from '../../theme';
+import { makeStyles, typography, spacing, iconSize, radius } from '../../theme';
 import Icon from '../Icon';
 import ReservationState from './ReservationState';
 import { useReservationActions } from './ReserveStep';
-import { formatWish } from './WishStep';
+import WishDetails from './WishDetails';
 import { useSharedWishlists, useWishlistState } from '../../lib/db/wishlists';
 
 type Props = {
@@ -34,17 +37,16 @@ export default function WishlistProductRow({ listSlug, productId, productName, t
   );
   if (!list) return null;
   const state = states.get(productId);
-  const wish = formatWish(list.wishes[productId]);
 
   return (
-    <View style={styles.row}>
+    <View style={styles.box}>
       <View style={styles.heading}>
         <Icon name="gift" size={iconSize.xs} color={styles.list.color} />
         <Text style={styles.list} numberOfLines={1}>
           {list.name}
         </Text>
       </View>
-      {wish ? <Text style={styles.wish}>{wish}</Text> : null}
+      <WishDetails wish={list.wishes[productId]} />
       <ReservationState
         state={state}
         unavailable={unavailable}
@@ -56,9 +58,14 @@ export default function WishlistProductRow({ listSlug, productId, productName, t
 }
 
 const useStyles = makeStyles((t) => ({
-  row: {
-    paddingHorizontal: spacing.screenMargin,
-    gap: spacing.xs,
+  box: {
+    marginHorizontal: spacing.screenMargin,
+    padding: spacing.lg,
+    gap: spacing.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: t.colors.border,
+    borderRadius: radius.card,
+    borderCurve: 'continuous',
   },
   heading: {
     flexDirection: 'row',
@@ -68,9 +75,5 @@ const useStyles = makeStyles((t) => ({
   list: {
     ...typography.label,
     color: t.colors.textSecondary,
-  },
-  wish: {
-    ...typography.body,
-    color: t.colors.textPrimary,
   },
 }));
