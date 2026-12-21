@@ -6,6 +6,8 @@ export type PanelPageName =
   | 'settings'
   | 'notifications'
   | 'profileSettings'
+  | 'bio'
+  | 'social'
   | 'appearance'
   | 'account'
   | 'name'

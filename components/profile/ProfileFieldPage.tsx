@@ -1,5 +1,6 @@
 // Ett fält ur den egna profilen i profilpanelen: rubrik, fält, rad under fältet och
-// Spara. Delas av Visningsnamn (brief 134) och Användarnamn (brief 91).
+// Spara. Delas av Visningsnamn (brief 134), Användarnamn (brief 91) och Bio
+// (brief 143, flerradigt med räknare).
 import { useState } from 'react';
 import { Text, TextInput, View, type TextInputProps } from 'react-native';
 import { makeStyles, typography, fonts, spacing } from '../../theme';
@@ -22,9 +23,26 @@ type Props = {
   canSave: boolean;
   /** Anropas även från tangentbordets Klar när det inte går att spara. */
   onSave: () => void;
+  /** Flera rader (Bio): fältet växer, Retur ger ny rad. */
+  multiline?: boolean;
+  /** Räknare till höger under fältet, t.ex. "42/160". */
+  counter?: string;
 };
 
-export default function ProfileFieldPage({ label, value, onChangeText, autoCapitalize, prefix, hint, message, saveLabel, canSave, onSave }: Props) {
+export default function ProfileFieldPage({
+  label,
+  value,
+  onChangeText,
+  autoCapitalize,
+  prefix,
+  hint,
+  message,
+  saveLabel,
+  canSave,
+  onSave,
+  multiline = false,
+  counter,
+}: Props) {
   const styles = useStyles();
   const fieldStyles = useFieldStyles();
   const [focused, setFocused] = useState(false);
@@ -39,24 +57,30 @@ export default function ProfileFieldPage({ label, value, onChangeText, autoCapit
       }
     >
       <View style={styles.content}>
-        <View style={[fieldStyles.input, styles.field, focused && fieldStyles.inputFocused]}>
+        <View style={[fieldStyles.input, styles.field, multiline && styles.multiField, focused && fieldStyles.inputFocused]}>
           {prefix ? <Text style={styles.prefix}>{prefix}</Text> : null}
           <TextInput
             value={value}
             onChangeText={onChangeText}
             autoCapitalize={autoCapitalize}
-            autoCorrect={false}
+            autoCorrect={multiline}
             autoFocus
-            returnKeyType="done"
-            onSubmitEditing={onSave}
+            multiline={multiline}
+            returnKeyType={multiline ? 'default' : 'done'}
+            onSubmitEditing={multiline ? undefined : onSave}
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
             selectionColor={fieldStyles.input.color}
             accessibilityLabel={label}
             accessibilityHint={hint}
-            style={[styles.input, { color: fieldStyles.input.color }]}
+            style={[styles.input, multiline && styles.multiInput, { color: fieldStyles.input.color }]}
           />
         </View>
+        {counter ? (
+          <Text style={[styles.message, styles.counter]} accessibilityLabel={`${counter} tecken`}>
+            {counter}
+          </Text>
+        ) : null}
         {message ? (
           <Text style={[styles.message, styles.active]} accessibilityLiveRegion="polite">
             {message}
@@ -87,6 +111,21 @@ const useStyles = makeStyles((t) => ({
     fontFamily: fonts.ui400,
     flex: 1,
     height: '100%',
+  },
+  // Flera rader: minst fyra rader högt, växer med texten.
+  multiField: {
+    height: undefined,
+    minHeight: typography.headline.lineHeight * 4 + spacing.md * 2,
+    alignItems: 'flex-start',
+    paddingVertical: spacing.md,
+  },
+  multiInput: {
+    height: undefined,
+    textAlignVertical: 'top',
+    paddingTop: 0,
+  },
+  counter: {
+    textAlign: 'right',
   },
   message: {
     ...typography.label,

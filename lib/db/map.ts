@@ -8,6 +8,7 @@
 // - Pris i ören → kronor. Lagret low/out → few_left/out_of_stock; null (källan anger inget, brief 114) → inget.
 // - Nyhet räknas fram: först sedd inom 30 dagar.
 import { sortSizeKeys, type SizeFacet } from '../sizes';
+import { socialEntries } from '../social';
 import type {
   Area,
   Collection,
@@ -167,9 +168,13 @@ export type ProfileRow = {
   bio: string | null;
   initial: string | null;
   avatar_url: string | null;
+  /** Omslagsbild (brief 143). */
+  cover_url: string | null;
+  /** Sociala kanaler (brief 143): tjänst → användarnamn. */
+  social: unknown;
 };
 
-export const PROFILE_SELECT = 'id, slug, name, handle, bio, initial, avatar_url';
+export const PROFILE_SELECT = 'id, slug, name, handle, bio, initial, avatar_url, cover_url, social';
 
 export type AreaRow = {
   slug: string;
@@ -415,6 +420,8 @@ export function toPerson(row: ProfileRow): Person {
     initial: row.initial ?? '',
     userId: row.id,
     ...(row.avatar_url ? { avatarUrl: row.avatar_url } : {}),
+    ...(row.cover_url ? { coverUrl: row.cover_url } : {}),
+    social: socialEntries(row.social),
     // DUMMY: riktiga siffror Fas 1
     followers: PERSON_FOLLOWERS[row.slug ?? ''] ?? 0,
   };

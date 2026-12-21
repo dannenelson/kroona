@@ -7,18 +7,48 @@ import { useSession } from '../session';
 import { userKeys } from './userHooks';
 import { queryKeys } from './hooks';
 import { checkDisplayName, normalizeDisplayName } from '../displayName';
+import { checkBio, normalizeBio, socialEntries, type SocialLinks } from '../social';
 
-export type OwnProfile = { name: string; handle: string | null; isPublic: boolean; avatarUrl: string | null };
+export type OwnProfile = {
+  name: string;
+  handle: string | null;
+  isPublic: boolean;
+  avatarUrl: string | null;
+  /** Omslagsbild, bio och sociala kanaler (brief 143). */
+  coverUrl: string | null;
+  bio: string | null;
+  social: SocialLinks;
+};
 
 /** Giltigt handle: 2–30 tecken, a–z och 0–9 (samma regel som i databasen). */
 export const HANDLE_PATTERN = /^[a-z0-9]{2,30}$/;
 
 export async function fetchOwnProfile(userId: string): Promise<OwnProfile | null> {
-  const { data, error } = await supabase.from('profiles').select('name, handle, is_public, avatar_url').eq('id', userId).maybeSingle();
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('name, handle, is_public, avatar_url, cover_url, bio, social')
+    .eq('id', userId)
+    .maybeSingle();
   if (error) throw new Error(error.message);
   if (!data) return null;
-  const row = data as { name: string; handle: string | null; is_public: boolean; avatar_url: string | null };
-  return { name: row.name, handle: row.handle, isPublic: row.is_public, avatarUrl: row.avatar_url };
+  const row = data as {
+    name: string;
+    handle: string | null;
+    is_public: boolean;
+    avatar_url: string | null;
+    cover_url: string | null;
+    bio: string | null;
+    social: unknown;
+  };
+  return {
+    name: row.name,
+    handle: row.handle,
+    isPublic: row.is_public,
+    avatarUrl: row.avatar_url,
+    coverUrl: row.cover_url,
+    bio: row.bio,
+    social: Object.fromEntries(socialEntries(row.social).map((e) => [e.service, e.username])),
+  };
 }
 
 /** Den inloggades profil (null för gäster och tills den hämtats). */
@@ -71,6 +101,34 @@ export function useProfileActions() {
     return true;
   };
 
+  /** Bion (brief 143). Tomt tar bort den. */
+  const updateBio = async (text: string): Promise<boolean> => {
+    const bio = normalizeBio(text);
+    if (!userId || checkBio(bio) !== 'ok') return false;
+    const { error } = await supabase
+      .from('profiles')
+      .update({ bio: bio || null })
+      .eq('id', userId)
+      .select('id')
+      .single();
+    if (error) return false;
+    queryClient.setQueryData<OwnProfile | null>(userKeys.profile(userId), (old) => (old ? { ...old, bio: bio || null } : old));
+    void refresh();
+    void queryClient.invalidateQueries({ queryKey: queryKeys.people });
+    return true;
+  };
+
+  /** Alla sociala kanaler på en gång (brief 143). 'invalid' om databasen säger nej. */
+  const updateSocial = async (social: SocialLinks): Promise<'ok' | 'invalid' | 'failed'> => {
+    if (!userId) return 'failed';
+    const { error } = await supabase.from('profiles').update({ social }).eq('id', userId).select('id').single();
+    if (error) return error.code === '23514' ? 'invalid' : 'failed';
+    queryClient.setQueryData<OwnProfile | null>(userKeys.profile(userId), (old) => (old ? { ...old, social } : old));
+    void refresh();
+    void queryClient.invalidateQueries({ queryKey: queryKeys.people });
+    return 'ok';
+  };
+
   const setPublic = async (isPublic: boolean): Promise<boolean> => {
     if (!userId) return false;
     const { error } = await supabase.from('profiles').update({ is_public: isPublic }).eq('id', userId);
@@ -78,7 +136,7 @@ export function useProfileActions() {
     return !error;
   };
 
-  return { updateHandle, updateName, setPublic };
+  return { updateHandle, updateName, updateBio, updateSocial, setPublic };
 }
 
 /** Texterna för namnet överst på Profil och på Hem (brief 89–90); går att byta här. */

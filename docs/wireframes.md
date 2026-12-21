@@ -89,6 +89,16 @@ Nästan varje kort i alla flikar pekar mot en detaljvy, så detaljvyerna wirefra
 5. Hylla "Samlingar" (personens publika samlingar → Samlingsdetalj)
 
 Varumärkesidentitet täcks av Partnerdetalj.
+
+**Toppen före release (Daniel 2026-12-21, byggs i brief 143, `spec-forslag.md` H4):**
+1. **Med omslagsbild:** `ProfileHero` som på Partnerdetalj och Samlingsdetalj, cover 60 % av 4:5 med parallax och svag toning. Tillbakapil ovanpå covern (⋯ kommer med rapportera och blockera, brief 145; brief 143 lägger ingen tom meny). Avataren (96) överlappar coverns nederkant till vänster, med en ring i sidans bakgrundsfärg. Till höger i samma höjd: **Följ/Följer**, eller **Redigera profil** på den egna profilen (öppnar Inställningar › Profil).
+2. **Utan omslagsbild:** dagens centrerade topp, oförändrad enligt brief 143 (avatar, text, knappen under bion), utan tom yta eller påhittad toning. Bio och kanaler centrerade.
+3. Under: namn, @handle, "N följare · M samlingar".
+4. **Bio:** högst 160 tecken, ingen formatering, radbrytningar tillåts (högst 3). Länkar i bion är vanlig text, aldrig klickbara.
+5. **Sociala kanaler:** en rad med ikon och @användarnamn per kanal, i ordningen Instagram · TikTok · Pinterest · YouTube. Högst ett per tjänst. Användaren anger bara användarnamnet; appen bygger länken och öppnar tjänstens app eller webb. Ingen egen webbplats, LinkedIn eller X (Daniel 2026-12-21).
+6. Hyllan Samlingar som i dag.
+- **Redigeras** i Inställningar › Profil: Omslagsbild (samma meny som profilbilden: Ta foto · Välj från bilder · Ta bort bild, beskärs till coverns format) · Bio (steg med räknare) · Sociala kanaler (steg med ett fält per tjänst, prefix "@", validering per tjänst).
+- **Rapportera och blockera** (App Store 1.2) läggs i ⋯ på andras profiler när det byggs, se `plan.md`.
 ---
 
 ## 5. Hem — ✅ Byggd (brief 43–51, 63 och uppföljningar)
@@ -183,7 +193,7 @@ Vid stängning i flerval, eller efter Ny samling, om något lagts till: snackbar
 - **Undersidor** (Inställningar och dess sidor, Hjälp) glider in från höger inne i panelen. Tillbakapil på kryssets plats, eller drag från panelens vänsterkant. Tryck utanför stänger hela panelen.
 **Notiser** (`app/notifications.tsx`, från klockan, från höger): 7 dummynotiser, Idag / Tidigare, tomläge "Inga notiser än". Prick på klockan vid olästa, borta när sidan öppnats (gäller sessionen).
 **Inställningar** (undersida i profilpanelen, indexsida från brief 142): bara rader med chevron och ett kort värde till höger, varje rad öppnar en egen sida. Lätt att skanna.
-1. **Profil ›** (bara riktiga konton, inget värde): Profilbild (samma meny som tidigare, brief 133) · Visningsnamn (brief 134) · Användarnamn. *Senare (brief 143):* Omslagsbild · Bio · Sociala kanaler.
+1. **Profil ›** (bara riktiga konton, inget värde): Profilbild (samma meny som tidigare, brief 133) · Omslagsbild (miniatyr eller "Ingen", samma meny, brief 143) · Visningsnamn (brief 134) · Användarnamn · Bio (början av texten, brief 143) · Sociala kanaler ("N kanaler" eller "Inga", brief 143).
 2. **Integritet ›** (bara riktiga konton, värdet Publik eller Privat): Publik profil, växeln med förklaringen (dagens steg Publik profil). *Senare (brief 144):* Följförfrågningar med antal nya · Följare (ta bort följare).
 3. **Notiser ›**
 4. **Utseende ›** (värdet System, Ljust eller Mörkt): tre rader med bock på den valda, gäller direkt.

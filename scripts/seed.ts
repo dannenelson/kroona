@@ -506,6 +506,9 @@ async function main() {
           handle: p.handle,
           bio: p.bio,
           initial: p.initial,
+          // Brief 143: omslagsbilden är en av produktbilderna som redan laddats upp.
+          cover_url: p.coverUrl ? (imageUrlByFile.get(p.coverUrl) ?? null) : null,
+          social: Object.fromEntries((p.social ?? []).map((s) => [s.service, s.username])),
           is_public: true,
         })),
         ...COMPANY_USERS.map((u) => ({ id: companyUserId.get(u.slug), name: u.name, is_public: false })),

@@ -10,13 +10,43 @@
 // (inga önskelistor eller privata samlingar). Följ ersätts av Redigera profil,
 // som öppnar profilpanelen direkt på Inställningar › Profil (brief 142). Privat profil: raden "Din
 // profil är privat. Bara du ser det här." under namnet.
-import { ScrollView, Text, View } from 'react-native';
+//
+// Toppen (brief 143, wireframes §4): med omslagsbild ProfileHero (cover,
+// parallax, toning) och avataren som överlappar coverns nederkant till vänster
+// med en ring i bakgrundsfärgen, knappen till höger i samma höjd, texten
+// vänsterställd under. Utan omslagsbild den centrerade toppen som förut. Under
+// namnet: bio (radbrytningar visas, inga länkar) och raden med sociala kanaler.
+import { Linking, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { REQUIRE_ACCOUNT_TEXT, useRequireAccount } from '../../components/auth/useRequireAccount';
-import Reanimated, { Extrapolation, interpolate, useAnimatedStyle } from 'react-native-reanimated';
+import Reanimated, {
+  Extrapolation,
+  interpolate,
+  useAnimatedScrollHandler,
+  useAnimatedStyle,
+  useSharedValue,
+} from 'react-native-reanimated';
 import Transition, { useScreenAnimation } from 'react-native-screen-transitions';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { makeStyles, typography, fonts, spacing, touchTarget, edgeBlur, motion, profileAvatar } from '../../theme';
+import {
+  makeStyles,
+  useTheme,
+  typography,
+  fonts,
+  spacing,
+  touchTarget,
+  edgeBlur,
+  motion,
+  profileAvatar,
+  profileHero,
+  radius,
+  iconSize,
+} from '../../theme';
+import { useParallaxHero } from '../../hooks/useParallaxHero';
+import ProfileHero from '../../components/ProfileHero';
+import ProductImage from '../../components/ProductImage';
+import { brandIconRegistry } from '../../components/brandIconRegistry';
+import { SOCIAL_INFO, socialEntries } from '../../lib/social';
 import { getPersonCollections } from '../../lib/collections';
 import { useCollections, usePeople } from '../../lib/db/hooks';
 import { useCollectionSummaries } from '../../lib/db/home';
@@ -75,10 +105,12 @@ export default function ProfileScreen() {
           kind: 'person',
           name: ownProfile.name,
           handle: ownProfile.handle ?? '',
-          bio: '',
+          bio: ownProfile.bio ?? '',
           initial: ownProfile.name.charAt(0).toUpperCase(),
           userId,
           ...(ownProfile.avatarUrl ? { avatarUrl: ownProfile.avatarUrl } : {}),
+          ...(ownProfile.coverUrl ? { coverUrl: ownProfile.coverUrl } : {}),
+          social: socialEntries(ownProfile.social),
           // DUMMY som för övriga personer (riktiga siffror Fas 1).
           followers: 0,
         }
@@ -118,6 +150,15 @@ export default function ProfileScreen() {
         ),
   }));
 
+  // Omslagsbildens hero (brief 143): samma höjd och parallax som Partnerdetalj.
+  const { width } = useWindowDimensions();
+  const coverHeight = (width / profileHero.aspect) * profileHero.heightShare;
+  const scrollY = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler((e) => {
+    scrollY.value = e.contentOffset.y;
+  });
+  const parallaxStyle = useParallaxHero(scrollY, coverHeight);
+
   const back = () => router.back();
 
   // Laddar: bara toppen (sidan är kort och tonar in). Fel: text och Försök igen.
@@ -147,48 +188,88 @@ export default function ProfileScreen() {
   }
 
   const following = isFollowingPerson(person.id);
+  const hasCover = !!person.coverUrl;
+  const isPrivate = own && ownProfile && !ownProfile.isPublic;
+
+  // Avataren är målet för zoomen från raden/kortet, med eller utan omslagsbild.
+  const avatar = (
+    <Transition.Boundary id={b ?? person.id} group={PROFILE_BOUNDARY_GROUP}>
+      <Avatar
+        personId={person.userId ?? person.id}
+        name={person.name}
+        handle={person.handle}
+        imageUrl={person.avatarUrl}
+        size={profileAvatar}
+      />
+    </Transition.Boundary>
+  );
+  const button = own ? (
+    // Redigera profil: profilpanelen öppnas direkt på Inställningar › Profil.
+    <Pill variant="filled" selected={false} onPress={() => openProfilePanel({ pages: PROFILE_SETTINGS_PATH })}>
+      {OWN_TEXT.edit}
+    </Pill>
+  ) : (
+    <Pill
+      variant="filled"
+      selected={following}
+      onPress={() =>
+        following ? toggleFollowPerson(person.id) : requireAccount(REQUIRE_ACCOUNT_TEXT.person, () => followPerson(person.id))
+      }
+    >
+      {following ? 'Följer' : 'Följ'}
+    </Pill>
+  );
+  const align = hasCover ? styles.start : styles.center;
+  const texts = (
+    <>
+      <Text style={[styles.name, align]}>{person.name}</Text>
+      {isPrivate ? <Text style={[styles.private, align]}>{OWN_TEXT.private}</Text> : null}
+      {person.handle ? <Text style={styles.handle}>@{person.handle}</Text> : null}
+      <Text style={styles.meta}>
+        {formatCount(person.followers)} följare · {collections.length} {collections.length === 1 ? 'samling' : 'samlingar'}
+      </Text>
+      {person.bio ? <Text style={[styles.bio, align]}>{person.bio}</Text> : null}
+      <SocialRow entries={person.social ?? []} centered={!hasCover} />
+    </>
+  );
 
   return (
     <View style={styles.container}>
       <Transition.ScrollView
         showsVerticalScrollIndicator={false}
         contentInsetAdjustmentBehavior="never"
-        contentContainerStyle={{ paddingTop: insets.top + barHeight, paddingBottom: insets.bottom + spacing.xxxl }}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        contentContainerStyle={{
+          paddingTop: hasCover ? 0 : insets.top + barHeight,
+          paddingBottom: insets.bottom + spacing.xxxl,
+        }}
       >
-        <View style={styles.head}>
-          {/* Avataren är målet för zoomen från raden/kortet. */}
-          <Transition.Boundary id={b ?? person.id} group={PROFILE_BOUNDARY_GROUP}>
-            <Avatar personId={person.userId ?? person.id} name={person.name} handle={person.handle} imageUrl={person.avatarUrl} size={profileAvatar} />
-          </Transition.Boundary>
-          <Reanimated.View style={[styles.headText, revealStyle]}>
-            <Text style={styles.name}>{person.name}</Text>
-            {own && ownProfile && !ownProfile.isPublic ? <Text style={styles.private}>{OWN_TEXT.private}</Text> : null}
-            {person.handle ? <Text style={styles.handle}>@{person.handle}</Text> : null}
-            <Text style={styles.meta}>
-              {formatCount(person.followers)} följare · {collections.length}{' '}
-              {collections.length === 1 ? 'samling' : 'samlingar'}
-            </Text>
-            {person.bio ? <Text style={styles.bio}>{person.bio}</Text> : <View style={styles.noBio} />}
-            {own ? (
-              // Redigera profil: profilpanelen öppnas direkt på Inställningar.
-              <Pill variant="filled" selected={false} onPress={() => openProfilePanel({ pages: PROFILE_SETTINGS_PATH })}>
-                {OWN_TEXT.edit}
-              </Pill>
-            ) : (
-              <Pill
-                variant="filled"
-                selected={following}
-                onPress={() =>
-                  following
-                    ? toggleFollowPerson(person.id)
-                    : requireAccount(REQUIRE_ACCOUNT_TEXT.person, () => followPerson(person.id))
-                }
-              >
-                {following ? 'Följer' : 'Följ'}
-              </Pill>
-            )}
-          </Reanimated.View>
-        </View>
+        {hasCover ? (
+          <>
+            <ProfileHero
+              width={width}
+              height={coverHeight}
+              parallaxStyle={parallaxStyle}
+              cover={<ProductImage uri={person.coverUrl} style={{ width, height: coverHeight }} />}
+            />
+            <View style={styles.coverBody}>
+              <View style={styles.coverRow}>
+                <View style={styles.ring}>{avatar}</View>
+                <Reanimated.View style={[styles.coverButton, revealStyle]}>{button}</Reanimated.View>
+              </View>
+              <Reanimated.View style={[styles.coverText, revealStyle]}>{texts}</Reanimated.View>
+            </View>
+          </>
+        ) : (
+          <View style={styles.head}>
+            {avatar}
+            <Reanimated.View style={[styles.headText, revealStyle]}>
+              {texts}
+              <View style={styles.buttonGap}>{button}</View>
+            </Reanimated.View>
+          </View>
+        )}
 
         {collections.length > 0 && (
           <Reanimated.View style={revealStyle}>
@@ -216,8 +297,46 @@ export default function ProfileScreen() {
         blurHeight={insets.top + edgeBlur.topExtra}
       />
       <View style={[styles.topChrome, { paddingTop: insets.top }]} pointerEvents="box-none">
-        <TopBar tone="theme" left={{ name: 'back-arrow', accessibilityLabel: 'Tillbaka', onPress: back }} />
+        <TopBar
+          tone={hasCover ? 'photo' : 'theme'}
+          left={{ name: 'back-arrow', accessibilityLabel: 'Tillbaka', onPress: back }}
+        />
       </View>
+    </View>
+  );
+}
+
+/**
+ * Sociala kanaler (brief 143): ikon och @användarnamn per kanal, i ordningen
+ * Instagram · TikTok · Pinterest · YouTube, radbrytning när de inte ryms. Ett
+ * tryck öppnar tjänstens app eller webb; adressen byggs bara ur det validerade
+ * namnet (lib/social.ts).
+ */
+function SocialRow({ entries, centered }: { entries: NonNullable<Person['social']>; centered: boolean }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  if (entries.length === 0) return null;
+  return (
+    <View style={[styles.social, centered && styles.socialCentered]}>
+      {entries.map(({ service, username }) => {
+        const info = SOCIAL_INFO[service];
+        const Brand = brandIconRegistry[info.icon];
+        return (
+          <Pressable
+            key={service}
+            accessibilityRole="link"
+            accessibilityLabel={`${info.label}, @${username}`}
+            hitSlop={spacing.sm}
+            onPress={() => void Linking.openURL(info.url(username)).catch(() => undefined)}
+            style={({ pressed }) => [styles.socialItem, pressed && styles.pressed]}
+          >
+            <Brand width={iconSize.md} height={iconSize.md} color={colors.textPrimary} />
+            <Text style={styles.socialText} numberOfLines={1}>
+              @{username}
+            </Text>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
@@ -248,7 +367,6 @@ const useStyles = makeStyles((t) => ({
   name: {
     ...typography.title1,
     color: t.colors.textPrimary,
-    textAlign: 'center',
   },
   handle: {
     ...typography.body,
@@ -262,18 +380,69 @@ const useStyles = makeStyles((t) => ({
   bio: {
     ...typography.body,
     color: t.colors.textPrimary,
-    textAlign: 'center',
     marginTop: spacing.sm,
-    marginBottom: spacing.md,
+  },
+  center: {
+    textAlign: 'center',
+  },
+  start: {
+    textAlign: 'left',
+  },
+  // Utan omslagsbild: luft mellan texten och knappen (förut bions marginal).
+  buttonGap: {
+    marginTop: spacing.md,
+  },
+  // Med omslagsbild: innehållet ligger på temats bakgrund ovanpå heroens nederkant.
+  coverBody: {
+    backgroundColor: t.colors.bg,
+    paddingHorizontal: spacing.screenMargin,
+  },
+  // Avataren överlappar coverns nederkant med halva sin höjd (och ringen).
+  coverRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    marginTop: -(profileAvatar / 2 + spacing.xs),
+  },
+  ring: {
+    padding: spacing.xs,
+    borderRadius: radius.full,
+    backgroundColor: t.colors.bg,
+  },
+  coverButton: {
+    paddingBottom: spacing.xs,
+  },
+  coverText: {
+    alignItems: 'flex-start',
+    gap: spacing.xs,
+    paddingTop: spacing.md,
+  },
+  social: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    columnGap: spacing.lg,
+    rowGap: spacing.sm,
+    marginTop: spacing.sm,
+  },
+  socialCentered: {
+    justifyContent: 'center',
+  },
+  socialItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  socialText: {
+    ...typography.label,
+    fontFamily: fonts.ui400,
+    color: t.colors.textSecondary,
+  },
+  pressed: {
+    opacity: motion.pressedOpacity,
   },
   private: {
     ...typography.body,
     color: t.colors.textSecondary,
-    textAlign: 'center',
-  },
-  // Utan bio: samma luft ovanför knappen som bions marginal ger.
-  noBio: {
-    height: spacing.sm,
   },
   sectionTitle: {
     paddingHorizontal: spacing.screenMargin,

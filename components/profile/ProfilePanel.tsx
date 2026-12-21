@@ -27,6 +27,8 @@ import { PanelContext, PanelPageContext, type PanelApi, type PanelPageName } fro
 import ProfileHome from './ProfileHome';
 import SettingsPage from './SettingsPage';
 import ProfileSettingsPage from './ProfileSettingsPage';
+import BioPage from './BioPage';
+import SocialPage from './SocialPage';
 import AppearancePage from './AppearancePage';
 import AccountPage from './AccountPage';
 import NotificationsSettingsPage from './NotificationsSettingsPage';
@@ -41,6 +43,8 @@ const PAGES: Record<PanelPageName, () => ReactNode> = {
   settings: () => <SettingsPage />,
   notifications: () => <NotificationsSettingsPage />,
   profileSettings: () => <ProfileSettingsPage />,
+  bio: () => <BioPage />,
+  social: () => <SocialPage />,
   appearance: () => <AppearancePage />,
   account: () => <AccountPage />,
   name: () => <NamePage />,

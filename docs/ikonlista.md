@@ -58,7 +58,7 @@
 Övriga filer i uppsättningen (inga planerade platser än): `ai-chat`, `arrow-up`, `calendar`, `chat`, `clock`, `document-1`, `document-2`, `document-add`, `flag`, `folder`, `folder-add`, `gift`, `image`, `image-add`, `layers`, `log-in`, `log-out`, `map-pin`, `maximize`, `message`, `moon`, `redo`, `refresh-1/2/3`, `shield`, `shopping-bag`, `slash`, `sorting`, `sun`, `tag`, `thumb-up`, `thumb-down`, `trend-neutral`, `trending-up`, `trending-down`, `undo`, `verified`, `verified-filled`, `wifi-off`.
 
 ## 2. Märkesikoner (SoMe)
-Instagram, Pinterest, TikTok, Facebook, YouTube, X och LinkedIn: `assets/svg/brands/some-*.svg`, register `components/brandIconRegistry.ts`. **F1+**: inga SoMe-länkar i appen än.
+Instagram, Pinterest, TikTok, Facebook, YouTube, X och LinkedIn: `assets/svg/brands/some-*.svg`, register `components/brandIconRegistry.ts`. **I bruk (brief 143):** `some-instagram`, `some-tiktok`, `some-pinterest` och `some-youtube` på Profildetaljens rad med sociala kanaler och i steget Sociala kanaler (20, `textPrimary`). Facebook, X och LinkedIn används inte.
 
 ## 3. Kroona-specifika
 | Ikon | Fil | Status |

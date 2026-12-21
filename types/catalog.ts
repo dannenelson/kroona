@@ -223,6 +223,10 @@ export interface Person {
   userId?: string;
   /** Egen bild (profiles.avatar_url). */
   avatarUrl?: string;
+  /** Omslagsbild (profiles.cover_url, brief 143). Utan den: den kompakta toppen. */
+  coverUrl?: string;
+  /** Sociala kanaler (profiles.social, brief 143), giltiga och i profilens ordning. */
+  social?: { service: 'instagram' | 'tiktok' | 'pinterest' | 'youtube'; username: string }[];
   /** Antal följare (dummy). */
   followers: number;
 }

@@ -1,4 +1,9 @@
 import type { Person } from '../types/catalog';
+import { CATALOG } from './products';
+
+// Omslagsbild för seed (brief 143): en av katalogens produktbilder, som
+// samlingarnas omslag. Seed laddar upp filen och sparar adressen i cover_url.
+const productImage = (id: string) => CATALOG.find((p) => p.id === id)?.imageUrl as unknown as string;
 
 // Personer man kan följa (brief 37). DUMMYDATA (Fas 0): påhittade personer,
 // inga konton. Riktig social funktion (konton, feed, notiser) är Fas 1+.
@@ -8,8 +13,15 @@ export const PEOPLE: Person[] = [
     kind: 'person',
     name: 'Maja Lind',
     handle: 'majalind',
-    bio: 'Samlar tidlösa plagg och begagnade fynd. Mest ull, linne och jordnära färger.',
+    bio: 'Samlar tidlösa plagg och begagnade fynd.\nMest ull, linne och jordnära färger.',
     initial: 'ML',
+    // Brief 143: omslagsbild och kanaler, så att toppen går att se utan inloggning.
+    // Användarnamnen är påhittade demonamn (kontona finns troligen inte).
+    coverUrl: productImage('1'),
+    social: [
+      { service: 'instagram', username: 'kroonademo.maja' },
+      { service: 'pinterest', username: 'kroonademo_maja' },
+    ],
     followers: 1240,
   },
   {
@@ -19,6 +31,11 @@ export const PEOPLE: Person[] = [
     handle: 'oskarberg',
     bio: 'Inreder små ytor. Skandinaviskt, funktionellt och gärna andra hand.',
     initial: 'OB',
+    coverUrl: productImage('20'),
+    social: [
+      { service: 'tiktok', username: 'kroonademo.oskar' },
+      { service: 'youtube', username: 'kroonademo-oskar' },
+    ],
     followers: 860,
   },
   {

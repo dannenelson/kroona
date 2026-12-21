@@ -7,6 +7,8 @@
 // (brief 74), i samma textstil som undertexten och på samma baslinje.
 // Brief 74: undertexten kan ha en liten ikon före (lås för privat samling) och
 // vara tryckbar (kuratorns profil på Samlingsdetalj).
+// Brief 143: Profildetaljens omslagsbild använder bara covern, parallaxen och
+// toningen (ingen `title`, inget zoommål: avataren under är zoommålet).
 import type { ReactNode } from 'react';
 import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import Reanimated from 'react-native-reanimated';
@@ -19,14 +21,16 @@ import Icon, { type IconName } from './Icon';
 import { formatFollowers } from '../utils/format';
 
 type Props = {
-  boundary: { id: string; group: string };
+  /** Zoommålet. Utan det är covern en vanlig vy (Profildetalj, där avataren är målet). */
+  boundary?: { id: string; group: string };
   width: number;
   height: number;
   /** Animerad stil från useParallaxHero. */
   parallaxStyle: object;
   /** Bilden (eller mosaiken), i full storlek. */
   cover: ReactNode;
-  title: string;
+  /** Namnet på toningen. Utan titel ritas bara toningen (Profildetalj). */
+  title?: string;
   /** Vit logotyp som ersätter titeltexten (samlingar med logotyp). */
   logo?: LogoComponent;
   /** Före namnet, t.ex. företagets runda logotyp. */
@@ -64,7 +68,7 @@ export default function ProfileHero({
   // men slutar vid heroens nederkant.
   const { height: windowHeight } = useWindowDimensions();
   return (
-    <Transition.Boundary id={boundary.id} group={boundary.group} style={[styles.cover, { width, height }]}>
+    <Frame boundary={boundary} style={[styles.cover, { width, height }]}>
       {/* Parallax: bilden rör sig långsammare än innehållet och skalas vid
           överscroll. Den klipps vid heroens nederkant (brief 124), så att den
           aldrig syns bakom listan under heron: listans filterrad och kort är
@@ -77,37 +81,39 @@ export default function ProfileHero({
         locations={overlay.heroScrimSoft.locations}
         style={styles.scrim}
       >
-        <View style={styles.text}>
-          {Logo ? (
-            <Logo
-              width={logoHeight * LOGO_ASPECT}
-              height={logoHeight}
-              accessibilityLabel={title}
-              style={styles.logo}
-            />
-          ) : (
-            <View style={styles.nameRow}>
-              {leading}
-              <Text style={styles.name} numberOfLines={2} accessibilityRole="header">
-                {title}
-              </Text>
-            </View>
-          )}
-          {subtitle ? (
-            <Pressable
-              disabled={!onSubtitlePress}
-              onPress={onSubtitlePress}
-              accessibilityRole={onSubtitlePress ? 'link' : 'text'}
-              hitSlop={spacing.sm}
-              style={({ pressed }) => [styles.subtitleRow, pressed && styles.pressed]}
-            >
-              {subtitleIcon ? <Icon name={subtitleIcon} size={iconSize.xs} color={overlay.onPhotoMuted} /> : null}
-              <Text style={styles.subtitle} numberOfLines={1}>
-                {subtitle}
-              </Text>
-            </Pressable>
-          ) : null}
-        </View>
+        {title !== undefined || subtitle ? (
+          <View style={styles.text}>
+            {title === undefined ? null : Logo ? (
+              <Logo
+                width={logoHeight * LOGO_ASPECT}
+                height={logoHeight}
+                accessibilityLabel={title}
+                style={styles.logo}
+              />
+            ) : (
+              <View style={styles.nameRow}>
+                {leading}
+                <Text style={styles.name} numberOfLines={2} accessibilityRole="header">
+                  {title}
+                </Text>
+              </View>
+            )}
+            {subtitle ? (
+              <Pressable
+                disabled={!onSubtitlePress}
+                onPress={onSubtitlePress}
+                accessibilityRole={onSubtitlePress ? 'link' : 'text'}
+                hitSlop={spacing.sm}
+                style={({ pressed }) => [styles.subtitleRow, pressed && styles.pressed]}
+              >
+                {subtitleIcon ? <Icon name={subtitleIcon} size={iconSize.xs} color={overlay.onPhotoMuted} /> : null}
+                <Text style={styles.subtitle} numberOfLines={1}>
+                  {subtitle}
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
         {follow ? (
           <View style={styles.followBlock}>
             <Pill variant="glass" tone="photo" selected={follow.followed} onPress={follow.onPress}>
@@ -123,7 +129,18 @@ export default function ProfileHero({
           action
         )}
       </LinearGradient>
+    </Frame>
+  );
+}
+
+/** Covern som zoommål, eller en vanlig vy när inget mål finns. */
+function Frame({ boundary, style, children }: { boundary?: Props['boundary']; style: object[]; children: ReactNode }) {
+  return boundary ? (
+    <Transition.Boundary id={boundary.id} group={boundary.group} style={style}>
+      {children}
     </Transition.Boundary>
+  ) : (
+    <View style={style}>{children}</View>
   );
 }
 

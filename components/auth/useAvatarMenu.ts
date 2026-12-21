@@ -3,6 +3,8 @@
 // konton; en gäst loggar in först och får sedan menyn. Den nya bilden visas
 // direkt överallt där den egna avataren syns (profilens cache) medan den laddas
 // upp, och den gamla kommer tillbaka om det inte gick.
+// Brief 143: samma meny för omslagsbilden (useCoverMenu), beskuren till coverns
+// format och tagen med bakre kameran.
 import { ActionSheetIOS, Alert, Linking, Platform } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { useIsMutating, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -10,7 +12,7 @@ import { useTheme } from '../../theme';
 import { useSnackbar } from '../Snackbar';
 import { REQUIRE_ACCOUNT_TEXT, useRequireAccount } from './useRequireAccount';
 import { currentUserId } from '../../lib/session';
-import { prepareAvatar, removeAvatar, uploadAvatar } from '../../lib/avatarFile';
+import { COVER_ASPECT, prepareAvatar, prepareCover, removeAvatar, removeCover, uploadAvatar, uploadCover } from '../../lib/avatarFile';
 import { fetchOwnProfile, type OwnProfile } from '../../lib/db/profile';
 import { userKeys } from '../../lib/db/userHooks';
 import { queryKeys } from '../../lib/db/hooks';
@@ -31,33 +33,83 @@ export const AVATAR_TEXT = {
   openSettings: 'Öppna Inställningar',
 };
 
-const MUTATION_KEY = ['ownAvatar'];
+/** Texterna för omslagsbilden (brief 143); går att byta här. */
+export const COVER_TEXT = {
+  title: 'Omslagsbild',
+  none: 'Ingen',
+  saveFailed: 'Omslagsbilden kunde inte sparas',
+  removeFailed: 'Omslagsbilden kunde inte tas bort',
+  deniedMessage: 'Slå på kameran för Kroona i telefonens inställningar för att ta en omslagsbild.',
+};
+
+type Kind = 'avatar' | 'cover';
+
+/** Det som skiljer profilbilden och omslagsbilden åt. */
+const KINDS = {
+  avatar: {
+    mutationKey: ['ownAvatar'],
+    field: 'avatarUrl',
+    aspect: [1, 1] as [number, number],
+    camera: ImagePicker.CameraType.front,
+    prepare: prepareAvatar,
+    upload: uploadAvatar,
+    remove: removeAvatar,
+    title: AVATAR_TEXT.title,
+    saveFailed: AVATAR_TEXT.saveFailed,
+    removeFailed: AVATAR_TEXT.removeFailed,
+    deniedMessage: AVATAR_TEXT.deniedMessage,
+  },
+  cover: {
+    mutationKey: ['ownCover'],
+    field: 'coverUrl',
+    // Väljarens beskärning i coverns format (4:3, ur profileHero); prepareCover beskär ändå i mitten.
+    aspect: [Math.round(COVER_ASPECT * 3), 3] as [number, number],
+    camera: ImagePicker.CameraType.back,
+    prepare: prepareCover,
+    upload: uploadCover,
+    remove: removeCover,
+    title: COVER_TEXT.title,
+    saveFailed: COVER_TEXT.saveFailed,
+    removeFailed: COVER_TEXT.removeFailed,
+    deniedMessage: COVER_TEXT.deniedMessage,
+  },
+} as const satisfies Record<Kind, { field: keyof OwnProfile } & Record<string, unknown>>;
 
 type Change = { userId: string; uri: string | null };
 
 export function useAvatarMenu() {
+  return useProfileImageMenu('avatar');
+}
+
+/** Omslagsbilden (brief 143): samma meny som profilbilden. */
+export function useCoverMenu() {
+  return useProfileImageMenu('cover');
+}
+
+function useProfileImageMenu(kind: Kind) {
+  const config = KINDS[kind];
   const { scheme } = useTheme();
   const snackbar = useSnackbar();
   const requireAccount = useRequireAccount();
   const queryClient = useQueryClient();
-  const busy = useIsMutating({ mutationKey: MUTATION_KEY }) > 0;
+  const busy = useIsMutating({ mutationKey: config.mutationKey }) > 0;
 
-  const show = (userId: string, avatarUrl: string | null) =>
-    queryClient.setQueryData<OwnProfile | null>(userKeys.profile(userId), (old) => (old ? { ...old, avatarUrl } : old));
+  const show = (userId: string, url: string | null) =>
+    queryClient.setQueryData<OwnProfile | null>(userKeys.profile(userId), (old) => (old ? { ...old, [config.field]: url } : old));
 
   const { mutate } = useMutation({
-    mutationKey: MUTATION_KEY,
+    mutationKey: config.mutationKey,
     // Utan nät: fel direkt i stället för att vänta på uppkoppling.
     networkMode: 'always',
     mutationFn: async ({ userId, uri }: Change) => {
-      if (uri) return uploadAvatar(userId, uri);
-      await removeAvatar(userId);
+      if (uri) return config.upload(userId, uri);
+      await config.remove(userId);
       return null;
     },
     onMutate: async ({ userId, uri }: Change) => {
       const key = userKeys.profile(userId);
       await queryClient.cancelQueries({ queryKey: key });
-      const previous = queryClient.getQueryData<OwnProfile | null>(key)?.avatarUrl ?? null;
+      const previous = queryClient.getQueryData<OwnProfile | null>(key)?.[config.field] ?? null;
       show(userId, uri);
       return { previous };
     },
@@ -67,23 +119,23 @@ export function useAvatarMenu() {
       void queryClient.invalidateQueries({ queryKey: queryKeys.people });
     },
     onError: (error, { userId, uri }, context) => {
-      console.warn('Profilbilden', error.message);
+      console.warn(config.title, error.message);
       show(userId, context?.previous ?? null);
-      snackbar.show({ icon: 'error', text: uri ? AVATAR_TEXT.saveFailed : AVATAR_TEXT.removeFailed });
+      snackbar.show({ icon: 'error', text: uri ? config.saveFailed : config.removeFailed });
     },
   });
 
   const pick = async (userId: string, source: 'camera' | 'library') => {
     try {
-      if (source === 'camera' && !(await cameraAllowed())) return;
-      const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 1, exif: false };
+      if (source === 'camera' && !(await cameraAllowed(config.deniedMessage))) return;
+      const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], allowsEditing: true, aspect: config.aspect, quality: 1, exif: false };
       const result = await (source === 'camera'
-        ? ImagePicker.launchCameraAsync({ ...options, cameraType: ImagePicker.CameraType.front })
+        ? ImagePicker.launchCameraAsync({ ...options, cameraType: config.camera })
         : ImagePicker.launchImageLibraryAsync(options));
       const picked = result.canceled ? undefined : result.assets[0];
-      if (picked) mutate({ userId, uri: await prepareAvatar(picked) });
+      if (picked) mutate({ userId, uri: await config.prepare(picked) });
     } catch (error) {
-      console.warn('Profilbilden', error instanceof Error ? error.message : error);
+      console.warn(config.title, error instanceof Error ? error.message : error);
       snackbar.show({ icon: 'error', text: AVATAR_TEXT.openFailed });
     }
   };
@@ -98,7 +150,7 @@ export function useAvatarMenu() {
     const items: { label: string; destructive?: boolean; onPress: () => void }[] = [
       { label: AVATAR_TEXT.camera, onPress: () => void pick(userId, 'camera') },
       { label: AVATAR_TEXT.library, onPress: () => void pick(userId, 'library') },
-      ...(profile?.avatarUrl
+      ...(profile?.[config.field]
         ? [{ label: AVATAR_TEXT.remove, destructive: true, onPress: () => mutate({ userId, uri: null }) }]
         : []),
     ];
@@ -115,7 +167,7 @@ export function useAvatarMenu() {
       );
     } else {
       // Android har högst tre knappar i dialogen; tryck utanför avbryter.
-      Alert.alert(AVATAR_TEXT.title, undefined, items.map((i) => ({ text: i.label, onPress: i.onPress })), { cancelable: true });
+      Alert.alert(config.title, undefined, items.map((i) => ({ text: i.label, onPress: i.onPress })), { cancelable: true });
     }
   };
 
@@ -133,11 +185,11 @@ export function useAvatarMenu() {
  * vägen till telefonens inställningar. Bildväljaren behöver ingen behörighet:
  * appen får bara den bild man väljer.
  */
-async function cameraAllowed(): Promise<boolean> {
+async function cameraAllowed(deniedMessage: string): Promise<boolean> {
   const before = await ImagePicker.getCameraPermissionsAsync();
   if (before.granted) return true;
   if (before.canAskAgain) return (await ImagePicker.requestCameraPermissionsAsync()).granted;
-  Alert.alert(AVATAR_TEXT.deniedTitle, AVATAR_TEXT.deniedMessage, [
+  Alert.alert(AVATAR_TEXT.deniedTitle, deniedMessage, [
     { text: AVATAR_TEXT.cancel, style: 'cancel' },
     { text: AVATAR_TEXT.openSettings, onPress: () => void Linking.openSettings() },
   ]);

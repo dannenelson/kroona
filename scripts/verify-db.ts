@@ -26,6 +26,7 @@ import { checkFromPrice } from './verify-from-price';
 import { checkLogos } from './verify-logos';
 import { checkAvatar } from './verify-avatar';
 import { checkDisplayNameRules } from './verify-display-name';
+import { checkProfileTopRules } from './verify-profile-top';
 import { checkSharedWishlists } from './verify-wishlists';
 import { checkGoLimits } from './verify-go-limits';
 import { resetTestGuest, testGuest } from './lib/test-guest';
@@ -357,6 +358,86 @@ async function checkDisplayNameInDb(admin: SupabaseClient) {
     const before = [await nameOf(owner.id), await handleOf()].join();
     await admin.auth.admin.updateUserById(owner.id, { user_metadata: { full_name: 'Apple Namn' } });
     report([await nameOf(owner.id), await handleOf()].join() === before, 'visningsnamn: eget namn och handle ligger kvar när Apple skickar ett namn');
+  } finally {
+    for (const id of ids) await admin.auth.admin.deleteUser(id).catch(() => undefined);
+  }
+}
+
+/**
+ * Omslagsbild, bio och sociala kanaler (brief 143): reglerna i triggern
+ * check_profile_extras, bara det egna kontot och bara riktiga konton. Innan
+ * migrationen profile_top är körd syns det i utskriften (räknas inte som godkänt).
+ */
+async function checkProfileTopInDb(admin: SupabaseClient) {
+  const migrated = await count(`select count(*)::int as n from pg_trigger where tgname = 'profiles_check_extras'`);
+  if (!migrated) {
+    console.log('⚠️  profilens topp: INTE KONTROLLERAT (kör migrationen 20261221140000_profile_top)');
+    return;
+  }
+  const ids: string[] = [];
+  type Row = { bio: string | null; social: Record<string, string>; cover_url: string | null };
+  const rowOf = async (id: string) =>
+    (await admin.from('profiles').select('bio, social, cover_url').eq('id', id).single()).data as Row;
+  try {
+    const owner = await newPermanent(admin, 'top');
+    ids.push(owner.id);
+    const other = await newPermanent(admin, 'top2');
+    ids.push(other.id);
+    const update = (client: SupabaseClient, id: string, values: Record<string, unknown>) =>
+      client.from('profiles').update(values).eq('id', id).select('id');
+
+    const bio = await update(owner.client, owner.id, { bio: '  Hej\r\npå dig  ' });
+    report(!bio.error && (await rowOf(owner.id)).bio === 'Hej\npå dig', 'bio: den egna sparas trimmad med \n', bio.error?.message ?? '');
+    const empty = await update(owner.client, owner.id, { bio: ' \n ' });
+    report(!empty.error && (await rowOf(owner.id)).bio === null, 'bio: tom blir null', empty.error?.message ?? '');
+    const long = await update(owner.client, owner.id, { bio: 'a'.repeat(161) });
+    report(long.error?.code === '23514', 'bio: 161 tecken nekas', long.error?.code ?? 'accepterades');
+    const breaks = await update(owner.client, owner.id, { bio: 'a\nb\nc\nd\ne' });
+    report(breaks.error?.code === '23514', 'bio: fyra radbrytningar nekas', breaks.error?.code ?? 'accepterades');
+    const emoji = await update(owner.client, owner.id, { bio: '🙂'.repeat(160) });
+    report(!emoji.error, 'bio: 160 emoji sparas (tecken, inte byte)', emoji.error?.message ?? '');
+
+    const social = await update(owner.client, owner.id, {
+      social: { instagram: ' @Maja.Lind ', tiktok: 'maja_lind', pinterest: '', youtube: 'maja-lind' },
+    });
+    const saved = (await rowOf(owner.id)).social;
+    report(
+      !social.error &&
+        JSON.stringify(Object.entries(saved).sort()) ===
+          JSON.stringify([['instagram', 'maja.lind'], ['tiktok', 'maja_lind'], ['youtube', 'maja-lind']]),
+      'sociala kanaler: @ och kanter bort, gemener, tomt fält tar bort kanalen',
+      social.error?.message ?? JSON.stringify(saved),
+    );
+    const unknown = await update(owner.client, owner.id, { social: { x: 'maja' } });
+    report(unknown.error?.code === '23514', 'sociala kanaler: okänd tjänst nekas', unknown.error?.code ?? 'accepterades');
+    const invalid = await update(owner.client, owner.id, { social: { pinterest: 'maja.lind' } });
+    report(invalid.error?.code === '23514', 'sociala kanaler: ogiltigt användarnamn nekas', invalid.error?.code ?? 'accepterades');
+    const url = await update(owner.client, owner.id, { social: { instagram: 'https://instagram.com/maja' } });
+    report(url.error?.code === '23514', 'sociala kanaler: en adress i stället för namn nekas', url.error?.code ?? 'accepterades');
+    const notObject = await update(owner.client, owner.id, { social: ['maja'] });
+    report(notObject.error?.code === '23514', 'sociala kanaler: annat än ett objekt nekas', notObject.error?.code ?? 'accepterades');
+
+    const before = JSON.stringify(await rowOf(owner.id));
+    const foreign = await update(other.client, owner.id, { bio: 'Kapat', social: {}, cover_url: null });
+    report((foreign.data ?? []).length === 0 && JSON.stringify(await rowOf(owner.id)) === before, 'profilens topp: en annan kan inte ändra någons profil');
+
+    const guest = await testGuest();
+    const guestBio = await update(guest.client, guest.id, { bio: 'Gäst' });
+    const guestSocial = await update(guest.client, guest.id, { social: { instagram: 'gast' } });
+    const guestCover = await update(guest.client, guest.id, { cover_url: 'https://example.com/a.jpg' });
+    report(
+      [guestBio, guestSocial, guestCover].every((r) => r.error?.code === '42501'),
+      'profilens topp: en gäst kan inte ändra bio, kanaler eller omslagsbild',
+      [guestBio, guestSocial, guestCover].map((r) => r.error?.code ?? 'accepterades').join(),
+    );
+
+    // Det andra kan läsa: samma regler som för profilen i övrigt.
+    await admin.from('profiles').update({ is_public: false }).eq('id', owner.id);
+    const hidden = await other.client.from('profiles').select('bio, social, cover_url').eq('id', owner.id);
+    report((hidden.data ?? []).length === 0, 'profilens topp: en privat profil syns inte för andra');
+    await admin.from('profiles').update({ is_public: true }).eq('id', owner.id);
+    const shown = await other.client.from('profiles').select('bio, social, cover_url').eq('id', owner.id).single();
+    report(!shown.error && (shown.data as Row).social.instagram === 'maja.lind', 'profilens topp: en publik profils bio och kanaler syns för andra', shown.error?.message ?? '');
   } finally {
     for (const id of ids) await admin.auth.admin.deleteUser(id).catch(() => undefined);
   }
@@ -740,6 +821,9 @@ async function main() {
     console.log('\nVisningsnamn (brief 134)');
     checkDisplayNameRules(report);
     await checkDisplayNameInDb(admin);
+    console.log('\nProfilens topp (brief 143)');
+    checkProfileTopRules(report);
+    await checkProfileTopInDb(admin);
 
     // --- Delade önskelistor (brief 136) ---------------------------------------------
     console.log('\nDelade önskelistor (brief 136)');
