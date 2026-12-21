@@ -28,6 +28,9 @@ import { currentUserId } from '../lib/session';
 const LAST_OPENED_KEY = '@kroona/lastOpenedCollection';
 /** När den senast öppnades (ms), för ordningen i "Fortsätt där du var". Saknas för äldre data. */
 const LAST_OPENED_AT_KEY = '@kroona/lastOpenedCollectionAt';
+/** Senast använda delade önskelista (databasens id) och när, på samma sätt (2026-12-21). */
+const LAST_SHARED_KEY = '@kroona/lastOpenedShared';
+const LAST_SHARED_AT_KEY = '@kroona/lastOpenedSharedAt';
 
 /** Id för "Sparade produkter" i routes (`/collection/saved`, samma vy som samlingar). */
 export const ALL_SAVED_ID = 'saved';
@@ -60,6 +63,13 @@ type UserCollectionsContextValue = {
   lastOpenedAt: number;
   /** Anropas när en egen samling öppnas i Samlingsdetalj. */
   markCollectionOpened: (collectionId: string) => void;
+  /**
+   * Senast använda delade önskelista (databasens id) och när (ms). Hyllan visar
+   * den bara om den finns i Delat med mig (lämnad eller avslutad: inget kort).
+   */
+  lastShared: { id: string; at: number } | null;
+  /** Anropas när man går med i en delad önskelista och varje gång den öppnas. */
+  markSharedOpened: (collectionUuid: string) => void;
 };
 
 const UserCollectionsContext = createContext<UserCollectionsContextValue | null>(null);
@@ -77,12 +87,14 @@ export function UserCollectionsProvider({ children }: { children: React.ReactNod
   const { data: collections, userId } = useUserQuery(userKeys.collections, fetchOwnCollections, NONE);
   const [lastOpenedId, setLastOpenedId] = useState<string | null>(null);
   const [lastOpenedAt, setLastOpenedAt] = useState(0);
+  const [lastShared, setLastShared] = useState<{ id: string; at: number } | null>(null);
 
   useEffect(() => {
-    AsyncStorage.multiGet([LAST_OPENED_KEY, LAST_OPENED_AT_KEY])
-      .then(([[, id], [, at]]) => {
+    AsyncStorage.multiGet([LAST_OPENED_KEY, LAST_OPENED_AT_KEY, LAST_SHARED_KEY, LAST_SHARED_AT_KEY])
+      .then(([[, id], [, at], [, sharedId], [, sharedAt]]) => {
         setLastOpenedId(id);
         setLastOpenedAt(Number(at) || 0);
+        setLastShared(sharedId ? { id: sharedId, at: Number(sharedAt) || 0 } : null);
       })
       .catch((error) => console.warn('Kunde inte läsa senast öppnade samling', error));
   }, []);
@@ -93,6 +105,7 @@ export function UserCollectionsProvider({ children }: { children: React.ReactNod
       onLocalReset(() => {
         setLastOpenedId(null);
         setLastOpenedAt(0);
+        setLastShared(null);
       }),
     [],
   );
@@ -221,6 +234,15 @@ export function UserCollectionsProvider({ children }: { children: React.ReactNod
     ]).catch((error) => console.warn('Kunde inte spara senast öppnade samling', error));
   }, []);
 
+  const markSharedOpened = useCallback((collectionUuid: string) => {
+    const at = Date.now();
+    setLastShared({ id: collectionUuid, at });
+    AsyncStorage.multiSet([
+      [LAST_SHARED_KEY, collectionUuid],
+      [LAST_SHARED_AT_KEY, String(at)],
+    ]).catch((error) => console.warn('Kunde inte spara senast öppnade delade lista', error));
+  }, []);
+
   return (
     <UserCollectionsContext.Provider
       value={{
@@ -235,6 +257,8 @@ export function UserCollectionsProvider({ children }: { children: React.ReactNod
         lastOpenedCollection: lastOpenedId ? collections.find((c) => c.id === lastOpenedId) : undefined,
         lastOpenedAt,
         markCollectionOpened,
+        lastShared,
+        markSharedOpened,
       }}
     >
       {children}

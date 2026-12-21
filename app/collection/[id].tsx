@@ -99,7 +99,7 @@ export default function CollectionScreen() {
   const styles = useStyles();
   const { isFollowed, toggleFollowed } = useFollowedCollections();
   const { savedProductsInOrder: savedProducts, toggleSaved, isSaved } = useSavedProducts();
-  const { getUserCollection, markCollectionOpened, removeProductFromCollection } = useUserCollections();
+  const { getUserCollection, markCollectionOpened, markSharedOpened, removeProductFromCollection } = useUserCollections();
   const userCollection = getUserCollection(id);
   // Delad önskelista hos mottagaren (brief 137, §11d): listan ur Delat med mig.
   const sharedLists = useSharedWishlists();
@@ -131,6 +131,11 @@ export default function CollectionScreen() {
   useEffect(() => {
     if (isUserCollection) markCollectionOpened(id);
   }, [id, isUserCollection, markCollectionOpened]);
+  // En delad önskelista räknas som använd varje gång den öppnas (Fortsätt där du var).
+  const sharedUuid = sharedList?.uuid;
+  useEffect(() => {
+    if (sharedUuid) markSharedOpened(sharedUuid);
+  }, [sharedUuid, markSharedOpened]);
 
   // "Sparade produkter" (id `saved`, ingen samling men samma vy), en egen samling eller en kuraterad.
   const collection = useMemo<CollectionView | undefined>(() => {

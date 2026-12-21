@@ -32,6 +32,7 @@ import {
   type PublicWishlist,
 } from '../../lib/db/wishlists';
 import { showSharedInSaved } from '../../lib/savedListKind';
+import { useUserCollections } from '../../context/UserCollectionsContext';
 
 export const ENTRY_TEXT = {
   invalidTitle: 'Länken fungerar inte längre',
@@ -51,6 +52,7 @@ export default function SharedWishlistEntry() {
   const router = useRouter();
   const styles = useStyles();
   const snackbar = useSnackbar();
+  const { markSharedOpened } = useUserCollections();
   const requireAccount = useRequireAccount();
   const { ready } = useSession();
   const [state, setState] = useState<State>({ kind: 'loading' });
@@ -75,6 +77,10 @@ export default function SharedWishlistEntry() {
         return;
       }
       clearPendingWishlist();
+      if (status !== 'owner' && collectionId) {
+        // Att gå med räknas som användning (Fortsätt där du var på Hem).
+        markSharedOpened(collectionId);
+      }
       if (status !== 'owner') {
         // Delat med mig ska ha listan innan den öppnas.
         // Kontot just nu: efter en inloggning kan det ha bytts (ihopslagning).
@@ -104,7 +110,7 @@ export default function SharedWishlistEntry() {
       console.warn('Kunde inte öppna den delade listan', e instanceof Error ? e.message : e);
       setState({ kind: 'error' });
     }
-  }, [token, router, snackbar]);
+  }, [token, router, snackbar, markSharedOpened]);
 
   // Sessionen behövs (gästen har också en); sedan en gång per länk.
   useEffect(() => {

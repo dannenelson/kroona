@@ -10,6 +10,7 @@ import { useOpenArchiveEntry } from './ArchiveRow';
 import type { ArchiveEntry } from '../lib/archive';
 import { useProductsBySlugs } from '../lib/db/hooks';
 import { useFirstSearchHits } from '../lib/db/home';
+import { useSharedWishlists } from '../lib/db/wishlists';
 import { COLLECTION_BOUNDARY_GROUP } from './product/productTransition';
 import SectionTitle from './SectionTitle';
 import EditorialCard from './EditorialCard';
@@ -26,7 +27,7 @@ const CARD_SIZE = { ...findCards.idea, radius: radius.editorialMedium };
 const countLabel = (n: number) => `${n} ${n === 1 ? 'produkt' : 'produkter'}`;
 
 /** Typikon före titeln (brief 63), vit på toningen: dialog `stars`, sökning
- *  `search`, samling `folder` (produkt `tag` och företag `shield` när de finns). */
+ *  `search`, samling `folder`, önskelista `gift` (produkt `tag` och företag `shield` när de finns). */
 const typeIcon = (name: IconName) => <Icon name={name} color={overlay.onPhoto} size={editorialCard.typeIcon} />;
 
 /** Stabil toning per post: samma id/text ger alltid samma toning (enkel hash). */
@@ -54,14 +55,20 @@ type Card = { key: string; at: number; node: ReactNode };
  * "Fortsätt där du var" (brief 43, 66 med uppföljning): liggande redaktionella
  * kort för det man senast använt, över alla typer: sparade dialoger
  * (återupptas med historiken), fritextsökningar (öppnar resultatet) och den
- * senast öppnade egna samlingen. Sorterat på senast använd, högst 4. Bild:
+ * senast öppnade egna samlingen och senast använda delade önskelista (2026-12-21:
+ * när man gick med eller öppnade den; bara om den finns kvar i Delat med mig).
+ * Sorterat på senast använd, högst 4. Bild:
  * produktens (första träffen/första produkten), annars en stabil toning.
  * Hyllan döljs om inget finns att visa.
  */
 export default function ContinueRow() {
   const router = useRouter();
   const openEntry = useOpenArchiveEntry();
-  const { lastOpenedCollection, lastOpenedAt } = useUserCollections();
+  const { lastOpenedCollection, lastOpenedAt, lastShared } = useUserCollections();
+  // Delad önskelista: bara om den finns i Delat med mig (lämnad, borttagen som
+  // mottagare eller avslutad delning: inget kort).
+  const sharedLists = useSharedWishlists().lists;
+  const shared = lastShared ? sharedLists.find((l) => l.uuid === lastShared.id) : undefined;
   const { entries } = useArchive();
   // Bara det korten visar hämtas (brief 96): dialogernas första produkt och den
   // senaste samlingens produkter via slug, sökningarnas första träff ur listmotorn.
@@ -69,6 +76,7 @@ export default function ContinueRow() {
   const slugs = [
     ...shown.flatMap((e) => firstDialogProduct(e) ?? []),
     ...(lastOpenedCollection?.productIds ?? []),
+    ...(shared?.productIds ?? []),
   ];
   const lookup = useProductsBySlugs(slugs);
   const PRODUCTS = lookup.products;
@@ -82,7 +90,15 @@ export default function ContinueRow() {
     }
     return searchHits[searches.filter(Boolean).indexOf(e.query)]?.imageUrl;
   };
-  const boundaryId = `${lastOpenedCollection?.id}_${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
+  const boundaryId = `${lastOpenedCollection?.id}_${uid}`;
+  const sharedBoundaryId = `${shared?.slug}_s${uid}`;
+  const mosaicOf = (ids: string[]) =>
+    ids
+      .map((id) => cardImage(PRODUCTS.find((p) => p.id === currentSlug(id))))
+      .filter((u): u is string => !!u)
+      .slice(0, 4);
+  const visibleCount = (ids: string[]) => ids.filter((id) => PRODUCTS.some((p) => p.id === currentSlug(id))).length;
 
   const archiveCards: Card[] = shown.map((e) => {
     const isDialog = e.kind === 'dialog';
@@ -108,10 +124,8 @@ export default function ContinueRow() {
     };
   });
 
-  const collectionImages = (lastOpenedCollection?.productIds ?? [])
-    .map((id) => cardImage(PRODUCTS.find((p) => p.id === currentSlug(id))))
-    .filter((u): u is string => !!u)
-    .slice(0, 4);
+  const collectionImages = mosaicOf(lastOpenedCollection?.productIds ?? []);
+  const isWishlist = lastOpenedCollection?.kind === 'wishlist';
 
   const collectionCard: Card[] = lastOpenedCollection
     ? [
@@ -125,10 +139,11 @@ export default function ContinueRow() {
               key="collection"
               variant="landscape"
               size={CARD_SIZE}
-              status="Senast öppnad"
+              // Egen önskelista: "Önskelista" och gift, aldrig som en samling (2026-12-21).
+              status={isWishlist ? 'Önskelista' : 'Senast öppnad'}
               title={lastOpenedCollection.name}
-              titleIcon={typeIcon(lastOpenedCollection.kind === 'wishlist' ? 'gift' : 'folder')}
-              subtitle={countLabel(lastOpenedCollection.productIds.filter((id) => PRODUCTS.some((p) => p.id === currentSlug(id))).length)}
+              titleIcon={typeIcon(isWishlist ? 'gift' : 'folder')}
+              subtitle={countLabel(visibleCount(lastOpenedCollection.productIds))}
               cover={
                 collectionImages.length > 0 ? (
                   <CollectionMosaic images={collectionImages} style={StyleSheet.absoluteFill} />
@@ -146,7 +161,38 @@ export default function ContinueRow() {
       ]
     : [];
 
-  const cards = [...archiveCards, ...collectionCard].sort((a, b) => b.at - a.at).slice(0, MAX_CARDS);
+  const sharedImages = mosaicOf(shared?.productIds ?? []);
+  const sharedCard: Card[] =
+    shared && lastShared
+      ? [
+          {
+            key: `s-${shared.uuid}`,
+            at: lastShared.at,
+            node: (
+              <EditorialCard
+                key="shared"
+                variant="landscape"
+                size={CARD_SIZE}
+                status={`Önskelista · Från ${shared.ownerName}`}
+                title={shared.name}
+                titleIcon={typeIcon('gift')}
+                subtitle={countLabel(visibleCount(shared.productIds))}
+                cover={
+                  sharedImages.length > 0 ? (
+                    <CollectionMosaic images={sharedImages} style={StyleSheet.absoluteFill} />
+                  ) : (
+                    <GradientCover seed={shared.uuid + shared.name} />
+                  )
+                }
+                boundary={{ id: sharedBoundaryId, group: COLLECTION_BOUNDARY_GROUP }}
+                onPress={() => router.push({ pathname: '/collection/[id]', params: { id: shared.slug, b: sharedBoundaryId } })}
+              />
+            ),
+          },
+        ]
+      : [];
+
+  const cards = [...archiveCards, ...collectionCard, ...sharedCard].sort((a, b) => b.at - a.at).slice(0, MAX_CARDS);
 
   if (cards.length === 0) return null;
 

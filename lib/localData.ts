@@ -10,6 +10,9 @@ export const ACCOUNT_LOCAL_KEYS = [
   // Senast öppnade samling ("Fortsätt där du var").
   '@kroona/lastOpenedCollection',
   '@kroona/lastOpenedCollectionAt',
+  // Senast använda delade önskelista (samma hylla).
+  '@kroona/lastOpenedShared',
+  '@kroona/lastOpenedSharedAt',
   // Flaggan från importen (brief 88).
   '@kroona/migratedToSupabase.v1',
   // Användardata från före brief 88, om den ligger kvar: en ny gäst ska aldrig
