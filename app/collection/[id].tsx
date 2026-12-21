@@ -312,10 +312,16 @@ export default function CollectionScreen() {
       wish: (item) => {
         const w = ownWishlist.wishes?.[item.id];
         const p = products.find((x) => x.id === item.id);
-        const needsSize = !item.unavailable && !w?.variantId && (p?.sizes?.length ?? 0) > 1;
+        const text = formatWish(w);
+        // Säljs den inte längre: bara detaljerna, inget att trycka på.
+        if (item.unavailable) return { text };
+        // En rad (2026-12-21): Välj storlek (flera storlekar, ingen vald),
+        // annars Lägg till detaljer utan detaljer; detaljerna själva går att trycka på.
+        const needsSize = !w?.variantId && (p?.sizes?.length ?? 0) > 1;
         return {
-          text: formatWish(w),
-          action: needsSize ? { label: WISH_TEXT.chooseSize, onPress: () => openWish(item.id) } : undefined,
+          text,
+          action: needsSize ? WISH_TEXT.chooseSize : text ? undefined : WISH_TEXT.add,
+          onPress: () => openWish(item.id),
         };
       },
       menuItems: (item) => [{ label: wishActionLabel(ownWishlist.wishes?.[item.id]), icon: 'gift', onPress: () => openWish(item.id) }],

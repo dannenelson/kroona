@@ -7,7 +7,7 @@ import { makeStyles, overlay, typography, letterSpacing, spacing, radius, motion
 import { useCardPress } from '../hooks/useCardPress';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { useContextMenu, type ContextMenuItem } from './ProductContextMenu';
-import ProductCardText from './ProductCardText';
+import ProductCardText, { type WishLine } from './ProductCardText';
 import ProductImage, { prefetchImages } from './ProductImage';
 import { useSaveActions } from './saved/SaveSheet';
 import { useSnackbar } from './Snackbar';
@@ -60,7 +60,7 @@ type Props = {
   /** Ta bort ur den egna listan (menyvalet för kort som inte längre säljs). */
   onRemove?: () => void;
   /** Önskemålen under priset (brief 137, se ProductCardText). */
-  wish?: { text?: string; action?: { label: string; onPress: () => void } };
+  wish?: WishLine;
   /** Under textblocket (brief 137): läget per produkt i en delad önskelista. */
   footer?: ReactNode;
   /** Extra val först i menyn (brief 137: Önskemål). */

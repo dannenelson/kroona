@@ -41,8 +41,16 @@ type Props = {
   /** Önskemålen i en önskelista (brief 137, §11b): en rad under priset,
    *  t.ex. "M · 2 st · helst den mörka", och/eller en tryckbar text först
    *  ("Välj storlek", bara för ägaren). Följer kortets storlek. */
-  wish?: { text?: string; action?: { label: string; onPress: () => void } };
+  wish?: WishLine;
 };
+
+/**
+ * Detaljraden på ett kort i en önskelista (brief 137; en rad sedan 2026-12-21).
+ * `action` är en understruken text först ("Välj storlek", "Lägg till detaljer"),
+ * `text` detaljerna ("M · 2 st · helst den mörka"). Med `onPress` går hela
+ * raden att trycka på (bara ägaren).
+ */
+export type WishLine = { text?: string; action?: string; onPress?: () => void };
 
 export const UNAVAILABLE_TEXT = 'Säljs inte längre';
 
@@ -112,23 +120,20 @@ export default function ProductCardText({
         )}
       </View>
       {wish && (wish.text || wish.action) ? (
-        <View style={styles.wishRow}>
-          {wish.action ? (
-            <Pressable
-              onPress={wish.action.onPress}
-              accessibilityRole="button"
-              hitSlop={spacing.sm}
-              style={({ pressed }) => pressed && styles.pressed}
-            >
-              <Text style={[styles.wishAction, sized.wish]}>{wish.action.label}</Text>
-            </Pressable>
-          ) : null}
+        <Pressable
+          disabled={!wish.onPress}
+          onPress={wish.onPress}
+          accessibilityRole={wish.onPress ? 'button' : 'text'}
+          hitSlop={spacing.sm}
+          style={({ pressed }) => [styles.wishRow, pressed && styles.pressed]}
+        >
+          {wish.action ? <Text style={[styles.wishAction, sized.wish]}>{wish.action}</Text> : null}
           {wish.text ? (
             <Text style={[styles.wish, sized.wish]} numberOfLines={2}>
               {wish.action ? `· ${wish.text}` : wish.text}
             </Text>
           ) : null}
-        </View>
+        </Pressable>
       ) : null}
       {/* Utan betyg och index (brief 71) ritas ingen betygsrad; inte heller när
           produkten inte längre säljs (brief 111). */}

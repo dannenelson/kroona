@@ -41,6 +41,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import Transition from 'react-native-screen-transitions';
 import { makeStyles, useTheme, spacing, followFeed, motion } from '../theme';
 import ProductCard from './ProductCard';
+import type { WishLine } from './ProductCardText';
 import type { ViewMode } from '../hooks/useSessionViewMode';
 import { masonryRatio } from '../lib/followFeed';
 import type { CardItem } from '../lib/db/list';
@@ -52,7 +53,7 @@ import type { ContextMenuItem } from './ProductContextMenu';
  * bestämmer; kortet ritar bara.
  */
 export type CardExtras = {
-  wish?: (item: CardItem) => { text?: string; action?: { label: string; onPress: () => void } } | undefined;
+  wish?: (item: CardItem) => WishLine | undefined;
   footer?: (item: CardItem) => ReactNode;
   menuItems?: (item: CardItem) => ContextMenuItem[];
   /** Lager över bilden (reservationsläget). */
