@@ -29,6 +29,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ComponentRef,
   type ReactNode,
 } from 'react';
 import {
@@ -37,11 +38,15 @@ import {
   Keyboard,
   KeyboardAvoidingView,
   Pressable,
+  LayoutAnimation,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
   useWindowDimensions,
+  type KeyboardEvent,
   type ScrollViewProps,
 } from 'react-native';
 import Reanimated, {
@@ -174,6 +179,40 @@ function CardScrollView({ card, ...props }: ScrollViewProps & { card: CardScroll
       />
     </GestureDetector>
   );
+}
+
+/**
+ * Hur mycket av tangentbordet som täcker en yta vars nederkant ligger
+ * `bottomGap` över skärmens nederkant (0 när det är nere). Följer
+ * tangentbordets animation med LayoutAnimation, som KeyboardAvoidingView.
+ */
+function useKeyboardLift(bottomGap: number): number {
+  const [lift, setLift] = useState(0);
+  useEffect(() => {
+    const animate = (e: KeyboardEvent) => {
+      if (e.duration) {
+        LayoutAnimation.configureNext({
+          duration: Math.max(e.duration, 10),
+          update: { duration: Math.max(e.duration, 10), type: LayoutAnimation.Types[e.easing] ?? 'keyboard' },
+        });
+      }
+    };
+    const show = (e: KeyboardEvent) => {
+      animate(e);
+      setLift(Math.max(0, e.endCoordinates.height - bottomGap));
+    };
+    const hide = (e: KeyboardEvent) => {
+      animate(e);
+      setLift(0);
+    };
+    const ios = Platform.OS === 'ios';
+    const subs = [
+      Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', show),
+      Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', hide),
+    ];
+    return () => subs.forEach((sub) => sub.remove());
+  }, [bottomGap]);
+  return lift;
 }
 
 /** Marginaler för skrollande innehåll i ett steg (brief 39). */
@@ -488,6 +527,13 @@ function CardLayer({
   const safeInside = Math.max(0, insets.bottom - sheetCard.inset);
   const contentBottom = Math.max(spacing.lg, safeInside + spacing.sm);
   const full = windowHeight - insets.top - sheetCard.inset - bottomGap;
+  // Tangentbordet (rättelse 2026-12-21): KeyboardAvoidingView räknar med att
+  // vyn börjar överst på skärmen (dess onLayout-ram är relativ föräldern), så
+  // i kortet blev lyftet bara en bråkdel av tangentbordets höjd och CTA:n
+  // hamnade bakom det. Här: kortets innehåll får padding nedtill lika med den
+  // del av tangentbordet som täcker kortet, och kortet växer till full höjd.
+  const keyboardLift = useKeyboardLift(sheetCard.inset);
+
   const mid = Math.min(full, windowHeight * sheetCard.midRatio);
   const headerBottom = spacing.md + touchTarget;
 
@@ -497,6 +543,11 @@ function CardLayer({
   const scrollY = useSharedValue(0);
   const hasScroll = useSharedValue(false);
   const scrollRef = useAnimatedRef<Reanimated.ScrollView>();
+
+  useEffect(() => {
+    if (keyboardLift > 0 && !closing) h.value = reduceMotion ? full : withSpring(full, motion.spring);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [keyboardLift > 0]);
 
   // Öppna: glid upp till 2/3 (Minska rörelse: direkt på 2/3 och tona in).
   useEffect(() => {
@@ -598,12 +649,13 @@ function CardLayer({
           <SheetPresentationContext.Provider value="card">
             <SheetCardScrollContext.Provider value={cardScroll}>
               <SheetLayoutContext.Provider value={headerBottom}>
-                <SheetCardBottomContext.Provider value={contentBottom}>
-                  <KeyboardAvoidingView behavior="padding" style={styles.flex}>
+                {/* Med tangentbordet uppe täcker det safe area: CTA:n spacing.lg ovanför det. */}
+                <SheetCardBottomContext.Provider value={keyboardLift > 0 ? spacing.lg : contentBottom}>
+                  <View style={[styles.flex, { paddingBottom: keyboardLift }]}>
                     <Animated.View key={stepKey} style={[styles.flex, stepStyle]}>
                       {children}
                     </Animated.View>
-                  </KeyboardAvoidingView>
+                  </View>
                 </SheetCardBottomContext.Provider>
               </SheetLayoutContext.Provider>
             </SheetCardScrollContext.Provider>
@@ -672,13 +724,55 @@ export function SheetContent({
   const bottom = footer ? footerHeight : presentation === 'card' ? cardBottom : 0;
   const value = useMemo(() => ({ top, bottom }), [top, bottom]);
 
+  // Fältet med fokus ska synas helt ovanför CTA:n och dess blur: när
+  // tangentbordet har kommit upp mäts fältet och listan rullas vid behov.
+  const bodyRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const bodyScrollY = useRef(0);
+  const footerHeightRef = useRef(0);
+  footerHeightRef.current = footer ? footerHeight : bottom;
+  useEffect(() => {
+    if (edgeToEdge) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const sub = Keyboard.addListener('keyboardDidShow', (e) => {
+      // Efter kortets lyft (tangentbordet och fjädern till full höjd) har satt sig.
+      timer = setTimeout(() => {
+        const input = TextInput.State.currentlyFocusedInput();
+        if (!input || !bodyRef.current) return;
+        input.measureInWindow((_x, y, _w, h) => {
+          const visibleBottom = e.endCoordinates.screenY - footerHeightRef.current - fade;
+          const overflow = y + h - visibleBottom;
+          if (overflow > 0) bodyRef.current?.scrollTo({ y: bodyScrollY.current + overflow + spacing.sm, animated: true });
+        });
+      }, motion.duration.base);
+    });
+    return () => {
+      sub.remove();
+      clearTimeout(timer);
+    };
+  }, [edgeToEdge, fade]);
+
   return (
     <SheetInsetsContext.Provider value={value}>
       <View style={styles.flex}>
         {edgeToEdge ? (
           children
         ) : (
-          <View style={[styles.body, { paddingTop: top, paddingBottom: bottom }]}>{children}</View>
+          // Skrollar (2026-12-21), så att ett fält kan rullas fram ovanför CTA:n
+          // och dess blur när tangentbordet är uppe. Innehåll som får plats står still.
+          <ScrollView
+            ref={bodyRef}
+            style={styles.flex}
+            contentContainerStyle={[styles.body, { paddingTop: top, paddingBottom: bottom }]}
+            alwaysBounceVertical={false}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+            onScroll={(e) => {
+              bodyScrollY.current = e.nativeEvent.contentOffset.y;
+            }}
+            scrollEventThrottle={16}
+          >
+            {children}
+          </ScrollView>
         )}
 
         {/* Progressiv blur upptill (bakom header och fasta element) och nedtill (bakom CTA). */}
@@ -779,8 +873,9 @@ const useStyles = makeStyles((t) => ({
     flex: 1,
     textAlign: 'center',
   },
+  // Innehållet i stegets ScrollView: fyller höjden (flexGrow, så att det kan skrolla när det inte får plats).
   body: {
-    flex: 1,
+    flexGrow: 1,
     paddingHorizontal: spacing.screenMargin,
   },
   fixed: {
