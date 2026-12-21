@@ -55,7 +55,7 @@ create or replace function public.go_register(
   p_variant_id uuid,
   p_seller_organization_id uuid,
   p_source_id uuid,
-  p_channel public.click_channel,
+  p_channel public.commercial_mode,
   p_network text,
   p_user_id uuid,
   p_origin public.click_origin,
