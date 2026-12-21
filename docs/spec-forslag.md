@@ -260,7 +260,7 @@ Sorteringen visas öppet (brief 115): ovanför erbjudandena står "Sorterat på 
 8. **Önskemål per rad:** storlek (bland produktens varianter), antal (1–10) och en kort anteckning. Färg väljs genom att välja produkt, eftersom varje färg är en egen produkt (beslut 2026-12-03).
 9. **Länken överlever installation och inloggning.** Android: Play Install Referrer. iOS: webbsidan kopierar länken till urklipp när man trycker på Hämta appen, och appen läser urklipp en gång vid första start (iOS frågar själv om lov). Om det inte fungerar: "Öppna länken igen". En gäst som öppnar länken landar i listan efter inloggningen. Ingen tredjepartstjänst för deferred deep links, eftersom det skulle krocka med förslaget att undvika tredjeparts-SDK:er och ATT (plan.md 2026-12-18).
 
-**Öppet:** var webbsidan ligger. Förslag: `kroona.com/o/<token>` på hemsidan (Astro, Loopia), en statisk sida som hämtar listan i webbläsaren via en funktion i Supabase. Domänen behövs ändå för universal links (`apple-app-site-association`) och Android App Links.
+**Beslutat (Daniel 2026-12-21):** webbsidan ligger på `kroona.com/o/<token>` på hemsidan (Astro, Loopia), en statisk sida som hämtar listan i webbläsaren via `shared_wishlist` i Supabase. Domänen behövs ändå för universal links. Förhandsvisningen när länken delas är allmän; listans namn och bild där kräver en server och ligger i idébanken.
 
 **Senare (idébanken):** ett "köpt"-läge, och att visa vem som reserverat.
 
