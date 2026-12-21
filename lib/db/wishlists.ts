@@ -79,7 +79,14 @@ export async function stopSharing(slug: string): Promise<void> {
   must(await supabase.rpc('wishlist_stop_sharing', { p_collection: await ownUuid(slug) }));
 }
 
-export type WishlistMember = { userId: string; name: string; avatarUrl: string | null; joinedAt: string };
+export type WishlistMember = {
+  userId: string;
+  name: string;
+  avatarUrl: string | null;
+  joinedAt: string;
+  /** Profilens slug när profilen är publik (raden öppnar den), annars null. */
+  profileSlug: string | null;
+};
 
 export async function fetchMembers(slug: string): Promise<WishlistMember[]> {
   const rows = must(await supabase.rpc('wishlist_members_list', { p_collection: await ownUuid(slug) })) as {
@@ -88,7 +95,23 @@ export async function fetchMembers(slug: string): Promise<WishlistMember[]> {
     avatar_url: string | null;
     joined_at: string;
   }[];
-  return rows.map((r) => ({ userId: r.user_id, name: r.name, avatarUrl: r.avatar_url, joinedAt: r.joined_at }));
+  // Publika profiler går att läsa för alla (RLS "Publika profiler och den
+  // egna"); privata kommer inte med. Ingen ändring i wishlist_members_list.
+  const ids = rows.map((r) => r.user_id);
+  const profiles = ids.length
+    ? (must(await supabase.from('profiles').select('id, slug').in('id', ids).eq('is_public', true)) as {
+        id: string;
+        slug: string | null;
+      }[])
+    : [];
+  const slugs = new Map(profiles.map((p) => [p.id, p.slug]));
+  return rows.map((r) => ({
+    userId: r.user_id,
+    name: r.name,
+    avatarUrl: r.avatar_url,
+    joinedAt: r.joined_at,
+    profileSlug: slugs.get(r.user_id) ?? null,
+  }));
 }
 
 /** Tar bort en mottagare (utan notis till mottagaren). */

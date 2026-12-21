@@ -12,6 +12,7 @@
 // adress att kopiera eller öppna härifrån, så att flödet kan provas.
 import { useEffect, useRef, type ComponentRef, type ReactNode } from 'react';
 import { Alert, Platform, Pressable, Share, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import * as Linking from 'expo-linking';
 import { makeStyles, typography, spacing, motion, wishlist as wishlistTokens } from '../../theme';
@@ -76,6 +77,7 @@ export async function shareWishlistUrl(token: string, name: string) {
 function ShareWishlist({ collection }: { collection: UserCollection }) {
   const styles = useStyles();
   const sheet = useSheet();
+  const router = useRouter();
   const snackbar = useSnackbar();
   const anchoredMenu = useAnchoredMenu();
   const slug = collection.id;
@@ -189,6 +191,15 @@ function ShareWishlist({ collection }: { collection: UserCollection }) {
                 userId={m.userId}
                 name={m.name}
                 avatarUrl={m.avatarUrl}
+                onOpen={
+                  m.profileSlug
+                    ? () => {
+                        const id = m.profileSlug!;
+                        sheet.close();
+                        router.push({ pathname: '/profile/[id]', params: { id } });
+                      }
+                    : undefined
+                }
                 onRemove={(anchor) =>
                   anchoredMenu.open({
                     anchor,
@@ -250,21 +261,32 @@ function MemberRow({
   userId,
   name,
   avatarUrl,
+  onOpen,
   onRemove,
 }: {
   userId: string;
   name: string;
   avatarUrl: string | null;
+  /** Publik profil: raden öppnar den. Annars går raden inte att trycka på (som ägarraden i heron). */
+  onOpen?: () => void;
   onRemove: (anchor: Anchor) => void;
 }) {
   const styles = useStyles();
   const moreRef = useRef<ComponentRef<typeof View>>(null);
   return (
     <View style={styles.member}>
-      <Avatar size={wishlistTokens.memberAvatar} personId={userId} imageUrl={avatarUrl} name={name} />
-      <Text style={styles.memberName} numberOfLines={1}>
-        {name}
-      </Text>
+      <Pressable
+        disabled={!onOpen}
+        onPress={onOpen}
+        accessibilityRole={onOpen ? 'link' : 'text'}
+        accessibilityLabel={onOpen ? `${name}, öppna profil` : name}
+        style={({ pressed }) => [styles.memberMain, pressed && styles.pressed]}
+      >
+        <Avatar size={wishlistTokens.memberAvatar} personId={userId} imageUrl={avatarUrl} name={name} />
+        <Text style={styles.memberName} numberOfLines={1}>
+          {name}
+        </Text>
+      </Pressable>
       <View ref={moreRef} collapsable={false}>
         <IconButton
           name="more-horizontal"
@@ -317,6 +339,12 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.textPrimary,
   },
   member: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  memberMain: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
