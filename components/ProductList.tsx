@@ -48,14 +48,15 @@ import type { ContextMenuItem } from './ProductContextMenu';
 
 /**
  * Tillägg per kort i en önskelista (brief 137): önskemålen under priset, läget
- * per produkt under textblocket, extra menyval och nedtonad bild. Skärmen
+ * per produkt under textblocket, extra menyval och lager över bilden. Skärmen
  * bestämmer; kortet ritar bara.
  */
 export type CardExtras = {
   wish?: (item: CardItem) => { text?: string; action?: { label: string; onPress: () => void } } | undefined;
   footer?: (item: CardItem) => ReactNode;
   menuItems?: (item: CardItem) => ContextMenuItem[];
-  dimmed?: (item: CardItem) => boolean;
+  /** Lager över bilden (reservationsläget). */
+  imageOverlay?: (item: CardItem) => ReactNode;
   /** Delad önskelista: listans slug följer med till Produktdetalj. */
   wishlist?: string;
 };
@@ -223,7 +224,7 @@ const ListCard = memo(function ListCard({ item, single }: { item: CardItem; sing
         wish: extras.wish?.(item),
         footer: extras.footer?.(item),
         extraMenuItems: extras.menuItems?.(item),
-        dimImage: extras.dimmed?.(item) ?? false,
+        imageOverlay: extras.imageOverlay?.(item),
         wishlist: extras.wishlist,
       }
     : undefined;

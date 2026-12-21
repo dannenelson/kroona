@@ -1,14 +1,17 @@
 // Läget per produkt i en delad önskelista (brief 137, wireframes.md §11d.3).
 // Under önskemålen på kortet och som rad på Produktdetalj. Bara för mottagare;
 // ägaren ser aldrig något av det här.
+// På kortet (rättelse efter brief 137) visas läget på bilden
+// (ReservationOverlay), och raden under texten har bara knapparna
+// (`onImage`): Reservera och Ångra.
 // - Ledig: knappen Reservera (secondary, small).
 // - Reserverad av dig: bock, "Reserverad av dig" och textknappen Ångra.
 // - Reserverad: "Reserverad" (bilden tonas ned av kortet), ingen knapp.
 // - Antal över 1: "1 av 3 reserverade", knappen finns kvar tills alla är
 //   tagna, och den egna andelen som "Du har reserverat 2" med Ångra.
 // Säljs inte längre (brief 111): inget läge och ingen Reservera.
-import { Pressable, Text, View } from 'react-native';
-import { makeStyles, useTheme, typography, fonts, spacing, iconSize, motion } from '../../theme';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { makeStyles, useTheme, typography, fonts, spacing, iconSize, motion, overlay, radius } from '../../theme';
 import Button from '../Button';
 import Icon from '../Icon';
 import type { ItemState } from '../../lib/db/wishlists';
@@ -20,6 +23,7 @@ export const STATE_TEXT = {
   taken: 'Reserverad',
   partly: (reserved: number, quantity: number) => `${reserved} av ${quantity} reserverade`,
   myShare: (n: number) => `Du har reserverat ${n}`,
+  mineOnImage: 'Du har reserverat',
 };
 
 type Props = {
@@ -30,12 +34,11 @@ type Props = {
   onUndo: () => void;
   /** Kortets storlek (M i masonry, L i en kolumn) eller Produktdetalj. */
   size?: 'M' | 'L';
+  /** Läget visas på bilden (ReservationOverlay): här bara Reservera och Ångra. */
+  onImage?: boolean;
 };
 
-/** Alla är reserverade av andra: kortets bild tonas ned. */
-export const isTakenByOthers = (s: ItemState | undefined) => !!s && s.reservedTotal >= s.quantity && s.reservedByMe === 0;
-
-export default function ReservationState({ state, unavailable = false, onReserve, onUndo, size = 'L' }: Props) {
+export default function ReservationState({ state, unavailable = false, onReserve, onUndo, size = 'L', onImage = false }: Props) {
   const styles = useStyles();
   const { colors } = useTheme();
   if (!state || unavailable) return null;
@@ -53,6 +56,16 @@ export default function ReservationState({ state, unavailable = false, onReserve
       {STATE_TEXT.reserve}
     </Button>
   );
+
+  if (onImage) {
+    if (!free && reservedByMe === 0) return null;
+    return (
+      <View style={[styles.block, styles.row]}>
+        {free ? reserveButton : null}
+        {reservedByMe > 0 ? undo : null}
+      </View>
+    );
+  }
 
   if (quantity === 1) {
     if (reservedByMe > 0) {
@@ -82,7 +95,63 @@ export default function ReservationState({ state, unavailable = false, onReserve
   );
 }
 
+/**
+ * Läget på kortets bild (rättelse efter brief 137). Fasta färger för foto
+ * (`overlay`), så att kontrasten är densamma i ljust och mörkt tema.
+ * - Helt reserverad av andra: scrim, `gift` och "Reserverad" i mitten.
+ * - Reserverad av mig: scrim, bock och "Du har reserverat" (Ångra ligger på kortet).
+ * - Delvis reserverad (antal över 1): etiketten "1 av 3 reserverade" nere till vänster, utan scrim.
+ */
+export function ReservationOverlay({ state, unavailable = false }: { state: ItemState | undefined; unavailable?: boolean }) {
+  const styles = useStyles();
+  if (!state || unavailable) return null;
+  const { quantity, reservedTotal, reservedByMe } = state;
+  if (reservedByMe > 0 || reservedTotal >= quantity) {
+    const mine = reservedByMe > 0;
+    return (
+      <View style={[StyleSheet.absoluteFill, styles.scrim]} pointerEvents="none">
+        <Icon name={mine ? 'check' : 'gift'} size={iconSize.lg} color={overlay.onPhoto} />
+        <Text style={styles.overlayText}>{mine ? STATE_TEXT.mineOnImage : STATE_TEXT.taken}</Text>
+      </View>
+    );
+  }
+  if (reservedTotal > 0) {
+    return (
+      <View style={styles.label} pointerEvents="none">
+        <Text style={styles.labelText}>{STATE_TEXT.partly(reservedTotal, quantity)}</Text>
+      </View>
+    );
+  }
+  return null;
+}
+
 const useStyles = makeStyles((t) => ({
+  scrim: {
+    backgroundColor: overlay.scrimSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
+  },
+  overlayText: {
+    ...typography.label,
+    fontFamily: fonts.ui500,
+    color: overlay.onPhoto,
+    textAlign: 'center',
+  },
+  // Som kortets märke (Nyhet/Begagnad), men nere till vänster.
+  label: {
+    position: 'absolute',
+    left: spacing.sm,
+    bottom: spacing.sm,
+    backgroundColor: overlay.scrimSoft,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    borderRadius: radius.full,
+  },
+  labelText: {
+    ...typography.caption,
+    color: overlay.onPhoto,
+  },
   block: {
     paddingTop: spacing.sm,
     gap: spacing.xs,

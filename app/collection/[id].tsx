@@ -58,7 +58,7 @@ import {
   useWishlistSharing,
   useWishlistState,
 } from '../../lib/db/wishlists';
-import ReservationState, { isTakenByOthers } from '../../components/wishlist/ReservationState';
+import ReservationState, { ReservationOverlay } from '../../components/wishlist/ReservationState';
 import { firstName, useReservationActions } from '../../components/wishlist/ReserveStep';
 import { useSharedWishlistMenu } from '../../hooks/useSharedWishlistMenu';
 import { makeShareWishlistStep } from '../../components/wishlist/ShareWishlistStep';
@@ -319,7 +319,7 @@ export default function CollectionScreen() {
     };
   }, [ownWishlist, products, sheet]);
   // Delad önskelista (brief 137, §11b.2, §11d.3): ägarens önskemål under
-  // priset, läget per produkt under dem och nedtonad bild när allt är reserverat.
+  // priset, knapparna under dem och läget på bilden (ReservationOverlay).
   const sharedCardExtras = useMemo<CardExtras | undefined>(() => {
     if (!sharedList) return undefined;
     const states = sharedState.states;
@@ -333,10 +333,12 @@ export default function CollectionScreen() {
             unavailable={item.unavailable}
             onReserve={() => state && reservation.openReserve(item.id, item.name, state, item.imageUrl)}
             onUndo={() => void reservation.undo(item.id)}
+            onImage
           />
         );
       },
-      dimmed: (item) => isTakenByOthers(states.get(item.id)),
+      // Läget på bilden (ersätter nedtoningen); kortet går fortfarande att trycka på.
+      imageOverlay: (item) => <ReservationOverlay state={states.get(item.id)} unavailable={item.unavailable} />,
       wishlist: sharedList.slug,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

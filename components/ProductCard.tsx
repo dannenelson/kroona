@@ -65,8 +65,8 @@ type Props = {
   footer?: ReactNode;
   /** Extra val först i menyn (brief 137: Önskemål). */
   extraMenuItems?: ContextMenuItem[];
-  /** Nedtonad bild (brief 137: reserverad i en delad önskelista). */
-  dimImage?: boolean;
+  /** Lager över bilden (rättelse efter brief 137: reservationsläget i en delad önskelista). Kortet går fortfarande att trycka på. */
+  imageOverlay?: ReactNode;
   /** Delad önskelista (brief 137): listans slug till Produktdetalj, som visar läget där. */
   wishlist?: string;
 };
@@ -108,7 +108,7 @@ function ProductCard({
   wish,
   footer,
   extraMenuItems,
-  dimImage = false,
+  imageOverlay,
   wishlist,
 }: Props) {
   const styles = useStyles();
@@ -241,7 +241,8 @@ function ProductCard({
         imageHidden && styles.hidden,
       ])}
     >
-      <ProductImage uri={shownUrl} style={[styles.image, (unavailable || dimImage) && styles.unavailableImage]} recyclingKey={id} />
+      <ProductImage uri={shownUrl} style={[styles.image, unavailable && styles.unavailableImage]} recyclingKey={id} />
+      {imageOverlay}
       {renderBadge()}
     </View>
   );
