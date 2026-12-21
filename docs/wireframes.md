@@ -4,7 +4,7 @@
 
 > **Uppdaterat 2026-11-26** efter briefer 38–69: avsnitten beskriver det som är byggt. Flikroller (2026-11-18): Hem = hyllor, Följer = Pinterest-flöde av det man följer, Hitta = sök, dialog och kategorier, Sparat = sparat och följt. Nytt avsnitt 9: Profil, Notiser och Inställningar.
 >
-> **2026-12-18:** nytt avsnitt 11, Delade önskelistor (design, ej byggd).
+> **2026-12-18:** nytt avsnitt 11, Delade önskelistor. Appen byggd i brief 137 (2026-12-18) med rättelser 2026-12-21; webbsidan (11e) och länken genom installation kvar.
 
 ---
 
@@ -256,7 +256,7 @@ Designen hör till Fas 0. Dummydatan bär i dag pris, ny/begagnat, varumärke, b
 ---
 
 ## 11. Delade önskelistor — 🟡 Appen byggd (brief 137, 2026-12-18); webbsidan (11e) och länken genom installation (11c.1, 11c.6) kvar
-Beslut i `spec-forslag.md` K, data i `fas05-datamodell.md` (Delade önskelistor). Fyra delar: dela, ta emot, reservera och webbsidan, plus önskemål per rad.
+Beslut i `spec-forslag.md` K, data i `fas05-datamodell.md` (Delade önskelistor). Fyra delar: dela, ta emot, reservera och webbsidan, plus detaljer per rad (ägaren kallar dem Detaljer, mottagaren ser dem som Önskemål).
 
 ### 11a. Dela (ägaren) — ✅ brief 137
 **Nås från:** önskelistans ⋯ › Dela, raden i Sparat (⋯ eller långt tryck) › Dela, och en rund ikonknapp med `share` i toppraden till vänster om ⋯, i samma storlek och stil som tillbaka och ⋯ (ändrat 2026-12-18 efter test; först pillen Dela i heron). Hitta fler ligger kvar i heron. För önskelistor ersätter detta platshållaren. För samlingar är Dela fortfarande en platshållare.
@@ -265,10 +265,12 @@ Beslut i `spec-forslag.md` K, data i `fas05-datamodell.md` (Delade önskelistor)
 3. Raden i Sparat: "Önskelista · N produkter · Delad". Heroraden: "Önskelista av dig · delad med N", eller "Önskelista av dig · delad" när listan har en länk men inga mottagare (siffran visas från 1, 2026-12-21).
 4. **Ägaren ser aldrig något som beror på reservationer:** inga märken, ingen varning när hon tar bort en produkt, samma lista som före delningen.
 5. Mottagarna ser visningsnamnet (brief 134). Önskelistor kräver redan konto (brief 91).
+6. **Saknar storlek** (2026-12-21, båda vyerna): finns det produkter med flera storlekar men ingen vald visas raden "N produkter saknar storlek · Lägg till" (`label`, `textSecondary`, "Lägg till" som understruken textlänk) ovanför Dela länk. Lägg till stänger sheeten; inget filter och ingen markering. Ingen rad när allt är ifyllt. Produkter som inte säljs längre räknas inte.
 
-### 11b. Önskemål per rad (ägaren) — ✅ brief 137
-1. På den egna önskelistan: långt tryck eller ⋯ på produkten › **Önskemål** öppnar en sheet med **Storlek** (pillar ur produktens varianter, bara när det finns fler än en, "Valfri" förvald), **Antal** (stegare 1–10) och **Kommentar** (fält, högst 140 tecken, platshållaren "T.ex. helst den mörka"; hette Anteckning före 2026-12-21). Knappen Spara. Överst hjälptexten "Hjälp den som köper att välja rätt. Alla du delar listan med ser önskemålen." (`body`, `textSecondary`), rubrikerna i `label` (`textPrimary`), `spacing.xl` mellan grupperna och `spacing.sm` mellan rubrik och kontroll. Produktnamnet visas inte längre i sheeten.
-2. Kortet visar önskemålen under priset: "M · 2 st · helst den mörka". Tomma värden visas inte. En produkt med flera storlekar utan vald storlek visar "Välj storlek" som tryckbar text, bara för ägaren.
+### 11b. Detaljer per rad (ägaren) — ✅ brief 137 (hette Önskemål till 2026-12-21)
+1. På den egna önskelistan: långt tryck eller ⋯ på produkten › **Lägg till detaljer** (inget ifyllt) eller **Ändra detaljer** öppnar sheeten **Detaljer** med **Storlek** (pillar ur produktens varianter, bara när det finns fler än en, "Valfri" förvald), **Antal** (stegare 1–10) och **Kommentar** (fält, högst 140 tecken, platshållaren "T.ex. helst den mörka"; hette Anteckning före 2026-12-21). Knappen Spara. Överst hjälptexten "Ange storlek, antal eller en kommentar, så blir det rätt. Alla du delar listan med ser det." (`body`, `textSecondary`), rubrikerna i `label` (`textPrimary`), `spacing.xl` mellan grupperna och `spacing.sm` mellan rubrik och kontroll. Produktnamnet visas inte längre i sheeten.
+2. Kortet visar detaljerna under priset: "M · 2 st · helst den mörka". Tomma värden visas inte. **För ägaren är det en och samma tryckbara rad** (2026-12-21, masonry och en kolumn), som öppnar sheeten: "Välj storlek" (understruken) när produkten har flera storlekar och ingen är vald, annars "Lägg till detaljer" utan detaljer, och med detaljer raden själv. Produkter som inte säljs längre visar bara detaljerna. Mottagaren ser raden utan tryck.
+2b. **Produktdetalj öppnad från den egna önskelistan** (2026-12-21): samma ram som mottagarens (11d.6) med listans namn, "Dina detaljer" och de märkta raderna, och knappen **Ändra detaljer** (secondary compact); utan detaljer bara **Lägg till detaljer**. Ingen reservationsdata.
 3. Snackbaren när man sparar i en önskelista är oförändrad ("Sparad i **<lista>** · Ändra", brief 127).
 4. Ingen inställning för färg: en annan färg är en annan produkt (Finns även i).
 
@@ -288,12 +290,12 @@ Beslut i `spec-forslag.md` K, data i `fas05-datamodell.md` (Delade önskelistor)
 3. **Läge per produkt**, under önskemålen:
    - **Ledig:** knappen **Reservera** (secondary, small).
    - **Reserverad av dig:** bock, "Reserverad av dig" och textknappen **Ångra**.
-   - **Reserverad:** "Reserverad", nedtonad bild, ingen knapp.
+   - **Reserverad:** "Reserverad", ingen knapp (på kortet som overlay på bilden, se nedan).
    - **Antal över 1:** "1 av 3 reserverade", och knappen finns kvar tills alla är tagna. Den egna andelen visas som "Du har reserverat 2".
    - **På kortets bild (2026-12-21, ersätter nedtoningen):** helt reserverad av andra: scrim, `gift` och "Reserverad" i mitten. Reserverad av mig: scrim, bock och "Du har reserverat"; Ångra ligger kvar under texten. Delvis reserverad (antal över 1): etiketten "1 av 3 reserverade" nere till vänster, utan scrim. Under texten finns då bara knapparna Reservera och Ångra. Kortet går fortfarande att trycka på. Produktdetalj visar läget som text som förut.
-4. **Reservera:** sheet "Reservera <produkt>?" med önskemålen (sedan 2026-12-21 under rubriken "Önskemål", en märkt rad per värde: "Storlek: 38", "Antal: 2", "Kommentar: helst den mörka"; tomma värden och antal 1 visas inte, utan önskemål ingen rubrik), antal (bara när fler än en är lediga) och texten "De andra som listan är delad med ser att den är reserverad. <Förnamn> ser det inte." Knappen **Reservera**. Snackbar: "Du har reserverat **<produkt>**".
+4. **Reservera:** sheet "Reservera <produkt>?" med önskemålen (sedan 2026-12-21 under rubriken "Önskemål", en märkt rad per värde: "Storlek: 38", "Antal: 2", "Kommentar: helst den mörka"; tomma värden och antal 1 visas inte, utan önskemål ingen rubrik), stegaren **Du reserverar** (bara när fler än en är lediga; hette Antal till 2026-12-21) och texten "De andra som listan är delad med ser att den är reserverad. <Förnamn> ser det inte." Knappen **Reservera**. Snackbar: "Du har reserverat **<produkt>**".
 5. **Någon hann före:** "Någon hann före. Den är redan reserverad." Listan uppdateras.
-6. **Produktdetalj** öppnad från en delad lista: en ram direkt under produktinformationen och ovanför Hållbarhet (flyttad 2026-12-21, först ovanför "Köp hos"), med hårlinjekant (`border`), ingen bakgrund, `radius.card` och padding 16 som butikskorten. Innehåll: listans namn, önskemålen som märkta rader och läget med knappen. Köp går som vanligt via erbjudandena.
+6. **Produktdetalj** öppnad från en delad lista: en ram direkt under produktinformationen och ovanför Hållbarhet (flyttad 2026-12-21, först ovanför "Köp hos"), med kant 1 px i `pressed` (2026-12-21, först hårlinje i `border`), ingen bakgrund, `radius.card` och padding 16 som butikskorten. Innehåll: listans namn, önskemålen som märkta rader och läget med knappen. Köp går som vanligt via erbjudandena.
 7. **Filter och sortering** som i egna listor, plus snabbvalet **Ledig** först i filterraden.
 8. **Notiser** till den som reserverat: "<Namn> tog bort <produkt> från sin önskelista. Din reservation är borttagen." · "<Namn> ändrade storlek på <produkt> till L." · "<Namn> ändrade antalet på <produkt>. N av dina reservationer togs bort." · "<Namn> tog bort önskelistan <lista>."
 
@@ -304,7 +306,6 @@ Beslut i `spec-forslag.md` K, data i `fas05-datamodell.md` (Delade önskelistor)
 - Ta bort mottagare utan bekräftelse, med snackbaren "<namn> togs bort från <lista>". Snackbarer efter Skapa ny länk och Sluta dela.
 - Snabbvalet Ledig står direkt efter Filter-knappen, först bland snabbvalen.
 - Raden om vem som ser reservationer visas första gången listan öppnas på telefonen (lagras lokalt per lista).
-- Produktdetalj: raden med listans namn, önskemålen och läget står efter Hållbarhet, före Finns begagnad hos / Köp hos.
 - Lämna listan ger snackbaren "Du har lämnat <lista>".
 
 ### 11e. Webbsidan (utan app eller konto)
