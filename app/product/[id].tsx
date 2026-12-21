@@ -70,7 +70,8 @@ import { EMPTY_FILTER_STATE } from '../../lib/productFilters';
 import { isFromPrice } from '../../lib/cardProduct';
 import { similarSelection } from '../../lib/similar';
 import { clickOffer } from '../../lib/db/clicks';
-import WishlistProductRow from '../../components/wishlist/WishlistProductRow';
+import WishlistProductRow, { OwnWishlistProductRow } from '../../components/wishlist/WishlistProductRow';
+import { useUserCollections } from '../../context/UserCollectionsContext';
 import type { Offer, Retailer } from '../../types/catalog';
 
 // Lokala layoutmått: hero 4:5 (referensen 390 × 500), liknande-kort 140 × 176.
@@ -101,6 +102,8 @@ export default function ProductScreen() {
   // `b` = boundary-id för det kort man öppnade från (zoomen går från/till det).
   // `wishlist` = slug för den delade önskelista man kom från (brief 137): läget visas ovanför Köp hos.
   const { id, b, wishlist } = useLocalSearchParams<{ id: string; b?: string; wishlist?: string }>();
+  // Egen önskelista (2026-12-21): ägarens ram med detaljerna, aldrig reservationer.
+  const ownWishlist = useUserCollections().getUserCollection(wishlist ?? '')?.kind === 'wishlist';
   const router = useRouter();
   // "Så räknar vi" (brief 70): tryck på indexraden.
   const openIndexSheet = useOpenIndexSheet();
@@ -570,7 +573,11 @@ export default function ProductScreen() {
 
           {/* Från en delad önskelista (brief 137; flyttad 2026-12-21): direkt
               under produktinformationen, ovanför Hållbarhet. */}
-          {wishlist ? (
+          {wishlist && ownWishlist ? (
+            <View style={styles.wishlistRow}>
+              <OwnWishlistProductRow listSlug={wishlist} productId={product.id} productName={product.name} />
+            </View>
+          ) : wishlist ? (
             <View style={styles.wishlistRow}>
               <WishlistProductRow
                 listSlug={wishlist}

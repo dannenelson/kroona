@@ -26,6 +26,8 @@ export const WISH_TEXT = {
   edit: 'Ändra detaljer',
   /** Mottagarens rubrik (WishDetails), oförändrad. */
   recipientTitle: 'Önskemål',
+  /** Ägarens rubrik i ramen på Produktdetalj. */
+  yours: 'Dina detaljer',
   size: 'Storlek',
   any: 'Valfri',
   quantity: 'Antal',

@@ -325,6 +325,8 @@ export default function CollectionScreen() {
         };
       },
       menuItems: (item) => [{ label: wishActionLabel(ownWishlist.wishes?.[item.id]), icon: 'gift', onPress: () => openWish(item.id) }],
+      // Produktdetalj visar ägarens ram med detaljerna (OwnWishlistProductRow).
+      wishlist: ownWishlist.id,
     };
   }, [ownWishlist, products, sheet]);
   // Delad önskelista (brief 137, §11b.2, §11d.3): ägarens önskemål under

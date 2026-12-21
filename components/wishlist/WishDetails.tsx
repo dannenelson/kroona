@@ -18,13 +18,13 @@ export function wishLines(wish: Wish | undefined): string[] {
   ].filter((l): l is string => !!l);
 }
 
-export default function WishDetails({ wish }: { wish: Wish | undefined }) {
+export default function WishDetails({ wish, title = WISH_TEXT.recipientTitle }: { wish: Wish | undefined; title?: string }) {
   const styles = useStyles();
   const lines = wishLines(wish);
   if (!lines.length) return null;
   return (
     <View style={styles.group}>
-      <Text style={styles.label}>{WISH_TEXT.recipientTitle}</Text>
+      <Text style={styles.label}>{title}</Text>
       {lines.map((l) => (
         <Text key={l} style={styles.line}>
           {l}

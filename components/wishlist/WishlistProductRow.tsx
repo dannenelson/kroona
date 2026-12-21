@@ -5,7 +5,7 @@
 // (WishDetails) och läget med Reservera / Ångra. Köp går som vanligt via
 // erbjudandena. Säljs den inte längre visas ingen Reservera (brief 111).
 // Läget läses om när skärmen får fokus.
-import { useCallback } from 'react';
+import { useCallback, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { makeStyles, typography, spacing, iconSize, radius } from '../../theme';
@@ -14,6 +14,10 @@ import ReservationState from './ReservationState';
 import { useReservationActions } from './ReserveStep';
 import WishDetails from './WishDetails';
 import { useSharedWishlists, useWishlistState } from '../../lib/db/wishlists';
+import Button from '../Button';
+import { useSheet } from '../Sheet';
+import { WISH_TEXT, hasWish, makeWishStep } from './WishStep';
+import { useUserCollections } from '../../context/UserCollectionsContext';
 
 type Props = {
   /** Listans slug (routeparametern `wishlist`). */
@@ -25,7 +29,6 @@ type Props = {
 };
 
 export default function WishlistProductRow({ listSlug, productId, productName, thumbUri, unavailable }: Props) {
-  const styles = useStyles();
   const list = useSharedWishlists().lists.find((l) => l.slug === listSlug);
   const { states, refetch } = useWishlistState(list?.uuid);
   const actions = useReservationActions(list);
@@ -39,13 +42,7 @@ export default function WishlistProductRow({ listSlug, productId, productName, t
   const state = states.get(productId);
 
   return (
-    <View style={styles.box}>
-      <View style={styles.heading}>
-        <Icon name="gift" size={iconSize.xs} color={styles.list.color} />
-        <Text style={styles.list} numberOfLines={1}>
-          {list.name}
-        </Text>
-      </View>
+    <WishlistFrame name={list.name}>
       <WishDetails wish={list.wishes[productId]} />
       <ReservationState
         state={state}
@@ -53,6 +50,45 @@ export default function WishlistProductRow({ listSlug, productId, productName, t
         onReserve={() => state && actions.openReserve(productId, productName, state, thumbUri)}
         onUndo={() => void actions.undo(productId)}
       />
+    </WishlistFrame>
+  );
+}
+
+/**
+ * Ägarens ram på Produktdetalj (2026-12-21), öppnad från den egna
+ * önskelistan: listans namn, "Dina detaljer" med de märkta raderna och
+ * Ändra detaljer, eller utan detaljer bara Lägg till detaljer. Aldrig något
+ * om reservationer: läser bara den egna listan.
+ */
+export function OwnWishlistProductRow({ listSlug, productId, productName }: { listSlug: string; productId: string; productName: string }) {
+  const styles = useStyles();
+  const sheet = useSheet();
+  const list = useUserCollections().getUserCollection(listSlug);
+  if (!list || list.kind !== 'wishlist') return null;
+  const wish = list.wishes?.[productId];
+  const filled = hasWish(wish);
+  return (
+    <WishlistFrame name={list.name}>
+      {filled ? <WishDetails wish={wish} title={WISH_TEXT.yours} /> : null}
+      <Button variant="secondary" size="compact" style={styles.button} onPress={() => sheet.open(makeWishStep(list, productId, productName))}>
+        {filled ? WISH_TEXT.edit : WISH_TEXT.add}
+      </Button>
+    </WishlistFrame>
+  );
+}
+
+/** Ramen (som butikskorten): listans namn med gåva överst, sedan innehållet. */
+function WishlistFrame({ name, children }: { name: string; children: ReactNode }) {
+  const styles = useStyles();
+  return (
+    <View style={styles.box}>
+      <View style={styles.heading}>
+        <Icon name="gift" size={iconSize.xs} color={styles.list.color} />
+        <Text style={styles.list} numberOfLines={1}>
+          {name}
+        </Text>
+      </View>
+      {children}
     </View>
   );
 }
@@ -66,6 +102,10 @@ const useStyles = makeStyles((t) => ({
     borderColor: t.colors.border,
     borderRadius: radius.card,
     borderCurve: 'continuous',
+  },
+  // Vänsterställd i ramen (Button centreras annars).
+  button: {
+    alignSelf: 'flex-start',
   },
   heading: {
     flexDirection: 'row',
