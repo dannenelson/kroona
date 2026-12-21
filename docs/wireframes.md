@@ -97,7 +97,7 @@ Varumärkesidentitet täcks av Partnerdetalj.
 1. Topp: avatar (→ Profil), Kroona-logotyp, klocka (→ Notiser, prick vid olästa)
 2. Hälsning som varierar efter tid på dygnet (lista i `lib/greetings.ts`, en slumpad rad per appstart, en rad)
 3. Fältet "Vad är du intresserad av idag?" (→ Sökläget), sedan pillar Allt/Kläder/Möbler/Begagnat (filtrerar inget än)
-4. **Fortsätt där du var:** senast använda dialoger, sökningar och egen samling, högst 4, mindre liggande kort (240 × 160) med typikon; utan bild en dämpad toning
+4. **Fortsätt där du var:** senast använda dialoger, sökningar, egen samling och delad önskelista (2026-12-21, se §11c.9), högst 4, mindre liggande kort (240 × 160) med typikon; utan bild en dämpad toning
 5. Skapat för dig (mixar) · Samlingar för dig (stora kort, logotyp eller titel) · Fler i din stil (cirklar: företag och personer) · Områden (små kort) · Populära samlingar (kollage) · Kanske intressant för dig (produktkort)
 
 **Öppet:** pillarnas filter, hyllström/rankning.
@@ -283,6 +283,7 @@ Beslut i `spec-forslag.md` K, data i `fas05-datamodell.md` (Delade önskelistor)
 6. **Efter installation:** appen läser den sparade länken vid första start (K9) och fortsätter som i 2–3.
 7. **Sparat › Delat med mig** (egen flik sedan 2026-12-21, först underrubrik i Mina listor › Önskelistor): fliken mellan Mina listor och Följer, bara när användaren har minst en delad lista. Rad: mosaik, listans namn, "Från <namn> · N produkter"; rad- och kortvy som Mina listor. Önskelistor i Mina listor visar bara egna listor. Lämnar man den sista delade listan medan fliken visas byts den till Mina listor. "Visa" i snackbaren efter att man gått med öppnar fliken.
 8. Mottagarens ⋯ på raden och i listan: **Dela** (samma länk via systemets delning) och **Lämna listan** (bekräftelse: "Dina reservationer tas bort.").
+9. **Fortsätt där du var på Hem** (2026-12-21): en delad önskelista räknas som använd när man går med och varje gång den öppnas (tiden sparas lokalt som för senast öppnade egna samling) och sorteras in bland dialoger, sökningar och samlingar efter senast använd, högst 4 kort. Kortet: liggande `EditorialCard` 240 × 160 med listans mosaik, `gift`, titeln listans namn, statusraden "Önskelista · Från <namn>" och "N produkter"; tryck öppnar listan. Kortet visas bara om listan finns i Delat med mig: lämnad, borttagen som mottagare eller avslutad delning ger inget kort. En egen önskelista visas med `gift` och statusraden "Önskelista" (en samling: "Senast öppnad" med `folder`).
 
 ### 11d. Reservera (mottagare med konto) — ✅ brief 137
 1. **Delad önskelista:** Samlingsdetalj med heroraden "Önskelista av <namn>" (gåva, tryckbar till profilen om den är publik), utan Följ. Under heron, en gång: "Det du reserverar syns för andra som listan är delad med, men inte för <förnamn>."
