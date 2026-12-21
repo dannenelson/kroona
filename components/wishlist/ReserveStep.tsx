@@ -1,4 +1,5 @@
 // Reservera (brief 137, wireframes.md §11d.4–5): sheet "Reservera <produkt>?"
+// (önskemålen som märkta rader under "Önskemål", WishDetails, sedan 2026-12-21)
 // med ägarens önskemål, antal (bara när fler än en är lediga) och texten om
 // vem som ser reservationen. Ett nytt anrop ersätter den egna reservationen
 // (brief 136), så samma sheet ändrar antalet.
@@ -12,7 +13,6 @@ import { SheetContent, useSheet, type SheetStep } from '../Sheet';
 import { useSnackbar } from '../Snackbar';
 import Button from '../Button';
 import QuantityStepper from './QuantityStepper';
-import { useFieldStyles } from '../fieldStyles';
 import {
   reserve,
   unreserve,
@@ -20,7 +20,7 @@ import {
   type ItemState,
   type SharedWishlist,
 } from '../../lib/db/wishlists';
-import { formatWish } from './WishStep';
+import WishDetails from './WishDetails';
 
 export const RESERVE_TEXT = {
   title: (product: string) => `Reservera ${product}?`,
@@ -48,7 +48,6 @@ export function makeReserveStep(target: Target): SheetStep {
 
 function ReserveForm({ list, productId, productName, thumbUri, state }: Target) {
   const styles = useStyles();
-  const fields = useFieldStyles();
   const sheet = useSheet();
   const snackbar = useSnackbar();
   const refresh = useRefreshState();
@@ -56,7 +55,6 @@ function ReserveForm({ list, productId, productName, thumbUri, state }: Target) 
   const available = state.quantity - (state.reservedTotal - state.reservedByMe);
   const [quantity, setQuantity] = useState(Math.max(1, Math.min(available, state.reservedByMe || 1)));
   const [busy, setBusy] = useState(false);
-  const wish = formatWish(list.wishes[productId]);
 
   const submit = async () => {
     setBusy(true);
@@ -85,14 +83,16 @@ function ReserveForm({ list, productId, productName, thumbUri, state }: Target) 
         </Button>
       }
     >
-      {wish ? <Text style={styles.wish}>{wish}</Text> : null}
-      {available > 1 ? (
-        <View>
-          <Text style={fields.label}>{RESERVE_TEXT.quantity}</Text>
-          <QuantityStepper value={quantity} max={available} onChange={setQuantity} label={RESERVE_TEXT.quantity} />
-        </View>
-      ) : null}
-      <Text style={styles.info}>{RESERVE_TEXT.info(firstName(list.ownerName))}</Text>
+      <View style={styles.form}>
+        <WishDetails wish={list.wishes[productId]} />
+        {available > 1 ? (
+          <View style={styles.group}>
+            <Text style={styles.label}>{RESERVE_TEXT.quantity}</Text>
+            <QuantityStepper value={quantity} max={available} onChange={setQuantity} label={RESERVE_TEXT.quantity} />
+          </View>
+        ) : null}
+        <Text style={styles.info}>{RESERVE_TEXT.info(firstName(list.ownerName))}</Text>
+      </View>
     </SheetContent>
   );
 }
@@ -121,13 +121,19 @@ export function useReservationActions(list: SharedWishlist | undefined) {
 }
 
 const useStyles = makeStyles((t) => ({
-  wish: {
-    ...typography.body,
+  // Som sheeten Önskemål: spacing.xl mellan grupperna, spacing.sm mellan rubrik och kontroll.
+  form: {
+    gap: spacing.xl,
+  },
+  group: {
+    gap: spacing.sm,
+  },
+  label: {
+    ...typography.label,
     color: t.colors.textPrimary,
   },
   info: {
     ...typography.body,
     color: t.colors.textSecondary,
-    marginTop: spacing.md,
   },
 }));
