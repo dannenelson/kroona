@@ -32,9 +32,10 @@ function must<T>(result: { data: T; error: { message: string } | null }): T {
 // den här lilla kanalen till <UserDataErrors /> (components/UserDataErrors.tsx).
 // ---------------------------------------------------------------------------
 
-const errorListeners = new Set<(message: string) => void>();
+type ErrorListener = (message: string, error: unknown) => void;
+const errorListeners = new Set<ErrorListener>();
 
-export function onUserDataError(listener: (message: string) => void): () => void {
+export function onUserDataError(listener: ErrorListener): () => void {
   errorListeners.add(listener);
   return () => errorListeners.delete(listener);
 }
@@ -43,7 +44,7 @@ export function reportUserDataError(error: unknown) {
   console.warn('Kunde inte spara användardata', error instanceof Error ? error.message : error);
   // Ordfiltret och riktlinjerna (brief 145) har egna texter.
   const text = moderationErrorText(error) ?? SAVE_FAILED_TEXT;
-  errorListeners.forEach((l) => l(text));
+  errorListeners.forEach((l) => l(text, error));
 }
 
 // ---------------------------------------------------------------------------

@@ -16,6 +16,8 @@ import { COVER_ASPECT, prepareAvatar, prepareCover, removeAvatar, removeCover, u
 import { fetchOwnProfile, type OwnProfile } from '../../lib/db/profile';
 import { userKeys } from '../../lib/db/userHooks';
 import { queryKeys } from '../../lib/db/hooks';
+import { isGuidelinesRequired } from '../../lib/moderationErrors';
+import { useGuidelinesPrompt } from './GuidelinesGate';
 
 /** Texterna; går att byta här. */
 export const AVATAR_TEXT = {
@@ -90,6 +92,7 @@ function useProfileImageMenu(kind: Kind) {
   const config = KINDS[kind];
   const { scheme } = useTheme();
   const snackbar = useSnackbar();
+  const guidelines = useGuidelinesPrompt();
   const requireAccount = useRequireAccount();
   const queryClient = useQueryClient();
   const busy = useIsMutating({ mutationKey: config.mutationKey }) > 0;
@@ -121,7 +124,9 @@ function useProfileImageMenu(kind: Kind) {
     onError: (error, { userId, uri }, context) => {
       console.warn(config.title, error.message);
       show(userId, context?.previous ?? null);
-      snackbar.show({ icon: 'error', text: uri ? config.saveFailed : config.removeFailed });
+      // Riktlinjerna (brief 145b): texten och knappen till arket i stället för felet.
+      if (isGuidelinesRequired(error)) guidelines.show();
+      else snackbar.show({ icon: 'error', text: uri ? config.saveFailed : config.removeFailed });
     },
   });
 

@@ -38,3 +38,10 @@ verify_jwt = false
 # Brief 104: konverterings-API:t. Butikens egen nyckel (Bearer) är behörigheten
 # och kontrolleras i databasen som hash, så JWT-kontrollen i Supabase är av.
 verify_jwt = false
+
+[functions.moderate-image]
+# Brief 145b: flyttar en dold profil- eller omslagsbild mellan avatars och den
+# privata bucketen moderation. Anropas av en Kroona-admin (portalen) eller med
+# projektets hemliga nyckel (db:verify); funktionen kontrollerar själv. JWT-
+# kontrollen i Supabase är av eftersom de nya hemliga nycklarna inte är JWT:er.
+verify_jwt = false

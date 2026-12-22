@@ -109,6 +109,7 @@ export function ReportsPage() {
 type Action =
   | { kind: 'dismiss' }
   | { kind: 'hidePart'; part: ProfilePart; label: string }
+  | { kind: 'showPart'; part: ProfilePart; label: string }
   | { kind: 'hideCollection' }
   | { kind: 'showCollection' };
 
@@ -123,6 +124,7 @@ export function ReportPage() {
     mutationFn: async (a: Action) => {
       if (a.kind === 'dismiss') await api.dismissReports(targetType, id);
       else if (a.kind === 'hidePart') await api.hideProfilePart(id, a.part);
+      else if (a.kind === 'showPart') await api.showProfilePart(id, a.part);
       else if (a.kind === 'hideCollection') await api.hideCollection(id);
       else await api.showCollection(id);
       return a;
@@ -134,7 +136,9 @@ export function ReportPage() {
           ? 'Rapporterna är avfärdade.'
           : a.kind === 'hidePart'
             ? `${a.label.charAt(0).toUpperCase()}${a.label.slice(1)} är dold. Ägaren har fått en notis.`
-            : a.kind === 'hideCollection'
+            : a.kind === 'showPart'
+              ? `${a.label.charAt(0).toUpperCase()}${a.label.slice(1)} syns igen.`
+              : a.kind === 'hideCollection'
               ? 'Samlingen är dold. Ägaren har fått en notis.'
               : 'Samlingen syns igen.',
       );
@@ -157,7 +161,9 @@ export function ReportPage() {
       ? 'Avfärda målets öppna rapporter? Innehållet ändras inte.'
       : a.kind === 'hidePart'
         ? `Dölj ${a.label}? Andra ser den inte längre, ägaren ser den med raden "Dold av Kroona" och får en notis.`
-        : a.kind === 'hideCollection'
+        : a.kind === 'showPart'
+          ? `Visa ${a.label} igen för alla som får se profilen? Ägaren får ingen notis.`
+          : a.kind === 'hideCollection'
           ? 'Dölj hela samlingen? Den syns bara för ägaren tills du visar den igen. Ägaren får en notis.'
           : 'Visa samlingen igen för alla som får se den?';
 
@@ -209,7 +215,14 @@ export function ReportPage() {
       {message && <p className="result" role="status"><Icon name="check" /> {message}</p>}
       {run.error && <p className="danger" role="alert">{run.error.message}</p>}
 
-      {profile && <ProfileContent profile={profile} busy={run.isPending} onHide={(part, label) => { setMessage(null); setConfirming({ kind: 'hidePart', part, label }); }} />}
+      {profile && (
+        <ProfileContent
+          profile={profile}
+          busy={run.isPending}
+          onHide={(part, label) => { setMessage(null); setConfirming({ kind: 'hidePart', part, label }); }}
+          onShow={(part, label) => { setMessage(null); setConfirming({ kind: 'showPart', part, label }); }}
+        />
+      )}
       {collection && <CollectionContent collection={collection} />}
       {!d.content && <Empty>Innehållet finns inte längre (kontot eller samlingen är borttagen).</Empty>}
 
@@ -218,12 +231,25 @@ export function ReportPage() {
   );
 }
 
-function ProfileContent({ profile, busy, onHide }: { profile: ReportedProfile; busy: boolean; onHide: (part: ProfilePart, label: string) => void }) {
+function ProfileContent({
+  profile,
+  busy,
+  onHide,
+  onShow,
+}: {
+  profile: ReportedProfile;
+  busy: boolean;
+  onHide: (part: ProfilePart, label: string) => void;
+  onShow: (part: ProfilePart, label: string) => void;
+}) {
+  // En dold bild ligger i den privata bucketen (brief 145b): visas via en signerad adress.
+  const avatar = useImageUrl(profile.avatar_url, profile.hidden?.avatar ? profile.hidden_paths?.avatar : null);
+  const cover = useImageUrl(profile.cover_url, profile.hidden?.cover ? profile.hidden_paths?.cover : null);
   const value: Record<ProfilePart, ReactNode> = {
     name: profile.name || <span className="muted">Utan namn</span>,
     bio: profile.bio ? <span className="pre">{profile.bio}</span> : <span className="muted">Ingen bio</span>,
-    avatar: profile.avatar_url ? <img className="report-avatar" src={profile.avatar_url} alt="Profilbild" /> : <span className="muted">Ingen profilbild</span>,
-    cover: profile.cover_url ? <img className="report-cover" src={profile.cover_url} alt="Omslagsbild" /> : <span className="muted">Ingen omslagsbild</span>,
+    avatar: avatar ? <img className="report-avatar" src={avatar} alt="Profilbild" /> : <span className="muted">Ingen profilbild</span>,
+    cover: cover ? <img className="report-cover" src={cover} alt="Omslagsbild" /> : <span className="muted">Ingen omslagsbild</span>,
   };
   const exists: Record<ProfilePart, boolean> = {
     name: !!profile.name,
@@ -249,6 +275,9 @@ function ProfileContent({ profile, busy, onHide }: { profile: ReportedProfile; b
                     {!hiddenAt && exists[part] && (
                       <button className="btn small" disabled={busy} onClick={() => onHide(part, label)}>Dölj</button>
                     )}
+                    {hiddenAt && (
+                      <button className="btn small" disabled={busy} onClick={() => onShow(part, label)}>Visa igen</button>
+                    )}
                   </td>
                 </tr>
               );
@@ -265,6 +294,17 @@ function ProfileContent({ profile, busy, onHide }: { profile: ReportedProfile; b
       <p className="note">Dolt innehåll visas för ägaren med raden "Dold av Kroona". Ändrar ägaren delen blir den synlig igen och går att rapportera på nytt.</p>
     </Block>
   );
+}
+
+/** Bildens adress: den signerade adressen till en dold bild, annars den vanliga. */
+function useImageUrl(url: string | null, hiddenPath: string | null | undefined): string | null {
+  const signed = useQuery({
+    queryKey: ['hiddenImage', hiddenPath],
+    queryFn: () => api.hiddenImageUrl(hiddenPath!),
+    enabled: !!hiddenPath,
+    staleTime: 5 * 60_000,
+  });
+  return hiddenPath ? (signed.data ?? null) : url;
 }
 
 function CollectionContent({ collection }: { collection: ReportedCollection }) {

@@ -18,6 +18,7 @@ import { FOLLOW_REQUESTS_TEXT } from './FollowRequestsPage';
 import { FOLLOWERS_TEXT } from './FollowersPage';
 import { useBlocked } from '../../lib/db/moderation';
 import { BLOCKED_TEXT } from './BlockedPage';
+import { useGuidelinesPrompt } from '../auth/GuidelinesGate';
 
 /** Texterna; går att byta här. */
 export const PUBLIC_PROFILE_TEXT = {
@@ -37,6 +38,7 @@ export const PUBLIC_PROFILE_TEXT = {
 export default function PublicProfilePage() {
   const styles = useStyles();
   const snackbar = useSnackbar();
+  const guidelines = useGuidelinesPrompt();
   const profile = useOwnProfile();
   const { setPublic } = useProfileActions();
   const [draft, setDraft] = useState<boolean | null>(null);
@@ -48,10 +50,15 @@ export default function PublicProfilePage() {
 
   const toggle = async (on: boolean) => {
     setDraft(on);
-    const ok = await setPublic(on);
+    const result = await setPublic(on);
     setDraft(null);
+    // Riktlinjerna (brief 145b): texten och knappen till arket i stället för nätverksfelet.
+    if (result === 'guidelines') {
+      guidelines.show();
+      return;
+    }
     snackbar.show(
-      ok
+      result === 'ok'
         ? { icon: on ? 'public' : 'private', text: on ? PUBLIC_PROFILE_TEXT.nowPublic : PUBLIC_PROFILE_TEXT.nowPrivate }
         : { icon: 'error', text: PUBLIC_PROFILE_TEXT.failed },
     );

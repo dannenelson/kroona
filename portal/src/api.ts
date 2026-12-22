@@ -275,7 +275,21 @@ export const api = {
   reports: (status: 'open' | 'handled') => rpc<ReportGroup[]>('admin_reports', { p_status: status }),
   report: (type: ReportTargetType, id: string) => rpc<ReportDetail>('admin_report', { p_type: type, p_target: id }),
   dismissReports: (type: ReportTargetType, id: string) => rpc<null>('admin_dismiss_reports', { p_type: type, p_target: id }),
-  hideProfilePart: (user: string, part: ProfilePart) => rpc<null>('admin_hide_profile_part', { p_user: user, p_part: part }),
+  /** Namn och bio döljs i databasen; bilderna via moderate-image, som också flyttar filen (brief 145b). */
+  hideProfilePart: (user: string, part: ProfilePart) =>
+    part === 'avatar' || part === 'cover'
+      ? moderateImage('hide', user, part)
+      : rpc<string | null>('admin_hide_profile_part', { p_user: user, p_part: part }),
+  showProfilePart: (user: string, part: ProfilePart) =>
+    part === 'avatar' || part === 'cover'
+      ? moderateImage('show', user, part)
+      : rpc<string>('admin_show_profile_part', { p_user: user, p_part: part }),
+  /** Signerad adress till en dold bild i bucketen moderation (giltig i 10 minuter). */
+  hiddenImageUrl: async (path: string) => {
+    const { data, error } = await supabase.storage.from('moderation').createSignedUrl(path, 600);
+    if (error) throw new Error(error.message);
+    return data.signedUrl;
+  },
   hideCollection: (id: string) => rpc<null>('admin_hide_collection', { p_collection: id }),
   showCollection: (id: string) => rpc<null>('admin_show_collection', { p_collection: id }),
 };
@@ -315,6 +329,8 @@ export type ReportedProfile = {
   social: Record<string, string> | null;
   is_public: boolean;
   hidden: Record<ProfilePart, string | null>;
+  /** Sökvägen i bucketen moderation till en dold bild (brief 145b). */
+  hidden_paths?: { avatar: string | null; cover: string | null };
 };
 
 export type ReportedCollection = {
@@ -344,6 +360,21 @@ export type ReportDetail = {
     reporter_handle: string | null;
   }[];
 };
+
+/** Dölj eller Visa igen för en bild: Edge Function moderate-image flyttar filen (brief 145b). */
+async function moderateImage(action: 'hide' | 'show', user: string, part: 'avatar' | 'cover') {
+  const { data, error } = await supabase.functions.invoke('moderate-image', { body: { action, user, part } });
+  if (error) {
+    let message = error.message;
+    const ctx = (error as { context?: Response }).context;
+    if (ctx && typeof ctx.json === 'function') {
+      const body = await ctx.json().catch(() => null);
+      if (body?.error) message = body.error;
+    }
+    throw new Error(message);
+  }
+  return data as { ok: boolean; path: string | null };
+}
 
 /** Ett steg i inläsningen (samma stegloop som scripts/feed-import.ts). */
 export async function importStep(source: string, runId?: string) {

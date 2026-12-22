@@ -3,8 +3,9 @@
 // i databasen: ändras den måste alla godkänna på nytt (arket vid start).
 import * as WebBrowser from 'expo-web-browser';
 
-export const GUIDELINES_URL = 'https://kroona.com/riktlinjer/';
-export const GUIDELINES_VERSION = '2026-12';
+import { GUIDELINES_URL } from './guidelinesConfig';
+
+export { GUIDELINES_URL, GUIDELINES_VERSION } from './guidelinesConfig';
 
 /** Öppnar riktlinjerna i appens webbläsare. Färgerna ur temat. */
 export function openGuidelines(colors: { bg: string; textPrimary: string }) {

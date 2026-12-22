@@ -10,6 +10,7 @@ import { usePanel } from './panelContext';
 import { checkHandle, useOwnProfile, useProfileActions, type HandleCheck } from '../../lib/db/profile';
 import { LOGIN_ERROR_TEXT } from '../../lib/auth';
 import { MODERATION_TEXT } from '../../lib/moderationErrors';
+import { GUIDELINES_TEXT, useGuidelinesPrompt } from '../auth/GuidelinesGate';
 
 /** Texterna; går att byta här. */
 export const HANDLE_TEXT = {
@@ -36,6 +37,7 @@ export default function HandlePage() {
   const [handle, setHandle] = useState(current);
   const [status, setStatus] = useState<HandleCheck | 'checking' | 'same' | null>('same');
   const [error, setError] = useState<string | null>(null);
+  const guidelines = useGuidelinesPrompt();
   const [busy, setBusy] = useState(false);
 
   // Kontrollen medan man skriver: tecken och längd direkt, ledigt efter en paus.
@@ -100,6 +102,7 @@ export default function HandlePage() {
       onChangeText={(t) => setHandle(t.toLowerCase().slice(0, 40))}
       autoCapitalize="none"
       message={message}
+      messageAction={error === MODERATION_TEXT.guidelines ? { label: GUIDELINES_TEXT.accept, onPress: guidelines.open } : undefined}
       saveLabel={HANDLE_TEXT.save}
       canSave={status === 'ok' && !busy}
       onSave={save}

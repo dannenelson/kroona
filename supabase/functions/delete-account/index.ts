@@ -6,7 +6,7 @@
 // och profil, listor, sparat, följningar, medlemskap och AI-taket följer med
 // via on delete cascade. Andras följningar av personen och dess samlingar tas
 // bort av triggrar (migrationen follow_cleanup). Profilbilden i bucketen avatars
-// tas bort här (brief 133).
+// (brief 133) och dolda bilder i bucketen moderation (brief 145b) tas bort här.
 //
 // Återkallelse av Apple-token görs i steg F (telefonbygge).
 //
@@ -51,12 +51,15 @@ Deno.serve(async (req: Request) => {
     console.error("deleteUser failed", deleteError.status ?? "unknown");
     return jsonResponse({ error: "Could not delete account" }, 500);
   }
-  // Profilbilden (brief 133) följer inte med i databasens cascade.
-  const avatars = admin.storage.from("avatars");
-  const { data: files } = await avatars.list(user.id);
-  if (files?.length) {
-    const { error: filesError } = await avatars.remove(files.map((f) => `${user.id}/${f.name}`));
-    if (filesError) console.error("avatar cleanup failed", filesError.message);
+  // Profilbilden (brief 133) och dolda bilder i moderation (brief 145b) följer
+  // inte med i databasens cascade.
+  for (const bucket of ["avatars", "moderation"]) {
+    const files = admin.storage.from(bucket);
+    const { data: list } = await files.list(user.id);
+    if (list?.length) {
+      const { error: filesError } = await files.remove(list.map((f) => `${user.id}/${f.name}`));
+      if (filesError) console.error(`${bucket} cleanup failed`, filesError.message);
+    }
   }
   return jsonResponse({ deleted: true }, 200);
 });

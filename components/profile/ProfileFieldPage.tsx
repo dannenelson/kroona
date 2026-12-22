@@ -19,6 +19,8 @@ type Props = {
   hint?: string;
   /** Regel eller fel som gäller just nu. */
   message?: string | null;
+  /** Länk efter felet, t.ex. Godkänn när riktlinjerna saknas (brief 145b). */
+  messageAction?: { label: string; onPress: () => void };
   saveLabel: string;
   canSave: boolean;
   /** Anropas även från tangentbordets Klar när det inte går att spara. */
@@ -37,6 +39,7 @@ export default function ProfileFieldPage({
   prefix,
   hint,
   message,
+  messageAction,
   saveLabel,
   canSave,
   onSave,
@@ -84,6 +87,14 @@ export default function ProfileFieldPage({
         {message ? (
           <Text style={[styles.message, styles.active]} accessibilityLiveRegion="polite">
             {message}
+            {messageAction ? (
+              <>
+                {' '}
+                <Text style={styles.action} accessibilityRole="link" onPress={messageAction.onPress}>
+                  {messageAction.label}
+                </Text>
+              </>
+            ) : null}
           </Text>
         ) : null}
         {hint ? <Text style={styles.message}>{hint}</Text> : null}
@@ -135,5 +146,9 @@ const useStyles = makeStyles((t) => ({
   },
   active: {
     color: t.colors.textPrimary,
+  },
+  action: {
+    color: t.colors.textPrimary,
+    textDecorationLine: 'underline',
   },
 }));

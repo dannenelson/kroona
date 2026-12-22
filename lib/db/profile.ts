@@ -4,7 +4,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { invalidateFollowData } from './personFollows';
 import { isBannedWords, isGuidelinesRequired } from '../moderationErrors';
-import { GUIDELINES_VERSION } from '../guidelines';
+import { GUIDELINES_VERSION } from '../guidelinesConfig';
+import { hiddenImageUrl } from '../hiddenImages';
 import { supabase } from '../supabase';
 import { useSession } from '../session';
 import { userKeys } from './userHooks';
@@ -51,11 +52,18 @@ export async function fetchOwnProfile(userId: string): Promise<OwnProfile | null
   if (!data) return null;
   const flags = data as Record<string, unknown>;
   const anyHidden = ['name', 'bio', 'avatar', 'cover'].some((p) => flags[`${p}_hidden_at`]);
+  type HiddenRow = { part: HiddenPart; value: string | null; storage_path: string | null };
   const hiddenRows = anyHidden
-    ? ((await supabase.rpc('own_hidden_content')).data as { part: HiddenPart; value: string | null }[] | null) ?? []
+    ? ((await supabase.rpc('own_hidden_content')).data as HiddenRow[] | null) ?? []
     : [];
+  // En dold bild ligger i den privata bucketen (brief 145b): ägaren ser den via
+  // en signerad adress. Bilder som dolts före 145b har ingen sökväg och visas
+  // med den gamla adressen.
+  const hiddenValue = async (h: HiddenRow) => (h.storage_path ? await hiddenImageUrl(h.storage_path) : h.value);
   const hidden: OwnProfile['hidden'] = Object.fromEntries(
-    hiddenRows.filter((h) => flags[`${h.part}_hidden_at`]).map((h) => [h.part, h.value]),
+    await Promise.all(
+      hiddenRows.filter((h) => flags[`${h.part}_hidden_at`]).map(async (h) => [h.part, await hiddenValue(h)] as const),
+    ),
   );
   const row = data as {
     name: string;
@@ -166,15 +174,15 @@ export function useProfileActions() {
     return 'ok';
   };
 
-  const setPublic = async (isPublic: boolean): Promise<boolean> => {
-    if (!userId) return false;
+  /** 'guidelines' när riktlinjerna inte är godkända (brief 145b). */
+  const setPublic = async (isPublic: boolean): Promise<'ok' | 'guidelines' | 'failed'> => {
+    if (!userId) return 'failed';
     const { error } = await supabase.from('profiles').update({ is_public: isPublic }).eq('id', userId);
-    if (!error) {
-      await refresh();
-      // Privat → publik gör väntande förfrågningar till följningar (brief 144b).
-      invalidateFollowData(queryClient);
-    }
-    return !error;
+    if (error) return isGuidelinesRequired(error) ? 'guidelines' : 'failed';
+    await refresh();
+    // Privat → publik gör väntande förfrågningar till följningar (brief 144b).
+    invalidateFollowData(queryClient);
+    return 'ok';
   };
 
   return { updateHandle, updateName, updateBio, updateSocial, setPublic };

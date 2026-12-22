@@ -12,6 +12,8 @@ import { useProfileActions, type OwnProfile, PROFILE_NAME_TEXT } from '../../lib
 import { LOGIN_ERROR_TEXT } from '../../lib/auth';
 import { openProfilePanel, PROFILE_SETTINGS_PATH } from '../../lib/profilePanel';
 import { useSession } from '../../lib/session';
+import { MODERATION_TEXT } from '../../lib/moderationErrors';
+import { guidelinesFlowStep } from './GuidelinesGate';
 
 /** Texterna i arket; går att byta här. */
 export const PUBLISH_TEXT = {
@@ -37,10 +39,14 @@ function PublishProfileStep({ profile, onConfirmed }: { profile: OwnProfile; onC
   const confirm = async () => {
     setBusy(true);
     setError(null);
-    const ok = await setPublic(true);
+    const result = await setPublic(true);
     setBusy(false);
-    if (ok) onConfirmed();
-    else setError(LOGIN_ERROR_TEXT.network);
+    if (result === 'ok') onConfirmed();
+    else if (result === 'guidelines') {
+      // Riktlinjerna (brief 145b): texten och arket ovanpå; efter Godkänn kommer man tillbaka hit.
+      setError(MODERATION_TEXT.guidelines);
+      sheet.push(guidelinesFlowStep);
+    } else setError(LOGIN_ERROR_TEXT.network);
   };
 
   const openSettings = () => {

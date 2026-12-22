@@ -108,8 +108,14 @@ Ladda sedan upp portalen till `portal.kroona.com` på Loopia: hela innehållet i
 - **Portalen:** Dölj per del finns bara för delar som har innehåll. Hela samlingen döljs med knappen i sidhuvudet. Avfärda finns bara när det finns öppna rapporter.
 
 ## Fynd
-- **Bildfilen ligger kvar** i lagringen när profilbilden eller omslagsbilden döljs. Bara adressen tas bort ur profilen, så den som redan har adressen kan fortfarande öppna bilden. Den tas bort när ägaren byter bild eller raderar kontot.
-- **Publik profil-växeln:** när riktlinjerna saknas visar den nätverksfelet ("Det gick inte …") i stället för texten om riktlinjerna. Det händer bara om man har stängt arket vid start.
+- **Bildfilen ligger kvar** i lagringen när profilbilden eller omslagsbilden döljs. Bara adressen tas bort ur profilen, så den som redan har adressen kan fortfarande öppna bilden. Den tas bort när ägaren byter bild eller raderar kontot. *Åtgärdat i brief 145b (`145b-rapport.md`).*
+- **Publik profil-växeln:** när riktlinjerna saknas visar den nätverksfelet ("Det gick inte …") i stället för texten om riktlinjerna. Det händer bara om man har stängt arket vid start. *Åtgärdat i brief 145b.*
+- **Fel i min kod, rättat av Daniel: `db:verify` kraschade på `__DEV__`.** `scripts/verify-db.ts` importerade `GUIDELINES_VERSION` från `lib/guidelines.ts`, som drar in `expo-web-browser`, och Expo kräver Metro. Daniel flyttade adressen och versionen till `lib/guidelinesConfig.ts` (utan beroenden), och `lib/guidelines.ts` exporterar dem därifrån. I brief 145b kom `npm run check:no-expo` (`scripts/check-no-expo.ts`) till: den följer alla importer från `scripts/` och stannar om någon fil drar in Expo. Inga skript gör det i dag. Committat med brief 145b.
+- **Fel i mina kontroller, rättat av Daniel i `scripts/verify-db.ts`:**
+  - Testkontot i den äldre kontrollen "kan ändra sin profil" (skapat med lösenord, inte med `newPermanent`) hade inte godkänt riktlinjerna, så profiländringen nekades. Kontot godkänner nu riktlinjerna efter inloggningen.
+  - I blockera-kontrollen castades bara summornas sista term till `int`, så summan kom tillbaka som text ("5"), och jämförelsen med 5 föll. Nu castas hela summan.
+  - Committat med brief 145b.
+- **Fel i ordfiltret, rättat av Daniel (`20261222160000_text_normalize_invisible`):** osynliga tecken (mjukt bindestreck, nollbreddstecken) delade ett ord i två, så "Hora­zio" med ett mjukt bindestreck stoppades som "hora". Omvänt kunde ett grovt ord smugglas förbi med ett osynligt tecken i mitten. `text_normalize` tar nu bort tecknen före kontrollen. Committat med brief 145b.
 - **Testat lokalt:** migrationen kördes i PGlite i minnet mot ett förenklat schema, med funktionstester för riktlinjerna, ordfiltret, rapporter, blockering och dölj. Alla gav rätt svar. Det ersätter inte `db:verify` mot Supabase.
 - **Utanför briefen:** för rapporter om samlingar som Kroona-admin har hanterat visas samlingens nuvarande namn, inte namnet när den rapporterades.
 

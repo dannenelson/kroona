@@ -5,9 +5,14 @@
 import { useEffect } from 'react';
 import { useSnackbar } from './Snackbar';
 import { onUserDataError } from '../lib/db/userData';
+import { isGuidelinesRequired } from '../lib/moderationErrors';
 
 export default function UserDataErrors() {
   const snackbar = useSnackbar();
-  useEffect(() => onUserDataError((text) => snackbar.show({ icon: 'error', text })), [snackbar]);
+  // Riktlinjerna (brief 145b) visas av GuidelinesGate, med knappen till arket.
+  useEffect(
+    () => onUserDataError((text, error) => !isGuidelinesRequired(error) && snackbar.show({ icon: 'error', text })),
+    [snackbar],
+  );
   return null;
 }

@@ -8,6 +8,7 @@ import { useOwnProfile, useProfileActions, type SaveResult } from '../../lib/db/
 import { DISPLAY_NAME_MAX, checkDisplayName, normalizeDisplayName } from '../../lib/displayName';
 import { LOGIN_ERROR_TEXT } from '../../lib/auth';
 import { MODERATION_TEXT } from '../../lib/moderationErrors';
+import { GUIDELINES_TEXT, useGuidelinesPrompt } from '../auth/GuidelinesGate';
 
 /** Texterna; går att byta här. */
 export const NAME_TEXT = {
@@ -31,6 +32,7 @@ export default function NamePage() {
   const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<SaveResult | null>(null);
+  const guidelines = useGuidelinesPrompt();
   const status = checkDisplayName(name);
   const changed = normalizeDisplayName(name) !== current;
 
@@ -68,6 +70,7 @@ export default function NamePage() {
               ? NAME_TEXT.empty
               : null
       }
+      messageAction={failed === 'guidelines' ? { label: GUIDELINES_TEXT.accept, onPress: guidelines.open } : undefined}
       saveLabel={NAME_TEXT.save}
       canSave={status === 'ok' && changed && !busy}
       onSave={save}

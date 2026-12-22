@@ -9,6 +9,7 @@ import { useOwnProfile, useProfileActions, type SaveResult } from '../../lib/db/
 import { BIO_MAX, BIO_MAX_BREAKS, checkBio, normalizeBio } from '../../lib/social';
 import { LOGIN_ERROR_TEXT } from '../../lib/auth';
 import { MODERATION_TEXT } from '../../lib/moderationErrors';
+import { GUIDELINES_TEXT, useGuidelinesPrompt } from '../auth/GuidelinesGate';
 
 /** Texterna; går att byta här. */
 export const BIO_TEXT = {
@@ -31,6 +32,7 @@ export default function BioPage() {
   const [bio, setBio] = useState(current);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<SaveResult | null>(null);
+  const guidelines = useGuidelinesPrompt();
   const status = checkBio(bio);
   const changed = normalizeBio(bio) !== current;
   const count = Array.from(normalizeBio(bio)).length;
@@ -61,6 +63,7 @@ export default function BioPage() {
       counter={`${count}/${BIO_MAX}`}
       hint={BIO_TEXT.hint}
       message={failed ? failedText(failed) : status === 'length' ? BIO_TEXT.length : status === 'breaks' ? BIO_TEXT.breaks : null}
+      messageAction={failed === 'guidelines' ? { label: GUIDELINES_TEXT.accept, onPress: guidelines.open } : undefined}
       saveLabel={BIO_TEXT.save}
       canSave={status === 'ok' && changed && !busy}
       onSave={save}

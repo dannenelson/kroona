@@ -16,20 +16,25 @@ export const HIDDEN_TEXT = {
   parts: { name: 'visningsnamn', bio: 'bio', avatar: 'profilbild', cover: 'omslagsbild', collection: 'samling' } as Record<string, string>,
 };
 
-export function isBannedWords(error: { message?: string } | null | undefined): boolean {
-  return !!error?.message?.includes('banned_words');
+/** Meddelandet ur ett fel från Supabase, ett Error eller något annat. */
+const messageOf = (error: unknown): string =>
+  typeof error === 'object' && error !== null && typeof (error as { message?: unknown }).message === 'string'
+    ? (error as { message: string }).message
+    : '';
+
+export function isBannedWords(error: unknown): boolean {
+  return messageOf(error).includes('banned_words');
 }
 
 /** Riktlinjerna är inte godkända (42501, meddelandet guidelines_required). */
-export function isGuidelinesRequired(error: { message?: string } | null | undefined): boolean {
-  return !!error?.message?.includes('guidelines_required');
+export function isGuidelinesRequired(error: unknown): boolean {
+  return messageOf(error).includes('guidelines_required');
 }
 
 /** Felet som text för användaren, eller null om det är ett annat fel. */
 export function moderationErrorText(error: unknown): string | null {
-  const e = error instanceof Error ? error : (error as { message?: string } | null);
-  if (isBannedWords(e)) return MODERATION_TEXT.bannedWords;
-  if (isGuidelinesRequired(e)) return MODERATION_TEXT.guidelines;
+  if (isBannedWords(error)) return MODERATION_TEXT.bannedWords;
+  if (isGuidelinesRequired(error)) return MODERATION_TEXT.guidelines;
   return null;
 }
 

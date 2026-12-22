@@ -30,7 +30,7 @@ import { checkProfileTopRules } from './verify-profile-top';
 import { checkSharedWishlists } from './verify-wishlists';
 import { checkGoLimits } from './verify-go-limits';
 import { resetTestGuest, testGuest } from './lib/test-guest';
-import { GUIDELINES_VERSION } from '../lib/guidelines';
+import { GUIDELINES_VERSION } from '../lib/guidelinesConfig';
 
 /**
  * Facit från inventeringen av data/ (brief 86). Varianter: en per kombination
@@ -832,18 +832,18 @@ async function checkModerationInDb(admin: SupabaseClient) {
     await rpc(a.client, 'wishlist_join', { p_token: bToken });
     await rpc(b.client, 'wishlist_reserve', { p_collection: aWish.data?.id, p_product: productId });
     const before = await count(
-      `select (select count(*) from public.follows where target_type = 'person' and ((user_id = '${a.id}' and target_id = '${b.id}') or (user_id = '${b.id}' and target_id = '${a.id}')))
+      `select ((select count(*) from public.follows where target_type = 'person' and ((user_id = '${a.id}' and target_id = '${b.id}') or (user_id = '${b.id}' and target_id = '${a.id}')))
         + (select count(*) from public.wishlist_members where user_id in ('${a.id}', '${b.id}') and collection_id in ('${aWish.data?.id}', '${bWish.data?.id}'))
-        + (select count(*) from public.wishlist_reservations where user_id = '${b.id}')::int as n`,
+        + (select count(*) from public.wishlist_reservations where user_id = '${b.id}'))::int as n`,
     );
 
     const blocked = await rpc(a.client, 'block_user', { p_target: b.id });
     const after = await count(
-      `select (select count(*) from public.follows where target_type = 'person' and ((user_id = '${a.id}' and target_id = '${b.id}') or (user_id = '${b.id}' and target_id = '${a.id}')))
+      `select ((select count(*) from public.follows where target_type = 'person' and ((user_id = '${a.id}' and target_id = '${b.id}') or (user_id = '${b.id}' and target_id = '${a.id}')))
         + (select count(*) from public.wishlist_members where user_id in ('${a.id}', '${b.id}') and collection_id in ('${aWish.data?.id}', '${bWish.data?.id}'))
         + (select count(*) from public.wishlist_reservations where user_id = '${b.id}')
         + (select count(*) from public.notifications where type like 'follow_%' and ((user_id = '${a.id}' and payload->>'user_id' = '${b.id}') or (user_id = '${b.id}' and payload->>'user_id' = '${a.id}')))
-        + (select count(*) from public.notifications where user_id = '${b.id}' and type like 'wishlist_%')::int as n`,
+        + (select count(*) from public.notifications where user_id = '${b.id}' and type like 'wishlist_%'))::int as n`,
     );
     report(
       blocked === 'ok' && before === 5 && after === 0,
@@ -957,6 +957,106 @@ async function checkModerationInDb(admin: SupabaseClient) {
     report(!dismiss.error && dismissed === 1, 'avfärda: målets öppna rapporter blir dismissed', dismiss.error?.message ?? String(dismissed));
   } finally {
     await pg().query(`delete from public.reports where reporter_id = any($1::uuid[]) or target_id = any($1::uuid[])`, [ids]).catch(() => undefined);
+    for (const id of ids) await admin.auth.admin.deleteUser(id).catch(() => undefined);
+  }
+}
+
+/**
+ * Brief 145b: en dold profilbild flyttas till den privata bucketen moderation
+ * (Edge Function moderate-image), så att den publika adressen ger 404. Visa
+ * igen flyttar tillbaka den. Hoppas över före migrationen eller deployen.
+ */
+async function checkHiddenImagesInDb(admin: SupabaseClient) {
+  const bucket = await admin.storage.getBucket('moderation');
+  if (bucket.error || !bucket.data) {
+    console.log('⚠️  dolda bilder: INTE KONTROLLERAT (kör migrationen 20261222170000_moderation_images)');
+    return;
+  }
+  const moderate = async (action: 'hide' | 'show', user: string, part: 'avatar' | 'cover') => {
+    const res = await fetch(`${env.url}/functions/v1/moderate-image`, {
+      method: 'POST',
+      headers: { apikey: env.secretKey, Authorization: `Bearer ${env.secretKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, user, part }),
+    });
+    return { status: res.status, body: (await res.json().catch(() => null)) as { ok?: boolean; path?: string; error?: string } | null };
+  };
+  const probe = await moderate('hide', '00000000-0000-0000-0000-000000000000', 'avatar');
+  if (probe.status === 404 && !probe.body?.error?.includes('Profilen')) {
+    console.log('⚠️  dolda bilder: INTE KONTROLLERAT (deploya Edge Function moderate-image)');
+    return;
+  }
+  const ids: string[] = [];
+  const paths: string[] = [];
+  try {
+    const owner = await newPermanent(admin, 'img');
+    const viewer = await newPermanent(admin, 'imgv');
+    ids.push(owner.id, viewer.id);
+    const jpeg = new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xd9])], { type: 'image/jpeg' });
+    const setAvatar = async () => {
+      const path = `${owner.id}/${Date.now()}.jpg`;
+      paths.push(path);
+      await owner.client.storage.from('avatars').upload(path, jpeg, { contentType: 'image/jpeg' });
+      const url = owner.client.storage.from('avatars').getPublicUrl(path).data.publicUrl;
+      await owner.client.from('profiles').update({ avatar_url: url }).eq('id', owner.id);
+      return { path, url };
+    };
+    const inBucket = async (name: string, path: string) => {
+      const slash = path.lastIndexOf('/');
+      const { data } = await admin.storage.from(name).list(path.slice(0, slash), { search: path.slice(slash + 1) });
+      return (data ?? []).some((f) => f.name === path.slice(slash + 1));
+    };
+    // Unik fråga, så att en cachad kopia aldrig svarar i stället för Storage.
+    const publicStatus = async (url: string) => (await fetch(`${url}?verify=${randomBytes(4).toString('hex')}`)).status;
+    const avatarUrl = async () =>
+      ((await admin.from('profiles').select('avatar_url').eq('id', owner.id).single()).data as { avatar_url: string | null }).avatar_url;
+
+    const first = await setAvatar();
+    const before = await publicStatus(first.url);
+    const hidden = await moderate('hide', owner.id, 'avatar');
+    const after = await publicStatus(first.url);
+    report(
+      before === 200 && hidden.status === 200 && hidden.body?.path === first.path && after !== 200 &&
+        !(await inBucket('avatars', first.path)) && (await inBucket('moderation', first.path)) && (await avatarUrl()) === null,
+      'dölj bild: filen flyttas till moderation och den publika adressen svarar inte längre',
+      `före ${before}, dölj ${hidden.status} ${hidden.body?.error ?? ''}, efter ${after}`,
+    );
+
+    const own = ((await owner.client.rpc('own_hidden_content')).data ?? []) as { part: string; storage_path: string | null }[];
+    const ownSigned = await owner.client.storage.from('moderation').createSignedUrl(first.path, 60);
+    const ownStatus = ownSigned.data ? (await fetch(ownSigned.data.signedUrl)).status : 0;
+    const viewerSigned = await viewer.client.storage.from('moderation').createSignedUrl(first.path, 60);
+    report(
+      own.some((o) => o.part === 'avatar' && o.storage_path === first.path) && ownStatus === 200 && !viewerSigned.data,
+      'dölj bild: ägaren ser sitt original via signerad adress, andra får ingen',
+      `ägaren ${ownStatus}, andra ${viewerSigned.error?.message ?? 'fick en adress'}`,
+    );
+    await owner.client.storage.from('moderation').remove([first.path]);
+    report(await inBucket('moderation', first.path), 'dölj bild: ägaren kan inte ta bort den dolda filen medan den är dold');
+    const upload = await owner.client.storage.from('moderation').upload(`${owner.id}/egen.jpg`, jpeg, { contentType: 'image/jpeg' });
+    report(!!upload.error, 'dölj bild: ingen laddar upp i moderation', upload.error?.message ?? 'accepterades');
+
+    const shown = await moderate('show', owner.id, 'avatar');
+    report(
+      shown.status === 200 && (await publicStatus(first.url)) === 200 && (await avatarUrl()) === first.url &&
+        !(await inBucket('moderation', first.path)),
+      'visa igen: filen flyttas tillbaka och adressen fungerar igen',
+      `${shown.status} ${shown.body?.error ?? ''}`,
+    );
+
+    // Ägaren byter en dold bild: den dolda filen får tas bort (appen gör det).
+    await moderate('hide', owner.id, 'avatar');
+    await setAvatar();
+    await owner.client.storage.from('moderation').remove([first.path]);
+    report(!(await inBucket('moderation', first.path)), 'byter ägaren bilden får den dolda filen tas bort');
+
+    // Visa igen för text.
+    await owner.client.from('profiles').update({ bio: 'Bio som visas igen' }).eq('id', owner.id);
+    await admin.rpc('admin_hide_profile_part', { p_user: owner.id, p_part: 'bio' });
+    const showBio = await admin.rpc('admin_show_profile_part', { p_user: owner.id, p_part: 'bio' });
+    const bio = ((await viewer.client.from('profiles').select('bio').eq('id', owner.id).single()).data as { bio: string | null } | null)?.bio;
+    report(showBio.data === 'ok' && bio === 'Bio som visas igen', 'visa igen: bion syns igen för andra', `${showBio.data ?? showBio.error?.message} ${bio}`);
+  } finally {
+    for (const name of ['avatars', 'moderation']) await admin.storage.from(name).remove(paths).catch(() => undefined);
     for (const id of ids) await admin.auth.admin.deleteUser(id).catch(() => undefined);
   }
 }
@@ -1159,6 +1259,8 @@ async function main() {
     const user = createClient(env.url, env.anonKey, noSession);
     const signIn = await user.auth.signInWithPassword({ email: userA.email, password: userA.password });
     report(!signIn.error, 'kan logga in', signIn.error?.message ?? '');
+    // Brief 145: utan godkända riktlinjer kan kontot inte ändra profilen.
+    await user.rpc('accept_guidelines', { p_version: GUIDELINES_VERSION });
 
     const created = await user
       .from('collections')
@@ -1348,6 +1450,8 @@ async function main() {
     await checkFollowRequestsInDb(admin);
     console.log('\nRapportera, blockera, ordfilter, riktlinjer och dölj (brief 145)');
     await checkModerationInDb(admin);
+    console.log('\nDolda bilder (brief 145b)');
+    await checkHiddenImagesInDb(admin);
 
     // --- Delade önskelistor (brief 136) ---------------------------------------------
     console.log('\nDelade önskelistor (brief 136)');

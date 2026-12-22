@@ -5,9 +5,11 @@
 import { File } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { supabase } from './supabase';
+import { HIDDEN_BUCKET } from './hiddenImages';
 import { profileHero } from '../theme';
 
 const BUCKET = 'avatars';
+
 /** Sidan i px; räcker för den största avataren (96 pt) på en 3x-skärm. */
 const SIZE = 512;
 const QUALITY = 0.8;
@@ -50,7 +52,21 @@ async function removeFiles(kind: Kind, userId: string, keep?: string) {
     .map((f) => `${userId}/${f.name}`)
     .filter((path) => path !== keep);
   if (old.length > 0) await supabase.storage.from(BUCKET).remove(old);
+  await removeHiddenFiles(kind, userId);
 }
+
+/**
+ * En bild som Kroona har dolt ligger i den privata bucketen moderation (brief
+ * 145b). När ägaren byter eller tar bort bilden är den inte längre dold, och
+ * filen tas bort som en vanlig gammal bild. Databasen tillåter bara att filer
+ * som inte längre är dolda tas bort.
+ */
+async function removeHiddenFiles(kind: Kind, userId: string) {
+  const { data } = await supabase.storage.from(HIDDEN_BUCKET).list(userId);
+  const old = (data ?? []).filter((f) => isKind(kind, f.name)).map((f) => `${userId}/${f.name}`);
+  if (old.length > 0) await supabase.storage.from(HIDDEN_BUCKET).remove(old);
+}
+
 
 async function setUrl(kind: Kind, userId: string, url: string | null) {
   // `select` ger fel när ingen rad ändrades (t.ex. utloggad under tiden).

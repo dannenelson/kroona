@@ -2,7 +2,7 @@
 // godkänt den aktuella versionen får arket en gång per start. Tills det är
 // godkänt kan kontot inte publicera något (databasen säger nej); läsa och
 // spara fungerar. Nya konton godkänner i inloggningsarket och ser aldrig det här.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { makeStyles, typography, spacing, useTheme } from '../../theme';
@@ -14,6 +14,9 @@ import { userKeys } from '../../lib/db/userHooks';
 import { useSession } from '../../lib/session';
 import { openGuidelines } from '../../lib/guidelines';
 import { LOGIN_ERROR_TEXT } from '../../lib/auth';
+import { useSnackbar } from '../Snackbar';
+import { onUserDataError } from '../../lib/db/userData';
+import { isGuidelinesRequired, MODERATION_TEXT } from '../../lib/moderationErrors';
 
 /** Texterna i arket; går att byta här. */
 export const GUIDELINES_TEXT = {
@@ -27,6 +30,7 @@ export const GUIDELINES_TEXT = {
 export default function GuidelinesGate() {
   const profile = useOwnProfile();
   const sheet = useSheet();
+  const prompt = useGuidelinesPrompt();
   const shown = useRef(false);
   const needs = !!profile && !profile.guidelinesOk;
   useEffect(() => {
@@ -34,12 +38,35 @@ export default function GuidelinesGate() {
     shown.current = true;
     sheet.open(guidelinesStep);
   }, [needs, sheet]);
+  // Samlingar och önskelistor sparas optimistiskt (brief 145b): stoppas en
+  // publik samling av riktlinjerna kommer felet hit, med knappen till arket.
+  useEffect(() => onUserDataError((_text, error) => isGuidelinesRequired(error) && prompt.show()), [prompt]);
   return null;
 }
 
 const guidelinesStep: SheetStep = { title: GUIDELINES_TEXT.title, render: () => <GuidelinesStep /> };
 
-function GuidelinesStep() {
+/** Arket ovanpå ett annat ark (t.ex. Gör profilen publik): Godkänn går tillbaka i stället för att stänga. */
+export const guidelinesFlowStep: SheetStep = { title: GUIDELINES_TEXT.title, render: () => <GuidelinesStep inFlow /> };
+
+/**
+ * När publicering stoppas för att riktlinjerna inte är godkända (brief 145b):
+ * `open` visar arket, `show` visar texten i snackbaren med knappen Godkänn.
+ */
+export function useGuidelinesPrompt() {
+  const sheet = useSheet();
+  const snackbar = useSnackbar();
+  return useMemo(() => {
+    const open = () => sheet.open(guidelinesStep);
+    return {
+      open,
+      show: () =>
+        snackbar.show({ icon: 'error', text: MODERATION_TEXT.guidelines, action: { label: GUIDELINES_TEXT.accept, onPress: open } }),
+    };
+  }, [sheet, snackbar]);
+}
+
+function GuidelinesStep({ inFlow = false }: { inFlow?: boolean }) {
   const styles = useStyles();
   const { colors } = useTheme();
   const sheet = useSheet();
@@ -58,7 +85,8 @@ function GuidelinesStep() {
       return;
     }
     await queryClient.invalidateQueries({ queryKey: userKeys.profile(userId) });
-    sheet.close();
+    if (inFlow) sheet.pop();
+    else sheet.close();
   };
 
   return (

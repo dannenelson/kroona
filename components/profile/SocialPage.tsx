@@ -16,6 +16,7 @@ import { useOwnProfile, useProfileActions } from '../../lib/db/profile';
 import { SOCIAL_INFO, SOCIAL_SERVICES, checkSocial, normalizeSocial, type SocialLinks, type SocialService } from '../../lib/social';
 import { LOGIN_ERROR_TEXT } from '../../lib/auth';
 import { MODERATION_TEXT } from '../../lib/moderationErrors';
+import { GUIDELINES_TEXT, useGuidelinesPrompt } from '../auth/GuidelinesGate';
 
 /** Texterna; går att byta här. */
 export const SOCIAL_TEXT = {
@@ -40,6 +41,7 @@ export default function SocialPage() {
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const guidelines = useGuidelinesPrompt();
   const { updateSocial } = useProfileActions();
 
   const statuses = Object.fromEntries(SOCIAL_SERVICES.map((s) => [s, checkSocial(s, values[s])])) as Record<
@@ -98,6 +100,14 @@ export default function SocialPage() {
         {error ? (
           <Text style={[styles.message, styles.active]} accessibilityLiveRegion="polite">
             {error}
+            {error === MODERATION_TEXT.guidelines ? (
+              <>
+                {' '}
+                <Text style={styles.action} accessibilityRole="link" onPress={guidelines.open}>
+                  {GUIDELINES_TEXT.accept}
+                </Text>
+              </>
+            ) : null}
           </Text>
         ) : null}
       </View>
@@ -192,5 +202,9 @@ const useStyles = makeStyles((t) => ({
   },
   active: {
     color: t.colors.textPrimary,
+  },
+  action: {
+    color: t.colors.textPrimary,
+    textDecorationLine: 'underline',
   },
 }));
