@@ -25,6 +25,7 @@ import { useFollowedCollections } from '../../context/FollowedCollectionsContext
 import { useFollowedPeople } from '../../context/FollowedPeopleContext';
 import Avatar from '../Avatar';
 import { GroupedRow, GroupedSection } from '../GroupedList';
+import { useFollowRequests } from '../../lib/db/personFollows';
 import { OWN_PROFILE_ID } from '../../lib/ownProfile';
 
 /** Avataren och namnet bredvid har passerat toppen. */
@@ -45,6 +46,8 @@ export default function ProfileHome() {
   const { colors } = useTheme();
   /** Riktigt konto med hämtad profil: överdelen öppnar den egna profilen. */
   const own = !isAnonymous && !!profile;
+  // Väntande följförfrågningar som siffra på Inställningar (brief 144b).
+  const { requests } = useFollowRequests();
   // Egen profil i appens fulla bredd: panelen stängs först.
   const openOwnProfile = () =>
     panel.leave(() => router.push({ pathname: '/profile/[id]', params: { id: OWN_PROFILE_ID } }));
@@ -119,7 +122,7 @@ export default function ProfileHome() {
         {isAnonymous ? (
           <GroupedRow icon="user" label={PROFILE_TEXT.signIn} onPress={() => sheet.open(makeLoginStep())} />
         ) : null}
-        <GroupedRow icon="settings" label="Inställningar" onPress={() => panel.push('settings')} />
+        <GroupedRow icon="settings" label="Inställningar" badge={own ? requests.length : 0} onPress={() => panel.push('settings')} />
         <GroupedRow icon="info" label="Hjälp" onPress={() => panel.push('help')} />
         {!isAnonymous && profile ? (
           <GroupedRow icon="log-out" label={PROFILE_TEXT.signOut} onPress={signingOut ? undefined : confirmSignOut} />

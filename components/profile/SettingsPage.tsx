@@ -19,6 +19,7 @@ import { PROFILE_SETTINGS_TEXT } from './ProfileSettingsPage';
 import { APPEARANCE_TEXT } from './AppearancePage';
 import { ACCOUNT_TEXT } from './AccountPage';
 import { usePanel } from './panelContext';
+import { useFollowRequests } from '../../lib/db/personFollows';
 
 /** Texterna; går att byta här. */
 const SETTINGS_TEXT = {
@@ -34,6 +35,7 @@ export default function SettingsPage() {
   const profile = useOwnProfile();
   const real = !isAnonymous && !!profile;
   const panel = usePanel();
+  const { requests } = useFollowRequests();
   const appearance = APPEARANCE_TEXT.options.find((o) => o.value === preference)?.label;
 
   return (
@@ -46,6 +48,7 @@ export default function SettingsPage() {
               <GroupedRow
                 label={PUBLIC_PROFILE_TEXT.page}
                 value={profile.isPublic ? PUBLIC_PROFILE_TEXT.public : PUBLIC_PROFILE_TEXT.private}
+                badge={requests.length}
                 onPress={() => panel.push('publicProfile')}
               />
             </>

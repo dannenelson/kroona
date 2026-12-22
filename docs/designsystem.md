@@ -389,6 +389,12 @@ Alla i `components/wishlist/`. Texter enligt wireframes.md §11a–d. Tokens `wi
 - **ShareWishlistStep, saknar storlek** (2026-12-21): raden "N produkter saknar storlek · Lägg till" (`label`, `textSecondary`, Lägg till understruken i `textPrimary`) i båda vyerna när produkter med flera storlekar saknar vald storlek; Lägg till stänger sheeten.
 - **FilterRow:** `leadingPills` (snabbval direkt efter Filter, utanför filtertillståndet; Ledig). **FilteredProducts:** `refreshControl` (`ownViewMode` borttagen 2026-12-21: alla listor följer sessionens vyval).
 
+## 31. Följa personer: siffra och notisrad med knappar (tillagt 2026-12-22, brief 144b)
+- **CountDot** (`components/CountDot.tsx`, `countDot`): antal som väntar på en, t.ex. följförfrågningar. Röd cirkel 18 (`danger`, samma röda som pricken på klockan) med vit siffra (`overlay.onPhoto`) i `micro` 600, växer till pill vid två siffror (utfyllnad 5), "99+" över 99. Inget vid 0. Dekor: raden läser antalet ("Integritet, Privat, 2 nya"). `GroupedRow` har `badge` (siffran före chevron). Används på raderna **Integritet** (Inställningar) och **Inställningar** (panelen). Raden Följförfrågningar visar antalet som vanligt värde.
+- **Notisrad med knappar** (`app/notifications.tsx`): följnotiser visar personens avatar (44) i stället för ikoncirkeln, titeln ("Maja följer dig", "… vill följa dig", "… godkände din förfrågan") och @handle under. Tryck öppnar personens profil. En följförfrågan har **Godkänn** (vald pill) och **Neka** (pill) i storleken `filter` under texten; efter Godkänn står "Godkänd" (`label`, `textSecondary`) där, efter Neka försvinner raden.
+- **FollowPersonRow** (`components/profile/FollowPersonRow.tsx`): rad i Följförfrågningar och Följare, avatar 48, namn `headline`, @handle `label`, knappar (pill `filter`) till höger. Tryck på personen stänger panelen och öppnar profilen. Tomläge i `body`, `textSecondary`.
+- **Profildetalj:** knappen är samma `Pill` i fyra lägen: Följ, Följer (vald), Be om att följa, Förfrågan skickad (vald). En privat profil man inte följer visar toppen och raden "Profilen är privat. Be om att följa för att se samlingarna." (`body`, `textSecondary`) i stället för hyllan.
+
 ## Öppna frågor — sammanfattat
 
 1. `#ccc8c0` (ProductCard-pris) — ny färgtoken eller konsolidera till `textSecondary`?

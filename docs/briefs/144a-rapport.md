@@ -68,6 +68,7 @@ npm run db:verify
 
 ## Fynd
 - Före migrationen gav `generate_handle` `kroona` till konton utan namn (relay-adress). Det namnet är nu reserverat. Inga sådana konton finns i dag.
+- **Fel i min migration, rättat av Daniel (`20261222093000_generate_handle_fix`):** `rpad(stem, 3, '1')` kortar också av en längre text till 3 tecken, så genererade handles blev t.ex. `ver`, `anv` och `jli`. Rättelsen fyller bara ut när stammen är kortare än 3 tecken. Committad med brief 144b.
 - Om en egen privat profil öppnas via det egna användarnamnet innan den egna profilen har laddats, kan "Personen finns inte" synas ett ögonblick. Panelen använder `me`, så det märks bara i ovanliga fall.
 
 ## Teststeg (Expo Go, efter migrationen)

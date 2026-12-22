@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { makeStyles, useTheme, typography, fonts, spacing, touchTarget, iconSize } from '../theme';
 import Icon, { type IconName } from './Icon';
+import CountDot from './CountDot';
 
 /** En grupp rader, med valfri rubrik ("Utseende", "Notiser" …) och hjälptext under (brief 91). */
 export function GroupedSection({ title, footer, children }: { title?: string; footer?: string; children: ReactNode }) {
@@ -39,10 +40,12 @@ type RowProps = {
    * chevron; läses som en radioknapp. Kräver `onPress`.
    */
   selected?: boolean;
+  /** Antal som väntar (brief 144b): röd siffra före chevron, inget vid 0. */
+  badge?: number;
 };
 
 /** En rad: ikon, text, och till höger värde, eget element eller chevron (tryckbar). */
-export function GroupedRow({ label, icon, value, trailing, onPress, hint, selected }: RowProps) {
+export function GroupedRow({ label, icon, value, trailing, onPress, hint, selected, badge = 0 }: RowProps) {
   const choice = selected !== undefined;
   const styles = useStyles();
   const { colors } = useTheme();
@@ -68,6 +71,7 @@ export function GroupedRow({ label, icon, value, trailing, onPress, hint, select
           {value}
         </Text>
       ) : null}
+      {badge > 0 ? <CountDot count={badge} /> : null}
       {trailing}
       {choice ? (
         // Lika bred plats med eller utan bock, så att etiketterna inte flyttar sig.
@@ -82,7 +86,7 @@ export function GroupedRow({ label, icon, value, trailing, onPress, hint, select
     <Pressable
       accessibilityRole={choice ? 'radio' : 'button'}
       accessibilityState={choice ? { checked: selected } : undefined}
-      accessibilityLabel={value ? `${label}, ${value}` : label}
+      accessibilityLabel={[label, value, badge > 0 ? `${badge} nya` : null].filter(Boolean).join(', ')}
       onPress={onPress}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >

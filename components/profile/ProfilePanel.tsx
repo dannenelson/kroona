@@ -34,6 +34,8 @@ import AccountPage from './AccountPage';
 import NotificationsSettingsPage from './NotificationsSettingsPage';
 import NamePage from './NamePage';
 import HandlePage from './HandlePage';
+import FollowRequestsPage from './FollowRequestsPage';
+import FollowersPage from './FollowersPage';
 import PublicProfilePage from './PublicProfilePage';
 import DeleteAccountPage from './DeleteAccountPage';
 import HelpPage from './HelpPage';
@@ -50,6 +52,8 @@ const PAGES: Record<PanelPageName, () => ReactNode> = {
   name: () => <NamePage />,
   handle: () => <HandlePage />,
   publicProfile: () => <PublicProfilePage />,
+  followRequests: () => <FollowRequestsPage />,
+  followers: () => <FollowersPage />,
   deleteAccount: () => <DeleteAccountPage />,
   help: () => <HelpPage />,
 };

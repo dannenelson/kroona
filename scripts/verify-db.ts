@@ -509,6 +509,169 @@ async function checkHandleRulesInDb(admin: SupabaseClient) {
 }
 
 /**
+ * Följa, följförfrågningar och följare (brief 144b). A äger profilen, B frågar
+ * och följer, C är en utomstående.
+ */
+async function checkFollowRequestsInDb(admin: SupabaseClient) {
+  const migrated = await count(`select count(*)::int as n from pg_tables where tablename = 'follow_requests'`);
+  if (!migrated) {
+    console.log('⚠️  följförfrågningar: INTE KONTROLLERAT (kör migrationen 20261222120000_follow_requests)');
+    return;
+  }
+  const ids: string[] = [];
+  try {
+    const a = await newPermanent(admin, 'fa');
+    const b = await newPermanent(admin, 'fb');
+    const c = await newPermanent(admin, 'fc');
+    ids.push(a.id, b.id, c.id);
+    const rpc = async (client: SupabaseClient, fn: string, args: Record<string, string> = {}) => {
+      const res = await client.rpc(fn, args);
+      return res.error ? `fel:${res.error.code}` : res.data;
+    };
+    const notes = async (userId: string, type: string, from: string) =>
+      count(
+        `select count(*)::int as n from public.notifications where user_id = '${userId}' and type = '${type}' and payload->>'user_id' = '${from}'`,
+      );
+    const follows = async (follower: string, target: string) =>
+      count(
+        `select count(*)::int as n from public.follows where user_id = '${follower}' and target_type = 'person' and target_id = '${target}'`,
+      );
+    const view = async (client: SupabaseClient, key: string) =>
+      (await client.rpc('profile_view', { p_key: key })).data as {
+        name: string;
+        following: boolean;
+        requested: boolean;
+        can_see: boolean;
+        followers: number;
+        is_public: boolean;
+      } | null;
+
+    // A är publik och har en samling märkt Publik.
+    await a.client.from('profiles').update({ is_public: true }).eq('id', a.id);
+    const list = await a.client
+      .from('collections')
+      .insert({ name: 'Följarnas samling (kontroll)', owner_user_id: a.id, visibility: 'public' })
+      .select('id')
+      .single();
+    const listId = list.data?.id ?? '';
+    const sees = async (client: SupabaseClient) =>
+      ((await client.from('collections').select('id').eq('id', listId)).data ?? []).length === 1;
+
+    // Publik profil: följs direkt, med notis.
+    const followPublic = await rpc(b.client, 'follow_person', { p_target: a.id });
+    report(
+      followPublic === 'ok' && (await follows(b.id, a.id)) === 1 && (await notes(a.id, 'follow_new', b.id)) === 1,
+      'följa: en publik profil följs direkt och ägaren får "följer dig"',
+      String(followPublic),
+    );
+    report((await view(c.client, a.id))?.followers === 1, 'följa: följarsiffran är antalet följningar');
+    await rpc(b.client, 'unfollow_person', { p_target: a.id });
+    report((await follows(b.id, a.id)) === 0, 'följa: sluta följa tar bort följningen');
+    report((await rpc(a.client, 'follow_person', { p_target: a.id })) === 'invalid', 'följa: man kan inte följa sig själv');
+
+    // Privat profil: ingen följning direkt, bara en förfrågan.
+    await a.client.from('profiles').update({ is_public: false }).eq('id', a.id);
+    const direct = await b.client.from('follows').insert({ user_id: b.id, target_type: 'person', target_id: a.id });
+    report(denied(direct.error), 'följa: en privat profil kan inte följas direkt', direct.error?.code ?? 'accepterades');
+    const writeRequest = await b.client.from('follow_requests').insert({ requester_id: b.id, target_id: a.id });
+    report(!!writeRequest.error, 'förfrågan: kan inte skrivas direkt i tabellen', writeRequest.error?.code ?? 'accepterades');
+    const asked = await rpc(b.client, 'follow_person', { p_target: a.id });
+    const requestList = (await a.client.rpc('follow_requests_list')).data as { user_id: string }[] | null;
+    report(
+      asked === 'requested' &&
+        (await notes(a.id, 'follow_request', b.id)) === 1 &&
+        (await rpc(a.client, 'follow_requests_count')) === 1 &&
+        requestList?.[0]?.user_id === b.id,
+      'förfrågan: privat profil ger en förfrågan, notis och rad i ägarens lista',
+      String(asked),
+    );
+    const pending = await view(b.client, a.id);
+    report(!!pending?.requested && !pending.following && !pending.can_see, 'förfrågan: den som frågar ser "skickad" men inte samlingarna');
+    await rpc(b.client, 'withdraw_follow_request', { p_target: a.id });
+    report(
+      (await notes(a.id, 'follow_request', b.id)) === 0 && (await rpc(a.client, 'follow_requests_count')) === 0,
+      'förfrågan: dra tillbaka tar bort förfrågan och ägarens notis',
+    );
+
+    // Neka: inga spår för den som frågade.
+    await rpc(b.client, 'follow_person', { p_target: a.id });
+    const declined = await rpc(a.client, 'decline_follow_request', { p_requester: b.id });
+    const afterDecline = await view(b.client, a.id);
+    const bRequests = ((await b.client.from('follow_requests').select('target_id')).data ?? []).length;
+    const bNotes = await count(`select count(*)::int as n from public.notifications where user_id = '${b.id}'`);
+    report(
+      declined === 'ok' && !afterDecline?.requested && !afterDecline?.following && bRequests === 0 && bNotes === 0,
+      'neka: förfrågan försvinner utan notis eller spår för den som frågade',
+      `${declined}, förfrågningar ${bRequests}, notiser ${bNotes}`,
+    );
+    report((await notes(a.id, 'follow_request', b.id)) === 0, 'neka: ägarens notis försvinner');
+
+    // Godkänn: följning, notis till den som frågade, samlingarna syns.
+    await rpc(b.client, 'follow_person', { p_target: a.id });
+    const newBefore = await notes(a.id, 'follow_new', b.id);
+    const approved = await rpc(a.client, 'approve_follow_request', { p_requester: b.id });
+    report(
+      approved === 'ok' &&
+        (await follows(b.id, a.id)) === 1 &&
+        (await notes(b.id, 'follow_accepted', a.id)) === 1 &&
+        (await notes(a.id, 'follow_request', b.id)) === 0 &&
+        (await notes(a.id, 'follow_new', b.id)) === newBefore,
+      'godkänn: förfrågan blir en följning, den som frågade får en notis, ägaren ingen ny',
+      String(approved),
+    );
+    const bProfile = ((await b.client.from('profiles').select('id').eq('id', a.id)).data ?? []).length;
+    report((await sees(b.client)) && bProfile === 1 && !!(await view(b.client, a.id))?.can_see, 'godkänn: följaren ser den privata profilen och samlingen märkt Publik');
+
+    // En utomstående ser bara toppen.
+    const cProfile = ((await c.client.from('profiles').select('id').eq('id', a.id)).data ?? []).length;
+    const cTop = await view(c.client, a.id);
+    const cFollows = ((await c.client.from('follows').select('user_id').eq('target_id', a.id)).data ?? []).length;
+    const cFollowers = ((await c.client.rpc('followers_list')).data ?? []) as unknown[];
+    report(
+      !(await sees(c.client)) && cProfile === 0 && !!cTop && cTop.can_see === false && cTop.name !== undefined,
+      'privat profil: en annan ser toppen via profile_view men inte raden eller samlingen',
+    );
+    report(cFollows === 0 && cFollowers.length === 0, 'privat profil: en annan kan inte läsa följarna');
+    const aFollowers = ((await a.client.rpc('followers_list')).data ?? []) as { user_id: string }[];
+    report(aFollowers.length === 1 && aFollowers[0].user_id === b.id, 'följare: ägaren ser sina följare');
+
+    // Ta bort följare: tyst, och åtkomsten försvinner.
+    const bNotesBefore = await count(`select count(*)::int as n from public.notifications where user_id = '${b.id}'`);
+    const removed = await rpc(a.client, 'remove_follower', { p_user: b.id });
+    const bNotesAfter = await count(`select count(*)::int as n from public.notifications where user_id = '${b.id}'`);
+    report(
+      removed === 'ok' && (await follows(b.id, a.id)) === 0 && !(await sees(b.client)) && bNotesAfter === bNotesBefore,
+      'ta bort följare: tyst, och samlingen syns inte längre',
+      String(removed),
+    );
+    const foreignRemove = await rpc(c.client, 'remove_follower', { p_user: b.id });
+    report(foreignRemove === 'invalid', 'ta bort följare: bara ägarens egna följare', String(foreignRemove));
+
+    // Privat → publik: förfrågningarna blir följningar, utan notiser.
+    await rpc(c.client, 'follow_person', { p_target: a.id });
+    await a.client.from('profiles').update({ is_public: true }).eq('id', a.id);
+    report(
+      (await follows(c.id, a.id)) === 1 &&
+        (await rpc(a.client, 'follow_requests_count')) === 0 &&
+        (await notes(c.id, 'follow_accepted', a.id)) === 0 &&
+        (await notes(a.id, 'follow_new', c.id)) === 0 &&
+        (await notes(a.id, 'follow_request', c.id)) === 0,
+      'privat → publik: väntande förfrågningar blir följningar utan notiser',
+    );
+    // Publik → privat: följningarna ligger kvar.
+    await a.client.from('profiles').update({ is_public: false }).eq('id', a.id);
+    report((await follows(c.id, a.id)) === 1 && (await sees(c.client)), 'publik → privat: de som följer behåller åtkomsten');
+
+    // Gäster följer och frågar inte.
+    const guest = await testGuest();
+    const guestFollow = await rpc(guest.client, 'follow_person', { p_target: a.id });
+    report(guestFollow === 'denied' && (await follows(guest.id, a.id)) === 0, 'gäst: kan inte följa eller be om att följa', String(guestFollow));
+  } finally {
+    for (const id of ids) await admin.auth.admin.deleteUser(id).catch(() => undefined);
+  }
+}
+
+/**
  * Profilbilder (brief 133): bara riktiga konton, bara i den egna mappen.
  * Innan migrationen avatars är körd finns ingen bucket; då syns det i utskriften
  * och kontrollen hoppas över (den räknas inte som godkänd).
@@ -891,6 +1054,8 @@ async function main() {
     await checkProfileTopInDb(admin);
     console.log('\nAnvändarnamn (brief 144a)');
     await checkHandleRulesInDb(admin);
+    console.log('\nFölja och följförfrågningar (brief 144b)');
+    await checkFollowRequestsInDb(admin);
 
     // --- Delade önskelistor (brief 136) ---------------------------------------------
     console.log('\nDelade önskelistor (brief 136)');

@@ -172,6 +172,8 @@ export type ProfileRow = {
   cover_url: string | null;
   /** Sociala kanaler (brief 143): tjänst → användarnamn. */
   social: unknown;
+  /** Riktig följarsiffra (profile_view, brief 144b). Saknas i listorna. */
+  followers?: number;
 };
 
 export const PROFILE_SELECT = 'id, slug, name, handle, bio, initial, avatar_url, cover_url, social';
@@ -382,7 +384,7 @@ export function toCollection(row: CollectionRow, personId: Map<string, string>):
     ? { kind: 'kroona' }
     : row.owner_org
       ? { kind: 'retailer', id: row.owner_org.slug }
-      : { kind: 'user', id: (row.owner_user_id && personId.get(row.owner_user_id)) || undefined };
+      : { kind: 'user', id: (row.owner_user_id && (personId.get(row.owner_user_id) ?? row.owner_user_id)) || undefined };
   const filter: Collection['filter'] =
     row.selection_mode === 'rule' && row.rule_brand
       ? { type: 'brand', value: row.rule_brand.name }
@@ -423,8 +425,8 @@ export function toPerson(row: ProfileRow): Person {
     ...(row.cover_url ? { coverUrl: row.cover_url } : {}),
     social: socialEntries(row.social),
     ...(row.slug ? { featured: true } : {}),
-    // DUMMY: riktiga siffror Fas 1
-    followers: PERSON_FOLLOWERS[row.slug ?? ''] ?? 0,
+    // Påhittade personer: DUMMY. Riktiga konton: antalet följningar (brief 144b).
+    followers: row.slug ? (PERSON_FOLLOWERS[row.slug] ?? 0) : (row.followers ?? 0),
   };
 }
 

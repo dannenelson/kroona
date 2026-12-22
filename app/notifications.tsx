@@ -4,7 +4,10 @@
 // Tidigare, med tomläge. När skärmen öppnas markeras allt som läst och pricken
 // på klockan försvinner. Tryck på en önskelistenotis öppnar listan, eller visar
 // "Listan finns inte längre". Ingen push.
-import { useEffect } from 'react';
+// Brief 144b: följnotiser (följer dig, vill följa dig, godkände din förfrågan)
+// med personens avatar; tryck öppnar profilen. En följförfrågan har Godkänn
+// och Neka direkt på raden.
+import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,6 +20,17 @@ import Reanimated from 'react-native-reanimated';
 import Icon from '../components/Icon';
 import { useSnackbar } from '../components/Snackbar';
 import { useSharedWishlists } from '../lib/db/wishlists';
+import { useFollowerActions } from '../lib/db/personFollows';
+import Avatar from '../components/Avatar';
+import Pill from '../components/Pill';
+
+/** Följförfrågan på raden (brief 144b). */
+const REQUEST_TEXT = {
+  approve: 'Godkänn',
+  decline: 'Neka',
+  approved: 'Godkänd',
+  failed: 'Det gick inte. Kontrollera uppkopplingen och försök igen.',
+};
 
 const GROUPS: { key: AppNotification['group']; title: string }[] = [
   { key: 'today', title: 'Idag' },
@@ -32,6 +46,24 @@ export default function NotificationsScreen() {
   const snackbar = useSnackbar();
   const { notifications, markAllRead, refresh } = useNotifications();
   const shared = useSharedWishlists();
+
+  // Följförfrågningar som besvarats här: Godkänd visas på raden, Neka tar bort den.
+  const { approve, decline } = useFollowerActions({ keepNotifications: true });
+  const [answered, setAnswered] = useState<Record<string, 'approved' | 'declined'>>({});
+  const answer = async (n: AppNotification, choice: 'approved' | 'declined') => {
+    if (!n.person) return;
+    setAnswered((a) => ({ ...a, [n.id]: choice }));
+    const ok = await (choice === 'approved' ? approve : decline)(n.person.userId);
+    if (!ok) {
+      setAnswered(({ [n.id]: _, ...rest }) => rest);
+      snackbar.show({ icon: 'error', text: REQUEST_TEXT.failed });
+    }
+  };
+  const visible = notifications.filter((n) => answered[n.id] !== 'declined');
+  const openPerson = (n: AppNotification) => {
+    if (!n.person) return;
+    router.push({ pathname: '/profile/[id]', params: { id: n.person.handle || n.person.userId } });
+  };
 
   useEffect(() => refresh(), [refresh]);
   useEffect(() => markAllRead(), [markAllRead]);
@@ -53,7 +85,7 @@ export default function NotificationsScreen() {
         contentContainerStyle={{ paddingTop: insets.top + TOP_BAR_HEIGHT, paddingBottom: insets.bottom + spacing.xxl }}
       >
         <ScreenHeader title="Notiser" />
-        {notifications.length === 0 ? (
+        {visible.length === 0 ? (
           <View style={styles.empty}>
             <Icon name="notification" color={colors.textTertiary} size={iconSize.lg * 2} />
             <Text style={styles.emptyTitle}>Inga notiser än</Text>
@@ -61,7 +93,7 @@ export default function NotificationsScreen() {
           </View>
         ) : (
           GROUPS.map(({ key, title }) => {
-            const items = notifications.filter((n) => n.group === key);
+            const items = visible.filter((n) => n.group === key);
             if (items.length === 0) return null;
             return (
               <View key={key} style={styles.group}>
@@ -72,15 +104,25 @@ export default function NotificationsScreen() {
                   <Pressable
                     key={n.id}
                     style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-                    disabled={!n.collectionId}
-                    onPress={() => void openList(n)}
-                    accessible
-                    accessibilityRole={n.collectionId ? 'button' : undefined}
+                    disabled={!n.collectionId && !n.person}
+                    onPress={() => (n.person ? openPerson(n) : void openList(n))}
+                    accessible={!n.followRequest}
+                    accessibilityRole={n.collectionId || n.person ? 'button' : undefined}
                     accessibilityLabel={`${n.title}. ${n.text}. ${n.time}`}
                   >
-                    <View style={styles.iconCircle}>
-                      <Icon name={n.icon} color={colors.textPrimary} size={iconSize.md} />
-                    </View>
+                    {n.person ? (
+                      <Avatar
+                        size={touchTarget}
+                        personId={n.person.userId}
+                        name={n.person.name}
+                        handle={n.person.handle}
+                        imageUrl={n.person.avatarUrl ?? undefined}
+                      />
+                    ) : (
+                      <View style={styles.iconCircle}>
+                        <Icon name={n.icon} color={colors.textPrimary} size={iconSize.md} />
+                      </View>
+                    )}
                     <View style={styles.texts}>
                       <View style={styles.titleRow}>
                         <Text style={styles.title} numberOfLines={2}>
@@ -92,6 +134,20 @@ export default function NotificationsScreen() {
                         <Text style={styles.text} numberOfLines={2}>
                           {n.text}
                         </Text>
+                      ) : null}
+                      {n.followRequest ? (
+                        answered[n.id] === 'approved' ? (
+                          <Text style={styles.answered}>{REQUEST_TEXT.approved}</Text>
+                        ) : (
+                          <View style={styles.requestButtons}>
+                            <Pill size="filter" selected onPress={() => void answer(n, 'approved')}>
+                              {REQUEST_TEXT.approve}
+                            </Pill>
+                            <Pill size="filter" onPress={() => void answer(n, 'declined')}>
+                              {REQUEST_TEXT.decline}
+                            </Pill>
+                          </View>
+                        )
                       ) : null}
                     </View>
                   </Pressable>
@@ -166,6 +222,17 @@ const useStyles = makeStyles((t) => ({
     gap: spacing.sm,
     paddingHorizontal: spacing.screenMargin,
     paddingTop: spacing.xxxl,
+  },
+  // Godkänn och Neka på en följförfrågan (brief 144b).
+  requestButtons: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    paddingTop: spacing.xs,
+  },
+  answered: {
+    ...typography.label,
+    color: t.colors.textSecondary,
+    paddingTop: spacing.xs,
   },
   emptyTitle: {
     ...typography.title2,

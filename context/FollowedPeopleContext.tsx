@@ -2,7 +2,9 @@
 // target_type 'person'), i samma fråga som övriga följningar. Inga förvalda.
 // Ändringar visas direkt och rullas tillbaka med snackbar om de inte sparas.
 import React, { createContext, useContext, useMemo } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { fetchFollows, setFollowed } from '../lib/db/userData';
+import { invalidateFollowData } from '../lib/db/personFollows';
 import { userKeys, useUserMutation, useUserQuery } from '../lib/db/userHooks';
 import { NO_FOLLOWS } from './FollowedCollectionsContext';
 
@@ -18,8 +20,13 @@ const FollowedPeopleContext = createContext<FollowedPeopleContextValue | null>(n
 
 export function FollowedPeopleProvider({ children }: { children: React.ReactNode }) {
   const { data, userId } = useUserQuery(userKeys.follows, fetchFollows, NO_FOLLOWS);
+  const queryClient = useQueryClient();
   const follow = useUserMutation(userKeys.follows, userId, NO_FOLLOWS, {
-    run: (uid, { id, followed }: { id: string; followed: boolean }) => setFollowed(uid, [id], followed),
+    // Profilsidan, personerna och samlingarna beror på följningen (brief 144b).
+    run: async (uid, { id, followed }: { id: string; followed: boolean }) => {
+      await setFollowed(uid, [id], followed);
+      invalidateFollowData(queryClient);
+    },
     apply: (f, { id, followed }) => ({
       ...f,
       people: followed ? [...f.people.filter((p) => p !== id), id] : f.people.filter((p) => p !== id),

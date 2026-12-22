@@ -307,7 +307,11 @@ export async function fetchFollows(userId: string): Promise<Follows> {
   const keys: string[] = [];
   const people: string[] = [];
   for (const r of must(rows) as { target_type: FollowTargetType; target_id: string }[]) {
-    const key = index.byTarget.get(targetKey({ type: r.target_type, id: r.target_id }));
+    // Riktiga användare följs med sitt id (brief 144a); en följning finns bara
+    // om man får se profilen, även när indexet byggdes före följningen (144b).
+    const key =
+      index.byTarget.get(targetKey({ type: r.target_type, id: r.target_id })) ??
+      (r.target_type === 'person' ? r.target_id : undefined);
     if (!key) continue; // Målet finns inte längre eller är inte publikt.
     (r.target_type === 'person' ? people : keys).push(key);
   }
@@ -327,15 +331,22 @@ export async function setFollowed(userId: string, keys: readonly string[], follo
     return [{ type: 'person', id: k }];
   });
   if (!targets.length) return;
+  // Personer via funktionerna (brief 144b): notisen till ägaren, och en privat
+  // profil ger en förfrågan i stället för en följning.
+  for (const t of targets.filter((x) => x.type === 'person')) {
+    must(await supabase.rpc(followed ? 'follow_person' : 'unfollow_person', { p_target: t.id }));
+  }
+  const others = targets.filter((x) => x.type !== 'person');
+  if (!others.length) return;
   if (followed) {
     must(
       await supabase.from('follows').upsert(
-        targets.map((t) => ({ user_id: userId, target_type: t.type, target_id: t.id })),
+        others.map((t) => ({ user_id: userId, target_type: t.type, target_id: t.id })),
         { onConflict: 'user_id,target_type,target_id', ignoreDuplicates: true },
       ),
     );
   } else {
-    for (const t of targets) {
+    for (const t of others) {
       must(
         await supabase.from('follows').delete().eq('user_id', userId).eq('target_type', t.type).eq('target_id', t.id),
       );

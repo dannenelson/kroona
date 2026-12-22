@@ -14,6 +14,13 @@ export type AppNotification = {
   collectionId?: string;
   /** Listan är borttagen (tryck visar "Listan finns inte längre"). */
   listDeleted?: boolean;
+  /**
+   * Notis om en följning (brief 144b): den andra personen. Raden visar
+   * personens avatar, och tryck öppnar personens profil.
+   */
+  person?: { userId: string; name: string; handle: string | null; avatarUrl: string | null };
+  /** Följförfrågan: raden har Godkänn och Neka. */
+  followRequest?: boolean;
 };
 
 export const NOTIFICATIONS: readonly AppNotification[] = [

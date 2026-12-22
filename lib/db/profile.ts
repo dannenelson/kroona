@@ -2,6 +2,7 @@
 // handle fylls av databasen när kontot blir riktigt; handle bekräftas av
 // användaren första gången något görs publikt (då blir profilen publik).
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { invalidateFollowData } from './personFollows';
 import { supabase } from '../supabase';
 import { useSession } from '../session';
 import { userKeys } from './userHooks';
@@ -139,7 +140,11 @@ export function useProfileActions() {
   const setPublic = async (isPublic: boolean): Promise<boolean> => {
     if (!userId) return false;
     const { error } = await supabase.from('profiles').update({ is_public: isPublic }).eq('id', userId);
-    if (!error) await refresh();
+    if (!error) {
+      await refresh();
+      // Privat → publik gör väntande förfrågningar till följningar (brief 144b).
+      invalidateFollowData(queryClient);
+    }
     return !error;
   };
 

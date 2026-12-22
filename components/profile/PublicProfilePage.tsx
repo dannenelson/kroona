@@ -2,6 +2,8 @@
 // Brief 142: sidan Integritet på Inställningars indexsida (rubriken Integritet,
 // raden heter fortfarande Publik profil).
 // Växeln visas direkt och återställs om ändringen inte sparades.
+// Brief 144b: under växeln raderna Följförfrågningar (antal väntande, bara när
+// profilen är privat eller det finns väntande) och Följare (antal).
 import { useState } from 'react';
 import { View } from 'react-native';
 import { makeStyles, spacing } from '../../theme';
@@ -10,6 +12,10 @@ import { useSnackbar } from '../Snackbar';
 import Toggle from '../Toggle';
 import { GroupedRow, GroupedSection } from '../GroupedList';
 import PanelPage from './PanelPage';
+import { usePanel } from './panelContext';
+import { useFollowers, useFollowRequests } from '../../lib/db/personFollows';
+import { FOLLOW_REQUESTS_TEXT } from './FollowRequestsPage';
+import { FOLLOWERS_TEXT } from './FollowersPage';
 
 /** Texterna; går att byta här. */
 export const PUBLIC_PROFILE_TEXT = {
@@ -20,7 +26,7 @@ export const PUBLIC_PROFILE_TEXT = {
   on: 'På',
   off: 'Av',
   publicHint: 'Andra kan se ditt namn, ditt användarnamn och dina publika samlingar.',
-  privateHint: 'Bara du ser dina samlingar, även de som är märkta Publik.',
+  privateHint: 'Bara du och dina följare ser dina samlingar märkta Publik. Andra ser namn, bild och bio och kan be om att följa dig.',
   nowPublic: 'Din profil är publik',
   nowPrivate: 'Din profil är privat',
   failed: 'Det gick inte att ändra. Kontrollera uppkopplingen och försök igen.',
@@ -33,6 +39,9 @@ export default function PublicProfilePage() {
   const { setPublic } = useProfileActions();
   const [draft, setDraft] = useState<boolean | null>(null);
   const isPublic = draft ?? profile?.isPublic ?? false;
+  const panel = usePanel();
+  const { requests } = useFollowRequests();
+  const { followers } = useFollowers();
 
   const toggle = async (on: boolean) => {
     setDraft(on);
@@ -54,6 +63,20 @@ export default function PublicProfilePage() {
             trailing={<Toggle accessibilityLabel={PUBLIC_PROFILE_TEXT.title} value={isPublic} onValueChange={toggle} />}
           />
         </GroupedSection>
+        <GroupedSection>
+          {!isPublic || requests.length > 0 ? (
+            <GroupedRow
+              label={FOLLOW_REQUESTS_TEXT.title}
+              value={String(requests.length)}
+              onPress={() => panel.push('followRequests')}
+            />
+          ) : null}
+          <GroupedRow
+            label={FOLLOWERS_TEXT.title}
+            value={String(followers.length)}
+            onPress={() => panel.push('followers')}
+          />
+        </GroupedSection>
       </View>
     </PanelPage>
   );
@@ -62,5 +85,6 @@ export default function PublicProfilePage() {
 const useStyles = makeStyles(() => ({
   content: {
     paddingTop: spacing.lg,
+    gap: spacing.lg,
   },
 }));

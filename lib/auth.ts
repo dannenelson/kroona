@@ -106,7 +106,12 @@ async function finish(switchedAccount: boolean): Promise<void> {
     queryClient.removeQueries({ queryKey: ['importLocal'] });
   }
   await queryClient.invalidateQueries({ queryKey: ['user'] });
+  // Vilka profiler och samlingar som syns beror på vem man följer (brief 144b).
+  for (const key of VIEWER_KEYS) void queryClient.invalidateQueries({ queryKey: key });
 }
+
+/** Frågor vars svar beror på tittaren (RLS och följningar, brief 144b), utöver ['user']. */
+const VIEWER_KEYS = [['people'], ['collections'], ['profileView'], ['ownerProfile']] as const;
 
 // ---------------------------------------------------------------------------
 // Apple
@@ -227,6 +232,7 @@ async function startOverAsGuest(): Promise<void> {
   await resetLocalData();
   queryClient.removeQueries({ queryKey: ['user'] });
   queryClient.removeQueries({ queryKey: ['importLocal'] });
+  for (const key of VIEWER_KEYS) queryClient.removeQueries({ queryKey: key });
   await getAccessToken();
 }
 

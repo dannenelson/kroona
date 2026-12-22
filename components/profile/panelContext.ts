@@ -13,6 +13,8 @@ export type PanelPageName =
   | 'name'
   | 'handle'
   | 'publicProfile'
+  | 'followRequests'
+  | 'followers'
   | 'deleteAccount'
   | 'help';
 

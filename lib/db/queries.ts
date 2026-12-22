@@ -206,11 +206,12 @@ export async function fetchRetailers(): Promise<Retailer[]> {
 
 export async function fetchPeople(): Promise<Person[]> {
   const rows = must(
-    // Alla publika profiler, påhittade och riktiga (brief 144a). Hems hyllor
-    // visar bara de påhittade (Person.featured).
-    await supabase.from('profiles').select(PROFILE_SELECT).eq('is_public', true).order('created_at'),
+    // Profilerna man får se (RLS): publika, den egna och privata man följer
+    // (brief 144a, 144b). Hems hyllor visar bara de påhittade (Person.featured).
+    // Gäster utan användarnamn kommer inte med.
+    await supabase.from('profiles').select(PROFILE_SELECT).order('created_at'),
   ) as ProfileRow[];
-  return rows.map(toPerson);
+  return rows.filter((r) => r.handle || r.slug).map(toPerson);
 }
 
 /** Samlingarna i tre grupper som i dag, i redaktionell ordning (position). */
@@ -229,18 +230,15 @@ export type CollectionSets = {
 export async function fetchCollections(): Promise<CollectionSets> {
   const [rows, people] = await Promise.all([
     supabase.from('collections').select(COLLECTION_SELECT).eq('visibility', 'public').order('position'),
-    supabase.from('profiles').select('id, slug').eq('is_public', true),
+    supabase.from('profiles').select('id, slug').not('slug', 'is', null),
   ]);
-  // Person.id för varje publik profil: slug för de påhittade, annars
-  // användarens id (som toPerson). Användares samlingar visas bara när ägaren
-  // har en publik profil; anonyma konton (brief 88) kan göra en samling
-  // publik men har aldrig en publik profil.
-  const profiles = must(people) as { id: string; slug: string | null }[];
-  const personId = new Map(profiles.map((p) => [p.id, p.slug ?? p.id] as const));
-  const featured = new Set(profiles.flatMap((p) => (p.slug ? [p.slug] : [])));
-  const all = (must(rows) as unknown as CollectionRow[])
-    .filter((r) => !r.owner_user_id || personId.has(r.owner_user_id))
-    .map((r) => toCollection(r, personId));
+  // Person.id för ägaren: slug för de påhittade, annars användarens id (som
+  // toPerson). Vilka användares samlingar som syns avgör RLS (brief 144b):
+  // ägarens profil är publik, tittaren följer ägaren, eller det är ens egen.
+  const profiles = must(people) as { id: string; slug: string }[];
+  const personId = new Map(profiles.map((p) => [p.id, p.slug] as const));
+  const featured = new Set(profiles.map((p) => p.slug));
+  const all = (must(rows) as unknown as CollectionRow[]).map((r) => toCollection(r, personId));
   const collections = all.filter((c) => c.curator.kind === 'kroona' || (c.curator.kind === 'retailer' && c.filter.type !== 'products'));
   const retailerCollections = all.filter((c) => c.curator.kind === 'retailer' && c.filter.type === 'products');
   const allPeopleCollections = all.filter((c) => c.curator.kind === 'user');

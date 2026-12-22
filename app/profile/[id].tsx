@@ -17,8 +17,14 @@
 // (radbrytningar visas, inga länkar) och raden med sociala kanaler. Med
 // omslagsbild ligger ProfileHero (cover, parallax, toning) ovanför, och
 // avataren överlappar coverns nederkant med en ring i bakgrundsfärgen.
+//
+// Följa (brief 144b, wireframes §4): profilen läses med profile_view, så att
+// toppen syns även för en privat profil. Knappen: Följ/Följer (publik), Be om
+// att följa/Förfrågan skickad (privat, inte följd). En privat profil man inte
+// följer visar raden "Profilen är privat …" i stället för samlingarna.
 import { useEffect, useState } from 'react';
-import { Linking, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { useQueryClient } from '@tanstack/react-query';
+import { Alert, Linking, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { REQUIRE_ACCOUNT_TEXT, useRequireAccount } from '../../components/auth/useRequireAccount';
 import Reanimated, {
   Extrapolation,
@@ -50,7 +56,14 @@ import ProductImage from '../../components/ProductImage';
 import { brandIconRegistry } from '../../components/brandIconRegistry';
 import { SOCIAL_INFO, socialEntries } from '../../lib/social';
 import { getPersonCollections } from '../../lib/collections';
-import { useCollections, usePeople } from '../../lib/db/hooks';
+import { useCollections } from '../../lib/db/hooks';
+import {
+  followPerson as followPersonRpc,
+  invalidateFollowData,
+  useProfileView,
+  withdrawFollowRequest,
+} from '../../lib/db/personFollows';
+import { useSnackbar } from '../../components/Snackbar';
 import { useCollectionSummaries } from '../../lib/db/home';
 import { LoadError } from '../../components/LoadState';
 import { useFollowedPeople } from '../../context/FollowedPeopleContext';
@@ -75,7 +88,21 @@ import type { Person } from '../../types/catalog';
 /** Texterna på den egna profilen (brief 141). */
 const OWN_TEXT = {
   edit: 'Redigera profil',
-  private: 'Din profil är privat. Bara du ser det här.',
+  private: 'Din profil är privat. Bara du och dina följare ser samlingarna.',
+};
+
+/** Följa (brief 144b, wireframes §4). */
+const FOLLOW_TEXT = {
+  follow: 'Följ',
+  following: 'Följer',
+  ask: 'Be om att följa',
+  requested: 'Förfrågan skickad',
+  privateNotice: 'Profilen är privat. Be om att följa för att se samlingarna.',
+  unfollowTitle: (name: string) => `Sluta följa ${name}?`,
+  unfollowPrivate: 'Profilen är privat. Du behöver be om att följa igen.',
+  unfollow: 'Sluta följa',
+  cancel: 'Avbryt',
+  failed: 'Det gick inte. Kontrollera uppkopplingen och försök igen.',
 };
 
 const formatCount = (n: number) => n.toLocaleString('sv-SE');
@@ -89,7 +116,6 @@ export default function ProfileScreen() {
   const { isFollowingPerson, toggleFollowPerson, followPerson } = useFollowedPeople();
   // Följa en person kräver ett riktigt konto (brief 91); sluta följa är fritt.
   const requireAccount = useRequireAccount();
-  const peopleQuery = usePeople();
   const collectionsQuery = useCollections();
   // Samlingskortens antal från databasen (collection_summaries, brief 96).
   const summaries = useCollectionSummaries().data;
@@ -99,16 +125,22 @@ export default function ProfileScreen() {
   // Adressen är användarnamnet (brief 144a); de påhittade personernas gamla
   // slug (/profile/maja) leder också rätt. När personen hittats fästs sidan
   // vid användarens id, så att ett byte av användarnamn inte bryter den.
+  // Profilen läses med profile_view (brief 144b): toppen även för en privat
+  // profil, och tittarens läge (följer, har frågat, får se samlingarna).
   const target = (id ?? '').toLowerCase();
   const [pinnedUserId, setPinnedUserId] = useState<string | null>(null);
-  const people = peopleQuery.data;
-  const found =
-    people?.find((p) => (pinnedUserId ? p.userId === pinnedUserId : p.handle === target)) ??
-    (pinnedUserId ? undefined : people?.find((p) => p.id === target));
   // Det egna användarnamnet visar den egna profilen, även när den är privat.
   const ownByHandle = !!ownProfile?.handle && target === ownProfile.handle;
-  const own =
-    id === OWN_PROFILE_ID || (!!userId && (ownByHandle || pinnedUserId === userId || found?.userId === userId));
+  const ownRoute = id === OWN_PROFILE_ID || ownByHandle;
+  const viewQuery = useProfileView(ownRoute ? userId : (pinnedUserId ?? id ?? null));
+  const view = viewQuery.data ?? null;
+  const found = view?.person;
+  const own = ownRoute || (!!userId && (pinnedUserId === userId || found?.userId === userId));
+  const [requestedDraft, setRequestedDraft] = useState<boolean | null>(null);
+  // Det nya läget från databasen ersätter det visade direkt.
+  useEffect(() => setRequestedDraft(null), [view?.requested]);
+  const queryClient = useQueryClient();
+  const snackbar = useSnackbar();
   useEffect(() => {
     if (pinnedUserId) return;
     const user = found?.userId ?? (ownByHandle ? userId : null);
@@ -130,8 +162,8 @@ export default function ProfileScreen() {
           ...(ownProfile.avatarUrl ? { avatarUrl: ownProfile.avatarUrl } : {}),
           ...(ownProfile.coverUrl ? { coverUrl: ownProfile.coverUrl } : {}),
           social: socialEntries(ownProfile.social),
-          // DUMMY som för övriga personer (riktiga siffror Fas 1).
-          followers: 0,
+          // Riktig följarsiffra (brief 144b).
+          followers: view?.person.followers ?? 0,
         }
       : undefined;
   const ownCollections = ownPublic.map((c) => ({
@@ -142,9 +174,12 @@ export default function ProfileScreen() {
     count: c.productIds.length,
   }));
   const person = own ? ownPerson : found;
+  // Samlingarna: ägaren, publik profil eller följare (RLS avgör vad som kommer med).
+  const following = !own && !!person && isFollowingPerson(person.id);
+  const canSee = own || !!view?.canSee || following;
   const collections = own
     ? ownCollections
-    : person && collectionsQuery.data
+    : person && canSee && collectionsQuery.data
       ? getPersonCollections(person.id, collectionsQuery.data.allPeopleCollections).map((c) => ({
           id: c.id,
           name: c.name,
@@ -181,18 +216,18 @@ export default function ProfileScreen() {
   const back = () => router.back();
 
   // Laddar: bara toppen (sidan är kort och tonar in). Fel: text och Försök igen.
-  if (own ? !ownPerson : peopleQuery.isLoading) {
+  if (own ? !ownPerson : viewQuery.isPending) {
     return (
       <View style={[styles.container, { paddingTop: insets.top }]}>
         <TopBar tone="plain" left={{ name: 'back-arrow', accessibilityLabel: 'Tillbaka', onPress: back }} />
       </View>
     );
   }
-  if (!own && peopleQuery.isError) {
+  if (!own && viewQuery.isError) {
     return (
       <View style={[styles.container, { paddingTop: insets.top }]}>
         <TopBar tone="plain" left={{ name: 'back-arrow', accessibilityLabel: 'Tillbaka', onPress: back }} />
-        <LoadError onRetry={() => peopleQuery.refetch()} />
+        <LoadError onRetry={() => viewQuery.refetch()} />
       </View>
     );
   }
@@ -206,9 +241,45 @@ export default function ProfileScreen() {
     );
   }
 
-  const following = isFollowingPerson(person.id);
   const hasCover = !!person.coverUrl;
   const isPrivate = own && ownProfile && !ownProfile.isPublic;
+  // Andras privata profil (brief 144b): Be om att följa / Förfrågan skickad.
+  const privateOther = !own && !!view && !view.isPublic;
+  const requested = !following && (requestedDraft ?? view?.requested ?? false);
+  const collectionCount = canSee ? collections.length : (view?.collectionCount ?? 0);
+
+  const ask = () =>
+    requireAccount(REQUIRE_ACCOUNT_TEXT.person, async () => {
+      setRequestedDraft(true);
+      try {
+        const status = await followPersonRpc(person.userId ?? '');
+        if (status !== 'requested' && status !== 'ok' && status !== 'already') throw new Error(status);
+      } catch {
+        setRequestedDraft(null);
+        snackbar.show({ icon: 'error', text: FOLLOW_TEXT.failed });
+      } finally {
+        invalidateFollowData(queryClient);
+      }
+    });
+  const withdraw = async () => {
+    setRequestedDraft(false);
+    try {
+      await withdrawFollowRequest(person.userId ?? '');
+    } catch {
+      setRequestedDraft(null);
+      snackbar.show({ icon: 'error', text: FOLLOW_TEXT.failed });
+    } finally {
+      invalidateFollowData(queryClient);
+    }
+  };
+  // Sluta följa en privat profil: man måste be om att följa igen.
+  const unfollow = () => {
+    if (!privateOther) return toggleFollowPerson(person.id);
+    Alert.alert(FOLLOW_TEXT.unfollowTitle(person.handle ? `@${person.handle}` : person.name), FOLLOW_TEXT.unfollowPrivate, [
+      { text: FOLLOW_TEXT.cancel, style: 'cancel' },
+      { text: FOLLOW_TEXT.unfollow, style: 'destructive', onPress: () => toggleFollowPerson(person.id) },
+    ]);
+  };
 
   // Avataren är målet för zoomen från raden/kortet, med eller utan omslagsbild.
   const avatar = (
@@ -230,12 +301,24 @@ export default function ProfileScreen() {
   ) : (
     <Pill
       variant="filled"
-      selected={following}
+      selected={following || requested}
       onPress={() =>
-        following ? toggleFollowPerson(person.id) : requireAccount(REQUIRE_ACCOUNT_TEXT.person, () => followPerson(person.id))
+        following
+          ? unfollow()
+          : privateOther
+            ? requested
+              ? void withdraw()
+              : ask()
+            : requireAccount(REQUIRE_ACCOUNT_TEXT.person, () => followPerson(person.id))
       }
     >
-      {following ? 'Följer' : 'Följ'}
+      {following
+        ? FOLLOW_TEXT.following
+        : privateOther
+          ? requested
+            ? FOLLOW_TEXT.requested
+            : FOLLOW_TEXT.ask
+          : FOLLOW_TEXT.follow}
     </Pill>
   );
   const texts = (
@@ -244,7 +327,7 @@ export default function ProfileScreen() {
       {isPrivate ? <Text style={styles.private}>{OWN_TEXT.private}</Text> : null}
       {person.handle ? <Text style={styles.handle}>@{person.handle}</Text> : null}
       <Text style={styles.meta}>
-        {formatCount(person.followers)} följare · {collections.length} {collections.length === 1 ? 'samling' : 'samlingar'}
+        {formatCount(person.followers)} följare · {collectionCount} {collectionCount === 1 ? 'samling' : 'samlingar'}
       </Text>
       {person.bio ? <Text style={styles.bio}>{person.bio}</Text> : null}
       <SocialRow entries={person.social ?? []} />
@@ -280,6 +363,11 @@ export default function ProfileScreen() {
           <Reanimated.View style={[styles.topText, revealStyle]}>{texts}</Reanimated.View>
         </View>
 
+        {!canSee ? (
+          <Reanimated.View style={revealStyle}>
+            <Text style={styles.privateNotice}>{FOLLOW_TEXT.privateNotice}</Text>
+          </Reanimated.View>
+        ) : null}
         {collections.length > 0 && (
           <Reanimated.View style={revealStyle}>
             <SectionTitle title="Samlingar" style={styles.sectionTitle} />
@@ -357,6 +445,13 @@ const useStyles = makeStyles((t) => ({
   },
   empty: {
     gap: spacing.lg,
+  },
+  // Andras privata profil (brief 144b): raden i stället för hyllan.
+  privateNotice: {
+    ...typography.body,
+    color: t.colors.textSecondary,
+    paddingHorizontal: spacing.screenMargin,
+    paddingTop: spacing.xl,
   },
   emptyText: {
     ...typography.body,

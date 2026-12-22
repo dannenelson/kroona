@@ -346,3 +346,9 @@ export const wishlist = {
   quantityMax: 10,
   noteMax: 140,
 } as const;
+
+/** Siffra för väntande (CountDot, brief 144b): röd cirkel 18 som växer till pill vid två siffror. */
+export const countDot = {
+  size: 18,
+  padding: 5,
+} as const;

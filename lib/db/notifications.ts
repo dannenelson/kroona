@@ -7,6 +7,11 @@ import { useUserDataUserId, userKeys } from './userHooks';
 import type { AppNotification } from '../../data/notifications';
 
 type Payload = {
+  /** Följnotiser (brief 144b): den andra personen. */
+  user_id?: string;
+  name?: string;
+  handle?: string | null;
+  avatar_url?: string | null;
   owner_name?: string;
   collection_id?: string;
   list_name?: string;
@@ -17,7 +22,14 @@ type Payload = {
 
 type Row = {
   id: string;
-  type: 'wishlist_item_removed' | 'wishlist_quantity_reduced' | 'wishlist_size_changed' | 'wishlist_deleted';
+  type:
+    | 'wishlist_item_removed'
+    | 'wishlist_quantity_reduced'
+    | 'wishlist_size_changed'
+    | 'wishlist_deleted'
+    | 'follow_new'
+    | 'follow_request'
+    | 'follow_accepted';
   payload: Payload;
   created_at: string;
   read_at: string | null;
@@ -36,6 +48,13 @@ export function notificationText(type: Row['type'], p: Payload): string {
       return `${owner} ändrade antalet på ${product}. ${p.removed ?? 1} av dina reservationer togs bort.`;
     case 'wishlist_deleted':
       return `${owner} tog bort önskelistan ${p.list_name ?? ''}.`.replace(' .', '.');
+    // Brief 144b, wireframes §4.
+    case 'follow_new':
+      return `${p.name || 'Någon'} följer dig`;
+    case 'follow_request':
+      return `${p.name || 'Någon'} vill följa dig`;
+    case 'follow_accepted':
+      return `${p.name || 'Någon'} godkände din förfrågan`;
   }
 }
 
@@ -64,16 +83,30 @@ async function fetchNotifications(): Promise<DbNotification[]> {
       .order('created_at', { ascending: false })
       .limit(100),
   ) as Row[];
-  return rows.map((r) => ({
-    id: r.id,
-    icon: 'gift',
-    title: notificationText(r.type, r.payload),
-    text: r.payload.list_name ?? '',
-    ...notificationTime(r.created_at),
-    collectionId: r.payload.collection_id,
-    listDeleted: r.type === 'wishlist_deleted',
-    unread: !r.read_at,
-  }));
+  return rows.map((r) => {
+    const follow = r.type.startsWith('follow_') && !!r.payload.user_id;
+    return {
+      id: r.id,
+      icon: follow ? 'user-add' : 'gift',
+      title: notificationText(r.type, r.payload),
+      text: follow ? (r.payload.handle ? `@${r.payload.handle}` : '') : (r.payload.list_name ?? ''),
+      ...notificationTime(r.created_at),
+      collectionId: r.payload.collection_id,
+      listDeleted: r.type === 'wishlist_deleted',
+      ...(follow
+        ? {
+            person: {
+              userId: r.payload.user_id!,
+              name: r.payload.name ?? '',
+              handle: r.payload.handle ?? null,
+              avatarUrl: r.payload.avatar_url ?? null,
+            },
+            followRequest: r.type === 'follow_request',
+          }
+        : {}),
+      unread: !r.read_at,
+    };
+  });
 }
 
 function must<T>(result: { data: T; error: { message: string } | null }): T {
