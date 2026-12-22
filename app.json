@@ -7,15 +7,23 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
-    "backgroundColor": "#15171B",
     "ios": {
-      "supportsTablet": true,
+      "supportsTablet": false,
       "icon": "./assets/app.icon",
       "infoPlist": {
         "CFBundleDevelopmentRegion": "sv",
         "CFBundleLocalizations": [
+          "sv",
           "sv"
         ]
+      },
+      "bundleIdentifier": "com.kroona.app",
+      "usesAppleSignIn": true,
+      "associatedDomains": [
+        "applinks:kroona.com"
+      ],
+      "config": {
+        "usesNonExemptEncryption": false
       }
     },
     "android": {
@@ -23,7 +31,25 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#15171B"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.kroona.app",
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "kroona.com",
+              "pathPrefix": "/o/"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        }
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -35,9 +61,14 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/splash-icon.png",
+          "image": "./assets/splash-logo-light.png",
+          "imageWidth": 160,
           "resizeMode": "contain",
-          "backgroundColor": "#15171B"
+          "backgroundColor": "#F5F6F8",
+          "dark": {
+            "image": "./assets/splash-logo-dark.png",
+            "backgroundColor": "#15171B"
+          }
         }
       ],
       "expo-image",
@@ -49,7 +80,21 @@
           "microphonePermission": false
         }
       ],
-      "expo-web-browser"
-    ]
+      "expo-web-browser",
+      "expo-apple-authentication",
+      "expo-notifications"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "38533201-74d5-4f25-90f5-d6c37566d140"
+      }
+    },
+    "owner": "dannenelson",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/38533201-74d5-4f25-90f5-d6c37566d140"
+    }
   }
 }

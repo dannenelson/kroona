@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ThemeProvider as NavigationThemeProvider, DarkTheme, DefaultTheme } from 'expo-router';
 import { BlankStack } from 'react-native-screen-transitions/expo-router';
 import {
@@ -15,14 +15,15 @@ import {
 import { installReduceMotionSync } from '../lib/lightboxStore';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
+import * as SplashScreen from 'expo-splash-screen';
 import {
   GoogleSansFlex_400Regular,
   GoogleSansFlex_500Medium,
   GoogleSansFlex_600SemiBold,
 } from '@expo-google-fonts/google-sans-flex';
-import { View, ActivityIndicator, StyleSheet } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { ThemeProvider, useTheme } from '../theme';
+import { ThemeProvider, useTheme, motion } from '../theme';
 import { NotificationsProvider } from '../context/NotificationsContext';
 import { ArchiveProvider } from '../context/ArchiveContext';
 import { SavedProductsProvider } from '../context/SavedProductsContext';
@@ -42,8 +43,16 @@ import ProfilePanelHost from '../components/profile/ProfilePanel';
 import GuidelinesGate from '../components/auth/GuidelinesGate';
 import { AnchoredMenuProvider } from '../components/AnchoredMenu';
 
+// Startbilden (brief 146) ligger kvar tills typsnitten och temavalet är
+// inlästa och första vyn är ritad, och tonas sedan bort.
+SplashScreen.preventAutoHideAsync().catch(() => undefined);
+SplashScreen.setOptions({ fade: true, duration: motion.duration.base });
+
+/** Startar appen ändå om typsnitten inte är inlästa efter så här lång tid (systemtypsnittet används då). */
+const FONT_TIMEOUT_MS = 4000;
+
 export default function RootLayout() {
-  const [fontsLoaded] = useFonts({
+  const [fontsReady, fontError] = useFonts({
     GoogleSansFlex_400Regular,
     GoogleSansFlex_500Medium,
     GoogleSansFlex_600SemiBold,
@@ -53,31 +62,39 @@ export default function RootLayout() {
     // GestureHandlerRootView krävs av react-native-gesture-handler (långt tryck-menyn).
     <GestureHandlerRootView style={StyleSheet.absoluteFill}>
       {/* Tema (brief 64): Ljust / Mörkt / System väljs i Inställningar och sparas lokalt. */}
-      <ThemeProvider defaultPreference="dark">
+      {/* Förvalt System (brief 146): startbilden följer alltid telefonens läge, så ett annat förval blinkar. */}
+      <ThemeProvider defaultPreference="system">
         <SystemAppearance />
-        <ThemeGate fontsLoaded={fontsLoaded} />
+        <ThemeGate fontsLoaded={fontsReady || !!fontError} />
       </ThemeProvider>
     </GestureHandlerRootView>
   );
 }
 
-/** Väntar på typsnitten och det sparade temavalet, så att fel tema inte blinkar vid start. */
+/**
+ * Väntar på typsnitten och det sparade temavalet, så att fel tema inte blinkar
+ * vid start. Startbilden täcker väntan. Går typsnitten inte att läsa in (fel
+ * eller tidsgränsen) startar appen ändå med systemtypsnittet.
+ */
 function ThemeGate({ fontsLoaded }: { fontsLoaded: boolean }) {
   const { ready } = useTheme();
-  return fontsLoaded && ready ? <AppShell /> : <FontLoading />;
+  const [timedOut, setTimedOut] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setTimedOut(true), FONT_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  return (fontsLoaded || timedOut) && ready ? <AppShell /> : <Waiting />;
 }
 
-function FontLoading() {
+/** Bakom startbilden medan typsnitt och temaval läses in: bara bakgrunden. */
+function Waiting() {
   const { colors } = useTheme();
-  return (
-    <View style={{ flex: 1, backgroundColor: colors.bg, justifyContent: 'center', alignItems: 'center' }}>
-      <ActivityIndicator color={colors.textSecondary} />
-    </View>
-  );
+  return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
 }
 
 function AppShell() {
   const { scheme, colors } = useTheme();
+  const hideSplash = useCallback(() => SplashScreen.hide(), []);
   // Tröskel för distansbaserad stängning av Produktdetalj (patchat bibliotek).
   useEffect(() => installDismissThresholds(), []);
   useEffect(() => installReduceMotionSync(), []);
@@ -92,7 +109,8 @@ function AppShell() {
   }, [scheme, colors.bg]);
   return (
     <NavigationThemeProvider value={navigationTheme}>
-    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    {/* Startbilden tonas bort när första vyn är ritad (brief 146). */}
+    <View style={{ flex: 1, backgroundColor: colors.bg }} onLayout={hideSplash}>
     {/* Katalogdata från Supabase (brief 87): cache och hämtning för alla skärmar. */}
     <QueryClientProvider client={queryClient}>
     <SavedProductsProvider>

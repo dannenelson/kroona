@@ -42,10 +42,10 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
  * Tema (brief 64): valet Ljust / Mörkt / System sparas lokalt (AsyncStorage) och
  * gäller direkt i hela appen. System följer enhetens läge (`useColorScheme`,
  * kräver `userInterfaceStyle: "automatic"` i app.json). Standard innan något
- * valts: `defaultPreference` (mörkt, som tidigare).
+ * valts: `defaultPreference` (System sedan brief 146; tidigare mörkt).
  */
 export function ThemeProvider({
-  defaultPreference = 'dark',
+  defaultPreference = 'system',
   children,
 }: {
   defaultPreference?: ThemePreference;

@@ -15,8 +15,9 @@ Kroona är en svensk e-handelsupptäcktsapp (mode + heminredning). Vi bygger **F
 - `docs/designsystem.md` — komponentkatalog (korttaxonomi, SectionHeader, TopBar, FilterPills). Dess färg-, typsnitts- och spacingavsnitt är ersatta av `design.md`.
 
 ## Tech-stack
-- React Native + Expo (SDK 58), Expo Router, TypeScript. Node 24 (`.nvmrc`, kör `nvm use` först). Test via Expo Go (`npx expo start`).
-- Expo-paket: `npx expo install <paket>`. Övrigt: `npm install <paket> --legacy-peer-deps`.
+- React Native + Expo (SDK 58), Expo Router, TypeScript. Node 24 (`.nvmrc`, kör `nvm use` först). Test i utvecklingsversionen (`expo-dev-client`, `npm start`) när den är installerad på telefonen; Expo Go med `npm run start:go` så länge den behövs (brief 146).
+- Expo-paket: `npx expo install <paket>`. Övrigt: `npm install <paket>`. `npm ci` ska gå igenom utan flaggor (EAS kör det).
+- **Bygge och OTA (brief 146):** EAS-projekt `@dannenelson/kroona`, profilerna `development` och `production` i `eas.json`, `runtimeVersion` med policyn `appVersion`. **Höj `version` i `app.json` varje gång ett paket med inbyggd kod eller inbyggda inställningar (plugin, `app.json`) ändras.** Annars kan en OTA nå ett bygge som saknar koden, och appen kan krascha. Starta inga byggen, skicka inget till Apple och publicera ingen OTA utan Daniel.
 - Använd skills för Expo, React Native och Supabase när de finns installerade.
 
 ## Regler för kod
