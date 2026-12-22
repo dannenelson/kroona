@@ -71,6 +71,8 @@ function productIds(): Promise<Map<string, string>> {
   return productIndex;
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 type FollowIndex = { byKey: Map<string, Target>; byTarget: Map<string, string> };
 let followIndex: Promise<FollowIndex> | null = null;
 
@@ -84,7 +86,8 @@ function followTargets(): Promise<FollowIndex> {
       supabase.from('areas').select('id, slug'),
       supabase.from('organizations').select('id, slug, profile_type'),
       supabase.from('brands').select('id, slug, owner_organization_id'),
-      supabase.from('profiles').select('id, slug').not('slug', 'is', null),
+      // Påhittade personer följs med sin slug, riktiga användare med sitt id (brief 144a).
+      supabase.from('profiles').select('id, slug'),
     ]);
     const byKey = new Map<string, Target>();
     for (const c of must(collections) as { id: string; slug: string }[]) byKey.set(c.slug, { type: 'collection', id: c.id });
@@ -101,7 +104,7 @@ function followTargets(): Promise<FollowIndex> {
         byKey.set(o.slug, { type: 'store', id: o.id });
       }
     }
-    for (const p of must(people) as { id: string; slug: string }[]) byKey.set(p.slug, { type: 'person', id: p.id });
+    for (const p of must(people) as { id: string; slug: string | null }[]) byKey.set(p.slug ?? p.id, { type: 'person', id: p.id });
     const byTarget = new Map([...byKey].map(([key, t]) => [targetKey(t), key]));
     return { byKey, byTarget };
   })().catch((e) => {
@@ -291,7 +294,7 @@ export async function removeCollectionItem(userId: string, slug: string, product
 export type Follows = {
   /** Samlingar, varumärken, butiker och områden (samma nycklar som förut). */
   keys: string[];
-  /** Personernas slugs. */
+  /** Personernas id (Person.id): slug för de påhittade, annars användarens id. */
   people: string[];
 };
 
@@ -314,7 +317,15 @@ export async function fetchFollows(userId: string): Promise<Follows> {
 /** Följer eller slutar följa nycklarna (okända nycklar hoppas över). */
 export async function setFollowed(userId: string, keys: readonly string[], followed: boolean): Promise<void> {
   const index = await followTargets();
-  const targets = keys.flatMap((k) => index.byKey.get(k) ?? []);
+  const targets = keys.flatMap((k): Target[] => {
+    const known = index.byKey.get(k);
+    if (known) return [known];
+    if (!UUID.test(k)) return [];
+    // En riktig användare som blev publik efter att indexet byggdes (brief 144a):
+    // id:t är målet, och indexet byggs om så att följningen läses tillbaka.
+    followIndex = null;
+    return [{ type: 'person', id: k }];
+  });
   if (!targets.length) return;
   if (followed) {
     must(

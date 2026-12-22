@@ -25,6 +25,7 @@ import { LoadError, ProductGridPlaceholder } from '../LoadState';
 import ProductImage from '../ProductImage';
 import { useSnackbar } from '../Snackbar';
 import CollectionListRow from './CollectionListRow';
+import { profileParam } from '../../lib/ownProfile';
 
 /** Antal rader per typ i Sparat innan "Visa alla". */
 const SECTION_PREVIEW = 3;
@@ -198,7 +199,7 @@ function PersonRow({ person }: { person: Person }) {
       }
       thumbRadius={size / 2}
       boundary={{ id: b, group: PROFILE_BOUNDARY_GROUP }}
-      onPress={() => router.push({ pathname: '/profile/[id]', params: { id: person.id, b } })}
+      onPress={() => router.push({ pathname: '/profile/[id]', params: { id: profileParam(person), b } })}
       menuItems={menu({ name: person.name, icon: 'user-check', toggle: () => toggleFollowPerson(person.id) })}
       menuButton
     />

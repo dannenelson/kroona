@@ -98,7 +98,9 @@ Varumärkesidentitet täcks av Partnerdetalj.
 5. **Sociala kanaler:** en rad med ikon och @användarnamn per kanal, i ordningen Instagram · TikTok · Pinterest · YouTube. Högst ett per tjänst. Användaren anger bara användarnamnet; appen bygger länken och öppnar tjänstens app eller webb. Ingen egen webbplats, LinkedIn eller X (Daniel 2026-12-21).
 6. Hyllan Samlingar som i dag.
 - **Redigeras** i Inställningar › Profil: Omslagsbild (samma meny som profilbilden: Ta foto · Välj från bilder · Ta bort bild, beskärs till coverns format) · Bio (steg med räknare) · Sociala kanaler (steg med ett fält per tjänst, prefix "@", validering per tjänst).
-- **Rapportera och blockera** (App Store 1.2) läggs i ⋯ på andras profiler när det byggs, se `plan.md`.
+- **Adress (brief 144a):** `/profile/<användarnamn>` för alla, även de påhittade personerna; gamla slugs leder vidare. `me` är reserverat för den egna profilen och kan inte bli ett användarnamn.
+- **Följa (brief 144b):** publik profil: Följ/Följer som i dag, ägaren får notisen "X följer dig". Privat profil: **Be om att följa** → **Förfrågan skickad** (tryck igen: dra tillbaka). Den som inte följer en privat profil ser toppen (omslag, avatar, namn, @handle, siffror, bio, kanaler) och i stället för samlingarna raden "Profilen är privat. Be om att följa för att se samlingarna." (`body`, `textSecondary`).
+- **⋯ på andras profiler (brief 145):** Rapportera · Blockera (med bekräftelse "Blockera @x? Ni slutar följa varandra, och @x kan inte se din profil eller be om att följa dig. @x får inte veta det."). ⋯ på andras samlingar får Rapportera.
 ---
 
 ## 5. Hem — ✅ Byggd (brief 43–51, 63 och uppföljningar)
@@ -193,8 +195,8 @@ Vid stängning i flerval, eller efter Ny samling, om något lagts till: snackbar
 - **Undersidor** (Inställningar och dess sidor, Hjälp) glider in från höger inne i panelen. Tillbakapil på kryssets plats, eller drag från panelens vänsterkant. Tryck utanför stänger hela panelen.
 **Notiser** (`app/notifications.tsx`, från klockan, från höger): 7 dummynotiser, Idag / Tidigare, tomläge "Inga notiser än". Prick på klockan vid olästa, borta när sidan öppnats (gäller sessionen).
 **Inställningar** (undersida i profilpanelen, indexsida från brief 142): bara rader med chevron och ett kort värde till höger, varje rad öppnar en egen sida. Lätt att skanna.
-1. **Profil ›** (bara riktiga konton, inget värde): Profilbild (samma meny som tidigare, brief 133) · Omslagsbild (miniatyr eller "Ingen", samma meny, brief 143) · Visningsnamn (brief 134) · Användarnamn · Bio (början av texten, brief 143) · Sociala kanaler ("N kanaler" eller "Inga", brief 143).
-2. **Integritet ›** (bara riktiga konton, värdet Publik eller Privat): Publik profil, växeln med förklaringen (dagens steg Publik profil). *Senare (brief 144):* Följförfrågningar med antal nya · Följare (ta bort följare).
+1. **Profil ›** (bara riktiga konton, inget värde): Profilbild (samma meny som tidigare, brief 133) · Omslagsbild (miniatyr eller "Ingen", samma meny, brief 143) · Visningsnamn (brief 134) · Användarnamn (3–30 tecken, a–z och 0–9, vissa namn är reserverade, brief 144a) · Bio (början av texten, brief 143) · Sociala kanaler ("N kanaler" eller "Inga", brief 143).
+2. **Integritet ›** (bara riktiga konton, värdet Publik eller Privat): Publik profil, växeln med förklaringen (dagens steg Publik profil). *Senare:* **Följförfrågningar** (brief 144b; lista med avatar, namn, @handle, Godkänn och Neka; antalet nya som siffra på raden, på Integritet och på Inställningar i panelen) · **Följare** (brief 144b; lista med Ta bort, tyst) · **Blockerade** (brief 145; lista med Häv blockering).
 3. **Notiser ›**
 4. **Utseende ›** (värdet System, Ljust eller Mörkt): tre rader med bock på den valda, gäller direkt.
 5. **Konto ›** (bara riktiga konton): Inloggad med (Apple eller e-postadressen, ingen tryckyta) · Radera konto (steg med förklaring och knapp, sedan en sista fråga).

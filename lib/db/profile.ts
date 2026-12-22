@@ -20,8 +20,8 @@ export type OwnProfile = {
   social: SocialLinks;
 };
 
-/** Giltigt handle: 2–30 tecken, a–z och 0–9 (samma regel som i databasen). */
-export const HANDLE_PATTERN = /^[a-z0-9]{2,30}$/;
+/** Giltigt handle: 3–30 tecken, a–z och 0–9 (samma regel som i databasen, brief 144a). */
+export const HANDLE_PATTERN = /^[a-z0-9]{3,30}$/;
 
 export async function fetchOwnProfile(userId: string): Promise<OwnProfile | null> {
   const { data, error } = await supabase
@@ -82,8 +82,15 @@ export function useProfileActions() {
     if (!userId) return 'failed';
     if (!HANDLE_PATTERN.test(handle)) return 'invalid';
     const { error } = await supabase.from('profiles').update({ handle }).eq('id', userId);
-    if (error) return error.code === '23505' ? 'taken' : error.code === '23514' ? 'invalid' : 'failed';
+    // Reserverat namn (brief 144a) räknas som upptaget.
+    if (error) {
+      if (error.code === '23505' || error.message.includes('handle_reserved')) return 'taken';
+      return error.code === '23514' ? 'invalid' : 'failed';
+    }
     await refresh();
+    // Profiler nås på handle (brief 144a): personlistan och ägarraden läses om.
+    void queryClient.invalidateQueries({ queryKey: queryKeys.people });
+    void queryClient.invalidateQueries({ queryKey: ['ownerProfile'] });
     return 'ok';
   };
 

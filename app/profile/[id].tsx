@@ -17,6 +17,7 @@
 // (radbrytningar visas, inga länkar) och raden med sociala kanaler. Med
 // omslagsbild ligger ProfileHero (cover, parallax, toning) ovanför, och
 // avataren överlappar coverns nederkant med en ring i bakgrundsfärgen.
+import { useEffect, useState } from 'react';
 import { Linking, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { REQUIRE_ACCOUNT_TEXT, useRequireAccount } from '../../components/auth/useRequireAccount';
 import Reanimated, {
@@ -93,9 +94,26 @@ export default function ProfileScreen() {
   // Samlingskortens antal från databasen (collection_summaries, brief 96).
   const summaries = useCollectionSummaries().data;
   // Den egna profilen: ur den egna profilen och de egna publika samlingarna.
-  const own = id === OWN_PROFILE_ID;
   const { userId } = useSession();
   const ownProfile = useOwnProfile();
+  // Adressen är användarnamnet (brief 144a); de påhittade personernas gamla
+  // slug (/profile/maja) leder också rätt. När personen hittats fästs sidan
+  // vid användarens id, så att ett byte av användarnamn inte bryter den.
+  const target = (id ?? '').toLowerCase();
+  const [pinnedUserId, setPinnedUserId] = useState<string | null>(null);
+  const people = peopleQuery.data;
+  const found =
+    people?.find((p) => (pinnedUserId ? p.userId === pinnedUserId : p.handle === target)) ??
+    (pinnedUserId ? undefined : people?.find((p) => p.id === target));
+  // Det egna användarnamnet visar den egna profilen, även när den är privat.
+  const ownByHandle = !!ownProfile?.handle && target === ownProfile.handle;
+  const own =
+    id === OWN_PROFILE_ID || (!!userId && (ownByHandle || pinnedUserId === userId || found?.userId === userId));
+  useEffect(() => {
+    if (pinnedUserId) return;
+    const user = found?.userId ?? (ownByHandle ? userId : null);
+    if (user) setPinnedUserId(user);
+  }, [pinnedUserId, found?.userId, ownByHandle, userId]);
   const { userCollections } = useUserCollections();
   const ownPublic = own ? userCollections.filter((c) => c.kind === 'collection' && c.visibility === 'public') : [];
   const ownCovers = useProductsBySlugs(ownPublic.flatMap((c) => c.productIds.slice(0, 1)));
@@ -123,11 +141,11 @@ export default function ProfileScreen() {
     imageUrl: cardImage(ownCovers.products.find((p) => p.id === currentSlug(c.productIds[0] ?? ''))) ?? '',
     count: c.productIds.length,
   }));
-  const person = own ? ownPerson : peopleQuery.data?.find((p) => p.id === id);
+  const person = own ? ownPerson : found;
   const collections = own
     ? ownCollections
     : person && collectionsQuery.data
-      ? getPersonCollections(person.id, collectionsQuery.data.peopleCollections).map((c) => ({
+      ? getPersonCollections(person.id, collectionsQuery.data.allPeopleCollections).map((c) => ({
           id: c.id,
           name: c.name,
           tag: c.tag,

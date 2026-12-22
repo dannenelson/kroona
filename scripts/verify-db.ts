@@ -145,7 +145,9 @@ async function checkPermanentAccounts(admin: SupabaseClient, productId: string) 
     ids.push(relayGuest.id);
     await admin.auth.admin.updateUserById(relayGuest.id, { email: `verify${randomBytes(3).toString('hex')}@privaterelay.appleid.com`, email_confirm: true });
     const relay = (await admin.from('profiles').select('name, handle').eq('id', relayGuest.id).single()).data as { name: string; handle: string } | null;
-    report(relay?.name === '' && /^kroona\d*$/.test(relay.handle), 'inget namn eller handle från en relay-adress', JSON.stringify(relay));
+    // Reservnamnet är "anvandare" sedan brief 144a ("kroona" är reserverat), "kroona" före migrationen.
+    const fallback = (await count(`select count(*)::int as n from pg_proc where proname = 'handle_reserved'`)) ? /^anvandare\d*$/ : /^kroona\d*$/;
+    report(relay?.name === '' && fallback.test(relay.handle), 'inget namn eller handle från en relay-adress', JSON.stringify(relay));
 
     // Ihopslagning: en ny gäst med sparat, följning och en lista med samma namn
     // som en av målkontots slås ihop med det riktiga kontot ovan.
@@ -438,6 +440,69 @@ async function checkProfileTopInDb(admin: SupabaseClient) {
     await admin.from('profiles').update({ is_public: true }).eq('id', owner.id);
     const shown = await other.client.from('profiles').select('bio, social, cover_url').eq('id', owner.id).single();
     report(!shown.error && (shown.data as Row).social.instagram === 'maja.lind', 'profilens topp: en publik profils bio och kanaler syns för andra', shown.error?.message ?? '');
+  } finally {
+    for (const id of ids) await admin.auth.admin.deleteUser(id).catch(() => undefined);
+  }
+}
+
+/** Användarnamn (brief 144a): 3–30 tecken och reserverade namn, även företagens. */
+async function checkHandleRulesInDb(admin: SupabaseClient) {
+  const migrated = await count(`select count(*)::int as n from pg_proc where proname = 'handle_reserved'`);
+  if (!migrated) {
+    console.log('⚠️  användarnamn: INTE KONTROLLERAT (kör migrationen 20261222090000_handle_rules)');
+    return;
+  }
+  const ids: string[] = [];
+  try {
+    const owner = await newPermanent(admin, 'handle');
+    ids.push(owner.id);
+    const set = async (handle: string) =>
+      (await owner.client.from('profiles').update({ handle }).eq('id', owner.id).select('handle')).error;
+    const check = async (h: string) => (await owner.client.rpc('handle_available', { p_handle: h })).data as string;
+
+    const two = await set('ab');
+    report(two?.code === '23514', 'användarnamn: 2 tecken nekas', two?.code ?? 'accepterades');
+    const free = `h${randomBytes(1).toString('hex')}`;
+    const three = await set(free);
+    report(!three, 'användarnamn: 3 tecken går', three?.message ?? '');
+
+    // Ett varumärke utan ägare (HomeRoom-inläsningen), normaliserat som ett handle.
+    const unowned = (
+      await pg().query<{ handle: string; name: string }>(
+        `select private.handle_normalize(name) as handle, name from public.brands
+         where owner_organization_id is null and length(private.handle_normalize(name)) between 3 and 30
+         order by name limit 1`,
+      )
+    ).rows[0];
+    const reserved = ['kroona', 'kroonasupport', 'kroonahjalp', 'admin', 'support', 'jlindeberg', 'nordicnest', unowned?.handle ?? 'saknas'];
+    const results = [];
+    for (const h of reserved) results.push(`${h}:${(await set(h))?.code ?? 'accepterades'}`);
+    report(
+      results.every((r) => r.endsWith(':23514')),
+      `användarnamn: reserverade nekas (Kroona, jlindeberg, nordicnest, oägt varumärke ${unowned?.name ?? '–'})`,
+      results.join(' '),
+    );
+    const still = (await admin.from('profiles').select('handle').eq('id', owner.id).single()).data as { handle: string };
+    report(still.handle === free, 'användarnamn: det förra ligger kvar när ett reserverat nekas', still.handle);
+
+    const answers = await Promise.all(['ab', 'me', free, `fri${randomBytes(3).toString('hex')}`, ...reserved].map(check));
+    report(
+      answers.join() === ['length', 'length', 'ok', 'ok', ...reserved.map(() => 'taken')].join(),
+      'handle_available: 2 tecken ger längd, reserverade ger upptaget, ledigt och det egna ger ok',
+      answers.join(),
+    );
+
+    const generated = (
+      await pg().query<{ short: string; kroona: string; brand: string }>(
+        `select private.generate_handle('Al') as short, private.generate_handle('Kroona') as kroona,
+                private.generate_handle('J.Lindeberg') as brand`,
+      )
+    ).rows[0];
+    report(
+      /^al1\d*$/.test(generated.short) && /^anvandare\d*$/.test(generated.kroona) && /^jlindeberg\d+$/.test(generated.brand),
+      'genererade användarnamn: minst 3 tecken och aldrig reserverade',
+      JSON.stringify(generated),
+    );
   } finally {
     for (const id of ids) await admin.auth.admin.deleteUser(id).catch(() => undefined);
   }
@@ -824,6 +889,8 @@ async function main() {
     console.log('\nProfilens topp (brief 143)');
     checkProfileTopRules(report);
     await checkProfileTopInDb(admin);
+    console.log('\nAnvändarnamn (brief 144a)');
+    await checkHandleRulesInDb(admin);
 
     // --- Delade önskelistor (brief 136) ---------------------------------------------
     console.log('\nDelade önskelistor (brief 136)');

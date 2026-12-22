@@ -18,7 +18,7 @@ export const HANDLE_TEXT = {
   ok: 'Ledigt',
   taken: 'Användarnamnet är upptaget.',
   invalid: 'Använd bara a–z och 0–9.',
-  length: 'Använd 2–30 tecken.',
+  length: 'Använd 3–30 tecken.',
   saved: (handle: string) => `Ditt användarnamn är nu @${handle}`,
 };
 
@@ -48,7 +48,7 @@ export default function HandlePage() {
       setStatus('invalid');
       return;
     }
-    if (handle.length < 2 || handle.length > 30) {
+    if (handle.length < 3 || handle.length > 30) {
       setStatus('length');
       return;
     }

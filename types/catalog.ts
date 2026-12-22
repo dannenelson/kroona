@@ -229,6 +229,8 @@ export interface Person {
   social?: { service: 'instagram' | 'tiktok' | 'pinterest' | 'youtube'; username: string }[];
   /** Antal följare (dummy). */
   followers: number;
+  /** Påhittad demoperson (har slug, brief 144a): bara de visas i Hems hyllor. */
+  featured?: boolean;
 }
 
 /** Urvalet i en samling (brief 29): varumärke, stil eller utvalda produkter. */

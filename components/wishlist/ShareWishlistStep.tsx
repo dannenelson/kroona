@@ -204,9 +204,9 @@ function ShareWishlist({ collection }: { collection: UserCollection }) {
                 name={m.name}
                 avatarUrl={m.avatarUrl}
                 onOpen={
-                  m.profileSlug
+                  m.profileHandle
                     ? () => {
-                        const id = m.profileSlug!;
+                        const id = m.profileHandle!;
                         sheet.close();
                         router.push({ pathname: '/profile/[id]', params: { id } });
                       }

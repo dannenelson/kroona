@@ -377,12 +377,12 @@ export function toRetailer(row: OrganizationRow): Retailer {
 }
 
 /** Samlingen i dagens form. `personSlug` slår upp ägarens profilslug (användarens id → slug). */
-export function toCollection(row: CollectionRow, personSlug: Map<string, string>): Collection {
+export function toCollection(row: CollectionRow, personId: Map<string, string>): Collection {
   const curator: Collection['curator'] = row.owner_is_kroona
     ? { kind: 'kroona' }
     : row.owner_org
       ? { kind: 'retailer', id: row.owner_org.slug }
-      : { kind: 'user', id: (row.owner_user_id && personSlug.get(row.owner_user_id)) || undefined };
+      : { kind: 'user', id: (row.owner_user_id && personId.get(row.owner_user_id)) || undefined };
   const filter: Collection['filter'] =
     row.selection_mode === 'rule' && row.rule_brand
       ? { type: 'brand', value: row.rule_brand.name }
@@ -422,6 +422,7 @@ export function toPerson(row: ProfileRow): Person {
     ...(row.avatar_url ? { avatarUrl: row.avatar_url } : {}),
     ...(row.cover_url ? { coverUrl: row.cover_url } : {}),
     social: socialEntries(row.social),
+    ...(row.slug ? { featured: true } : {}),
     // DUMMY: riktiga siffror Fas 1
     followers: PERSON_FOLLOWERS[row.slug ?? ''] ?? 0,
   };

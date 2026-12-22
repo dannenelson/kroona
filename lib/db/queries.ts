@@ -206,7 +206,9 @@ export async function fetchRetailers(): Promise<Retailer[]> {
 
 export async function fetchPeople(): Promise<Person[]> {
   const rows = must(
-    await supabase.from('profiles').select(PROFILE_SELECT).eq('is_public', true).not('slug', 'is', null).order('created_at'),
+    // Alla publika profiler, påhittade och riktiga (brief 144a). Hems hyllor
+    // visar bara de påhittade (Person.featured).
+    await supabase.from('profiles').select(PROFILE_SELECT).eq('is_public', true).order('created_at'),
   ) as ProfileRow[];
   return rows.map(toPerson);
 }
@@ -217,8 +219,10 @@ export type CollectionSets = {
   collections: Collection[];
   /** Företagens handplockade kollektioner (RETAILER_COLLECTIONS). */
   retailerCollections: Collection[];
-  /** Personernas publika samlingar (PEOPLE_COLLECTIONS). */
+  /** De påhittade personernas publika samlingar (PEOPLE_COLLECTIONS, Hem). */
   peopleCollections: Collection[];
+  /** Alla publika profilers publika samlingar (profilsidan, brief 144a). */
+  allPeopleCollections: Collection[];
   all: Collection[];
 };
 
@@ -227,17 +231,28 @@ export async function fetchCollections(): Promise<CollectionSets> {
     supabase.from('collections').select(COLLECTION_SELECT).eq('visibility', 'public').order('position'),
     supabase.from('profiles').select('id, slug').eq('is_public', true),
   ]);
-  const personSlug = new Map((must(people) as { id: string; slug: string | null }[]).flatMap((p) => (p.slug ? [[p.id, p.slug] as const] : [])));
-  // Användares samlingar visas bara när ägaren har en publik profil (de
-  // påhittade personerna). Anonyma konton (brief 88) kan göra en samling
-  // publik, men den ska inte dyka upp i katalogen hos andra.
+  // Person.id för varje publik profil: slug för de påhittade, annars
+  // användarens id (som toPerson). Användares samlingar visas bara när ägaren
+  // har en publik profil; anonyma konton (brief 88) kan göra en samling
+  // publik men har aldrig en publik profil.
+  const profiles = must(people) as { id: string; slug: string | null }[];
+  const personId = new Map(profiles.map((p) => [p.id, p.slug ?? p.id] as const));
+  const featured = new Set(profiles.flatMap((p) => (p.slug ? [p.slug] : [])));
   const all = (must(rows) as unknown as CollectionRow[])
-    .filter((r) => !r.owner_user_id || personSlug.has(r.owner_user_id))
-    .map((r) => toCollection(r, personSlug));
+    .filter((r) => !r.owner_user_id || personId.has(r.owner_user_id))
+    .map((r) => toCollection(r, personId));
   const collections = all.filter((c) => c.curator.kind === 'kroona' || (c.curator.kind === 'retailer' && c.filter.type !== 'products'));
   const retailerCollections = all.filter((c) => c.curator.kind === 'retailer' && c.filter.type === 'products');
-  const peopleCollections = all.filter((c) => c.curator.kind === 'user');
-  return { collections, retailerCollections, peopleCollections, all: [...collections, ...retailerCollections, ...peopleCollections] };
+  const allPeopleCollections = all.filter((c) => c.curator.kind === 'user');
+  // Hem är redaktionellt: bara de påhittade personernas samlingar som förut.
+  const peopleCollections = allPeopleCollections.filter((c) => !!c.curator.id && featured.has(c.curator.id));
+  return {
+    collections,
+    retailerCollections,
+    peopleCollections,
+    allPeopleCollections,
+    all: [...collections, ...retailerCollections, ...allPeopleCollections],
+  };
 }
 
 export async function fetchAreas(): Promise<Area[]> {

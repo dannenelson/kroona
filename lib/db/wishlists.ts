@@ -84,8 +84,8 @@ export type WishlistMember = {
   name: string;
   avatarUrl: string | null;
   joinedAt: string;
-  /** Profilens slug när profilen är publik (raden öppnar den), annars null. */
-  profileSlug: string | null;
+  /** Användarnamnet när profilen är publik (raden öppnar /profile/<handle>, brief 144a), annars null. */
+  profileHandle: string | null;
 };
 
 export async function fetchMembers(slug: string): Promise<WishlistMember[]> {
@@ -99,18 +99,18 @@ export async function fetchMembers(slug: string): Promise<WishlistMember[]> {
   // egna"); privata kommer inte med. Ingen ändring i wishlist_members_list.
   const ids = rows.map((r) => r.user_id);
   const profiles = ids.length
-    ? (must(await supabase.from('profiles').select('id, slug').in('id', ids).eq('is_public', true)) as {
+    ? (must(await supabase.from('profiles').select('id, handle').in('id', ids).eq('is_public', true)) as {
         id: string;
-        slug: string | null;
+        handle: string | null;
       }[])
     : [];
-  const slugs = new Map(profiles.map((p) => [p.id, p.slug]));
+  const handles = new Map(profiles.map((p) => [p.id, p.handle]));
   return rows.map((r) => ({
     userId: r.user_id,
     name: r.name,
     avatarUrl: r.avatar_url,
     joinedAt: r.joined_at,
-    profileSlug: slugs.get(r.user_id) ?? null,
+    profileHandle: handles.get(r.user_id) ?? null,
   }));
 }
 
@@ -344,15 +344,15 @@ export function useRefreshState() {
   return (uuid: string) => queryClient.invalidateQueries({ queryKey: wishlistKeys.state(userId, uuid) });
 }
 
-/** Ägarens publika profil (slug), för heroraden "Önskelista av <namn>". Null om den är privat. */
-export function useOwnerProfileSlug(ownerId: string | undefined) {
+/** Ägarens publika profil (användarnamnet, brief 144a), för heroraden "Önskelista av <namn>". Null om den är privat. */
+export function useOwnerProfileHandle(ownerId: string | undefined) {
   return useQuery({
     queryKey: ['ownerProfile', ownerId],
     queryFn: async () => {
       const row = must(
-        await supabase.from('profiles').select('slug').eq('id', ownerId!).eq('is_public', true).maybeSingle(),
-      ) as { slug: string | null } | null;
-      return row?.slug ?? null;
+        await supabase.from('profiles').select('handle').eq('id', ownerId!).eq('is_public', true).maybeSingle(),
+      ) as { handle: string | null } | null;
+      return row?.handle ?? null;
     },
     enabled: !!ownerId,
   }).data ?? null;

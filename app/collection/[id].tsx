@@ -53,7 +53,7 @@ import type { IconName } from '../../components/Icon';
 import {
   isFree,
   isShared,
-  useOwnerProfileSlug,
+  useOwnerProfileHandle,
   useSharedWishlists,
   useWishlistSharing,
   useWishlistState,
@@ -216,8 +216,8 @@ export default function CollectionScreen() {
           : 'Tema av Kroona',
       curatorHref: curator.retailerId
         ? { pathname: '/partner/[id]', id: curator.retailerId }
-        : curator.personId
-          ? { pathname: '/profile/[id]', id: curator.personId }
+        : curator.profileId
+          ? { pathname: '/profile/[id]', id: curator.profileId }
           : undefined,
       followable: true,
       followers: c.followers,
@@ -253,7 +253,7 @@ export default function CollectionScreen() {
   const freePill = sharedList
     ? [{ key: 'free', label: 'Ledig', selected: onlyFree, onPress: () => setOnlyFree((v) => !v) }]
     : undefined;
-  const ownerProfile = useOwnerProfileSlug(sharedList?.ownerId);
+  const ownerProfile = useOwnerProfileHandle(sharedList?.ownerId);
   const reservation = useReservationActions(sharedList);
   const refetchShared = sharedLists.refetch;
   const refetchState = sharedState.refetch;

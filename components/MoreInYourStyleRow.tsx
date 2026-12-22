@@ -10,7 +10,7 @@ import ProfileCard, { PROFILE_CARD_SIZE } from './ProfileCard';
 
 type Circle =
   | { kind: 'brand'; key: string; name: string; initial: string; partnerId: string }
-  | { kind: 'person'; key: string; name: string; initial: string; personId: string };
+  | { kind: 'person'; key: string; name: string; initial: string; personId: string; handle: string };
 
 /**
  * "Fler i din stil" (brief 43): cirklar (76 px, namn under) för varumärken och
@@ -36,12 +36,14 @@ export default function MoreInYourStyleRow() {
       ? [{ kind: 'brand', key: `b-${tile.brand}`, name: tile.brand, initial: tile.brand[0].toUpperCase(), partnerId }]
       : [];
   });
-  const people: Circle[] = PEOPLE.filter((p) => !isFollowingPerson(p.id)).map((p) => ({
+  // Hem är redaktionellt: bara de påhittade personerna (brief 144a).
+  const people: Circle[] = PEOPLE.filter((p) => p.featured && !isFollowingPerson(p.id)).map((p) => ({
     kind: 'person',
     key: `p-${p.id}`,
     name: p.name,
     initial: p.initial,
     personId: p.id,
+    handle: p.handle,
   }));
 
   const withSustainability: Circle[] = RETAILERS.filter(hasSustainability)
@@ -68,7 +70,7 @@ export default function MoreInYourStyleRow() {
           c.kind === 'brand' ? (
             <ProfileCard key={c.key} name={c.name} initial={c.initial} partnerId={c.partnerId} />
           ) : (
-            <ProfileCard key={c.key} name={c.name} initial={c.initial} personId={c.personId} />
+            <ProfileCard key={c.key} name={c.name} initial={c.initial} personId={c.personId} handle={c.handle} />
           ),
         )}
       </ScrollView>

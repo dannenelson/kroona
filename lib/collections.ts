@@ -1,17 +1,19 @@
 // Hjälpare för samlingar (flyttade från data/collections.ts i brief 87). Rena
 // funktioner: datan (från lib/db) tas som argument.
+import { profileParam } from './ownProfile';
 import type { Collection, Person, Retailer } from '../types/catalog';
 
 type Curators = { retailers: readonly Retailer[]; people: readonly Person[] };
 
 /**
  * Kuratorn som visas i "Av …" (brief 29, 37): Kroona, varumärkets namn eller
- * personens namn, med id för att kunna öppna Partnerdetalj respektive profil.
+ * personens namn, med id för att kunna öppna Partnerdetalj respektive profil
+ * (profileId = användarnamnet, brief 144a).
  */
 export function getCurator(
   collection: Collection,
   { retailers, people }: Curators,
-): { name: string; retailerId?: string; personId?: string } {
+): { name: string; retailerId?: string; personId?: string; profileId?: string } {
   const { curator } = collection;
   if (curator.kind === 'retailer' && curator.id) {
     const r = retailers.find((x) => x.id === curator.id);
@@ -19,7 +21,7 @@ export function getCurator(
   }
   if (curator.kind === 'user' && curator.id) {
     const p = people.find((x) => x.id === curator.id);
-    if (p) return { name: p.name, personId: p.id };
+    if (p) return { name: p.name, personId: p.id, profileId: profileParam(p) };
   }
   return { name: 'Kroona' };
 }

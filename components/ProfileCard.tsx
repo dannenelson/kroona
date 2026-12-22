@@ -23,6 +23,8 @@ type Props = {
   partnerId?: string;
   /** Person (brief 37): kortet öppnar profilvyn; långt tryck ger Följ/Sluta följa och Öppna. */
   personId?: string;
+  /** Personens användarnamn: profilvyns adress (brief 144a). Utan det: personId. */
+  handle?: string;
 };
 
 // Länkar alltid till en profilsida per designsystemet (docs/designsystem.md,
@@ -30,7 +32,7 @@ type Props = {
 // ingen sådan route finns i Fas 0 (bara fyra flikar, ingen dynamisk
 // profil-URL i app/). Varumärken (partnerId) öppnar Partnerdetalj (brief 29),
 // personer (personId) profilvyn (brief 37).
-export default function ProfileCard({ name, initial, partnerId, personId }: Props) {
+export default function ProfileCard({ name, initial, partnerId, personId, handle }: Props) {
   const styles = useStyles();
   const router = useRouter();
   const { isFollowingPerson, toggleFollowPerson, followPerson } = useFollowedPeople();
@@ -43,7 +45,7 @@ export default function ProfileCard({ name, initial, partnerId, personId }: Prop
   const boundaryId = `${targetId}_${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const open = () => {
     if (partnerId) router.push({ pathname: '/partner/[id]', params: { id: partnerId, b: boundaryId } });
-    else if (personId) router.push({ pathname: '/profile/[id]', params: { id: personId, b: boundaryId } });
+    else if (personId) router.push({ pathname: '/profile/[id]', params: { id: handle || personId, b: boundaryId } });
   };
   // Varumärke med logotyp (brief 47): logotypen på mörk platta i stället för initialer.
   const hasLogo = !!useBrandLogoUrl(partnerId);
