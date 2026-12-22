@@ -9,7 +9,7 @@ import { deleteAccount } from '../../lib/auth';
 import { useSnackbar } from '../Snackbar';
 import Button from '../Button';
 import PanelPage from './PanelPage';
-import { usePanel } from './panelContext';
+import { useLeaveToHome } from './useLeaveToHome';
 
 /** Texterna; går att byta här. */
 export const DELETE_TEXT = {
@@ -41,7 +41,7 @@ export const DELETE_TEXT = {
 
 export default function DeleteAccountPage() {
   const styles = useStyles();
-  const panel = usePanel();
+  const leaveToHome = useLeaveToHome();
   const snackbar = useSnackbar();
   const { isAnonymous } = useSession();
   // Texterna från när sidan öppnades: kontot blir en gäst när det raderas.
@@ -51,10 +51,12 @@ export default function DeleteAccountPage() {
   const remove = async () => {
     setDeleting(true);
     try {
-      const apple = await deleteAccount();
-      if (apple === 'not_revoked') Alert.alert(DELETE_TEXT.apple.title, DELETE_TEXT.apple.message, [{ text: DELETE_TEXT.apple.ok }]);
-      else snackbar.show({ icon: 'deleted', text: texts.done });
-      panel.pop();
+      // Lyckas det står man på Hem utan panel (brief 148); knappen förblir
+      // avstängd och sidan, med sina låsta texter, glider ut med panelen.
+      await leaveToHome(deleteAccount, (apple) => {
+        if (apple === 'not_revoked') Alert.alert(DELETE_TEXT.apple.title, DELETE_TEXT.apple.message, [{ text: DELETE_TEXT.apple.ok }]);
+        else snackbar.show({ icon: 'deleted', text: texts.done });
+      });
     } catch {
       snackbar.show({ icon: 'error', text: DELETE_TEXT.failed });
       setDeleting(false);

@@ -108,9 +108,18 @@ function Panel({ request }: { request: ProfilePanelRequest }) {
     progress.value = withSpring(1, OPEN);
   }, [progress]);
 
+  const finished = useRef(false);
   const dismiss = useCallback(
     (then: (() => void) | null) => {
-      if (closingRef.current) return;
+      if (closingRef.current) {
+        // Redan på väg ut (t.ex. tryck på bakgrunden medan en radering väntade):
+        // det som skulle hända efteråt får ändå hända (brief 148).
+        if (then) {
+          if (finished.current) then();
+          else if (!afterClose.current) afterClose.current = then;
+        }
+        return;
+      }
       closingRef.current = true;
       afterClose.current = then;
       Keyboard.dismiss();
@@ -122,6 +131,7 @@ function Panel({ request }: { request: ProfilePanelRequest }) {
   );
 
   const finish = useCallback(() => {
+    finished.current = true;
     removeProfilePanel();
     if (afterClose.current) afterClose.current();
     else if (request.opener) {

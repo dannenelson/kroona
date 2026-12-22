@@ -19,6 +19,7 @@ import { makeLoginStep } from '../auth/LoginStep';
 import { useSnackbar } from '../Snackbar';
 import PanelPage from './PanelPage';
 import { usePanel } from './panelContext';
+import { useLeaveToHome } from './useLeaveToHome';
 import { signOut } from '../../lib/auth';
 import { useSavedProducts } from '../../context/SavedProductsContext';
 import { useFollowedCollections } from '../../context/FollowedCollectionsContext';
@@ -37,22 +38,50 @@ export default function ProfileHome() {
   const { savedProducts } = useSavedProducts();
   const { followedCollectionIds } = useFollowedCollections();
   const { followedPeopleIds } = useFollowedPeople();
-  const following = followedCollectionIds.length + followedPeopleIds.length;
-  const { isAnonymous, email } = useSession();
-  const { guest, loading, profile, name, avatar } = useProfileDisplay();
+  const session = useSession();
+  const display = useProfileDisplay();
   const panel = usePanel();
+  const leaveToHome = useLeaveToHome();
   const sheet = useSheet();
   const snackbar = useSnackbar();
   const { colors } = useTheme();
-  /** Riktigt konto med hämtad profil: överdelen öppnar den egna profilen. */
-  const own = !isAnonymous && !!profile;
   // Väntande följförfrågningar som siffra på Inställningar (brief 144b).
   const { requests } = useFollowRequests();
+  const live = {
+    isAnonymous: session.isAnonymous,
+    email: session.email,
+    guest: display.guest,
+    loading: display.loading,
+    profile: display.profile,
+    name: display.name,
+    avatar: display.avatar,
+    following: followedCollectionIds.length + followedPeopleIds.length,
+    saved: savedProducts.length,
+    requests: requests.length,
+  };
+  // Under utloggningen visas sidan som när den bekräftades, så att den inte
+  // hinner ritas om som gäst innan panelen stängs (brief 148).
+  const [frozen, setFrozen] = useState<typeof live | null>(null);
+  const { isAnonymous, email, guest, loading, profile, name, avatar, following, saved, requests: requestCount } = frozen ?? live;
+  /** Riktigt konto med hämtad profil: överdelen öppnar den egna profilen. */
+  const own = !isAnonymous && !!profile;
   // Egen profil i appens fulla bredd: panelen stängs först.
   const openOwnProfile = () =>
     panel.leave(() => router.push({ pathname: '/profile/[id]', params: { id: OWN_PROFILE_ID } }));
-  const [signingOut, setSigningOut] = useState(false);
+  const signingOut = frozen !== null;
   const version = Constants.expoConfig?.version ?? '1.0.0';
+
+  // Logga in från panelen (brief 148): arket och panelen stängs i samma rörelse;
+  // LoginStep visar snackbaren.
+  const openLogin = () =>
+    sheet.open(
+      makeLoginStep({
+        onDone: () => {
+          sheet.close();
+          panel.close();
+        },
+      }),
+    );
 
   // Logga ut (brief 90): bara riktiga konton, efter en kort bekräftelse.
   const confirmSignOut = () =>
@@ -62,12 +91,13 @@ export default function ProfileHome() {
         text: PROFILE_TEXT.signOut,
         style: 'destructive',
         onPress: async () => {
-          setSigningOut(true);
+          setFrozen(live);
           try {
-            await signOut();
-            snackbar.show({ icon: 'signedOut', text: PROFILE_TEXT.signedOut });
-          } finally {
-            setSigningOut(false);
+            // Hem utan panel, med snackbaren (brief 148); sidan förblir fryst tills panelen är borta.
+            await leaveToHome(signOut, () => snackbar.show({ icon: 'signedOut', text: PROFILE_TEXT.signedOut }));
+          } catch {
+            // Misslyckas utloggningen ligger panelen kvar och sidan visar läget som det är.
+            setFrozen(null);
           }
         },
       },
@@ -85,7 +115,7 @@ export default function ProfileHome() {
           Inställningar › Profil. En gäst har ingen tryckyta här. */}
       <Pressable
         style={({ pressed }) => [styles.head, pressed && styles.pressed]}
-        disabled={!own}
+        disabled={!own || signingOut}
         // Gästen: ingen knapp, namnet läses som rubrik som förut.
         accessible={own}
         accessibilityRole={own ? 'button' : undefined}
@@ -114,15 +144,15 @@ export default function ProfileHome() {
       </Pressable>
       <View style={styles.stats}>
         <Stat value={following} label="Följer" />
-        <Stat value={savedProducts.length} label="Sparade" />
+        <Stat value={saved} label="Sparade" />
       </View>
       <View style={styles.divider} />
 
       <GroupedSection>
         {isAnonymous ? (
-          <GroupedRow icon="user" label={PROFILE_TEXT.signIn} onPress={() => sheet.open(makeLoginStep())} />
+          <GroupedRow icon="user" label={PROFILE_TEXT.signIn} onPress={openLogin} />
         ) : null}
-        <GroupedRow icon="settings" label="Inställningar" badge={own ? requests.length : 0} onPress={() => panel.push('settings')} />
+        <GroupedRow icon="settings" label="Inställningar" badge={own ? requestCount : 0} onPress={() => panel.push('settings')} />
         <GroupedRow icon="info" label="Hjälp" onPress={() => panel.push('help')} />
         {!isAnonymous && profile ? (
           <GroupedRow icon="log-out" label={PROFILE_TEXT.signOut} onPress={signingOut ? undefined : confirmSignOut} />
