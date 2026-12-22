@@ -170,8 +170,49 @@ export async function signInWithApple(): Promise<AppleResult> {
   if (fullName) await supabase.auth.updateUser({ data: { full_name: fullName } });
 
   await finish(switched);
+  // Apples kod växlas mot en refresh-token på servern (brief 147), efter en
+  // eventuell ihopslagning så att den hamnar på rätt konto. JWT:n läses nu,
+  // innan anropet startar, så att en snabb utloggning inte byter konto.
+  // Inloggningen väntar inte på det.
+  const code = credential.authorizationCode;
+  if (code) {
+    const { data } = await supabase.auth.getSession();
+    const access = data.session?.access_token;
+    if (access) void saveAppleToken(code, access);
+  }
   // Kopplad gäst = nytt konto; annars inloggning på ett konto som fanns.
   return guest && !switched ? 'created' : 'signed_in';
+}
+
+/**
+ * Skickar Apples authorizationCode till Edge Function apple-token, som växlar
+ * den mot en refresh-token och sparar den (brief 147). Provar en gång till vid
+ * nätverksfel med samma JWT och ger sedan upp tyst. Koden gäller bara en gång,
+ * så ett svar från servern (även ett fel) prövas inte igen. I Expo Go hör
+ * koden till Expos app-id och Apple svarar nej; det är också tyst.
+ * Koden loggas aldrig.
+ */
+async function saveAppleToken(code: string, access: string): Promise<void> {
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      const res = await fetch(`${process.env.EXPO_PUBLIC_SUPABASE_URL}/functions/v1/apple-token`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${access}`,
+          apikey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '',
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({ authorization_code: code }),
+      });
+      if (!res.ok && __DEV__) {
+        const body = (await res.json().catch(() => null)) as { error?: string } | null;
+        console.warn('apple-token', res.status, body?.error ?? '');
+      }
+      return;
+    } catch {
+      // Nätverksfel: ett försök till.
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -251,11 +292,18 @@ export async function signOut(): Promise<void> {
 }
 
 /**
+ * Apple efter raderingen (brief 147): revoked = Kroona är borttagen hos Apple,
+ * not_revoked = Apple gick inte att nå eller token saknas (användaren får ta
+ * bort Kroona hos Apple själv), none = kontot hade ingen Apple-inloggning.
+ */
+export type AppleRevocation = 'revoked' | 'not_revoked' | 'none';
+
+/**
  * Raderar kontot (riktigt eller gäst) med all data, via Edge Function
  * delete-account som läser användaren ur JWT:n. Kastar LoginError om det inte
- * gick; då har inget rensats.
+ * gick; då har inget rensats. Returnerar hur det gick med Apple.
  */
-export async function deleteAccount(): Promise<void> {
+export async function deleteAccount(): Promise<AppleRevocation> {
   const { data } = await supabase.auth.getSession();
   const access = data.session?.access_token;
   if (!access) throw new LoginError('network');
@@ -266,7 +314,10 @@ export async function deleteAccount(): Promise<void> {
     throw new LoginError('network', e);
   });
   if (!res.ok) throw new LoginError('unknown', `delete-account ${res.status}`);
+  const body = (await res.json().catch(() => null)) as { apple?: unknown } | null;
+  const apple: AppleRevocation = body?.apple === 'revoked' || body?.apple === 'not_revoked' ? body.apple : 'none';
   // Användaren finns inte längre; utloggningen rensar bara sessionen på enheten.
   await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
   await startOverAsGuest();
+  return apple;
 }

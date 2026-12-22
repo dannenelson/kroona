@@ -24,6 +24,12 @@ export const DELETE_TEXT = {
       'Det du sparat, dina listor och önskelistor, det du följer och din profil tas bort. Dialoger och sökningar på den här enheten tas också bort. Det går inte att ångra.',
     done: 'Ditt konto är raderat',
   },
+  // Apple gick inte att nå, eller token saknas (brief 147): i systemets dialogruta efter raderingen.
+  apple: {
+    title: 'Ditt konto är raderat',
+    message: 'Ta också bort Kroona hos Apple: öppna Inställningar på telefonen, tryck på ditt namn och välj Logga in med Apple.',
+    ok: 'OK',
+  },
   guest: {
     row: 'Radera mina data',
     title: 'Radera din data?',
@@ -45,8 +51,9 @@ export default function DeleteAccountPage() {
   const remove = async () => {
     setDeleting(true);
     try {
-      await deleteAccount();
-      snackbar.show({ icon: 'deleted', text: texts.done });
+      const apple = await deleteAccount();
+      if (apple === 'not_revoked') Alert.alert(DELETE_TEXT.apple.title, DELETE_TEXT.apple.message, [{ text: DELETE_TEXT.apple.ok }]);
+      else snackbar.show({ icon: 'deleted', text: texts.done });
       panel.pop();
     } catch {
       snackbar.show({ icon: 'error', text: DELETE_TEXT.failed });

@@ -15,3 +15,6 @@ scripts/.verify-guest.json
 
 # Testbutiken (brief 104): bygget
 testbutik/dist/
+
+# Apples nycklar (brief 147): .p8-filen får aldrig ligga i repot.
+*.p8

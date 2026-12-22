@@ -14,7 +14,13 @@ verify_jwt = true
 verify_jwt = true
 
 [functions.delete-account]
-# Brief 90: läser användaren ur JWT:n (getUser) och raderar den.
+# Brief 90: läser användaren ur JWT:n (getUser) och raderar den. Brief 147:
+# återkallar också Apple-kopplingen efter raderingen.
+verify_jwt = true
+
+[functions.apple-token]
+# Brief 147: sparar Apples refresh-token efter inloggningen. Läser användaren
+# ur JWT:n (getUser); gäster nekas.
 verify_jwt = true
 
 [functions.import-feed]

@@ -26,6 +26,7 @@ import { checkFromPrice } from './verify-from-price';
 import { checkLogos } from './verify-logos';
 import { checkAvatar } from './verify-avatar';
 import { checkWishlistLink } from './verify-wishlist-link';
+import { checkAppleSecret } from './verify-apple-secret';
 import { checkDisplayNameRules } from './verify-display-name';
 import { checkProfileTopRules } from './verify-profile-top';
 import { checkSharedWishlists } from './verify-wishlists';
@@ -1194,6 +1195,10 @@ async function checkDeleteAccount(admin: SupabaseClient, productId: string) {
       ]);
       const before = await rowsFor(guest.id);
       const res = await callDelete(token);
+      const deleteBody = (await res.clone().json().catch(() => null)) as { apple?: string } | null;
+      if (deleteBody?.apple !== undefined) {
+        report(deleteBody.apple === 'none', `delete-account svarar apple: none för ${kind} utan Apple`, deleteBody.apple);
+      }
       const after = await rowsFor(guest.id);
       const othersLeft = await count(
         `select count(*)::int as n from public.follows where user_id = '${follower.id}' and target_id in ('${list.data!.id}', '${guest.id}')`,
@@ -1209,6 +1214,128 @@ async function checkDeleteAccount(admin: SupabaseClient, productId: string) {
     const follower = await testGuest();
     await pg().query(`delete from public.follows where user_id = $1 and target_type = 'person'`, [follower.id]);
     await resetTestGuest(pg(), follower.id);
+  }
+}
+
+/**
+ * Apple-token (brief 147): tabellen och funktionerna är stängda för klienter,
+ * raden försvinner med användaren, och Edge Function apple-token nekar anrop
+ * utan användare och gäster. En påhittad kod på ett testkonto med en påhittad
+ * Apple-identitet ska ge invalid_grant från Apple (rätt nyckel) och inget
+ * sparat; invalid_client betyder att Key ID, Team ID eller nyckeln är fel.
+ * Testkontot tas alltid bort (finally).
+ */
+async function checkAppleTokens(admin: SupabaseClient) {
+  const exists = await count(`select count(*)::int as n from pg_class where oid = to_regclass('private.apple_tokens')`);
+  if (!exists) {
+    console.log('⚠️  Apple-token: INTE KONTROLLERAT (kör migrationen 20261222180000_apple_tokens)');
+    return;
+  }
+
+  // 1. Klienterna når varken tabellen eller funktionerna.
+  const privileges = await pg().query<{ role: string; open: boolean }>(
+    `select r.role,
+            has_table_privilege(r.role, 'private.apple_tokens', 'select, insert, update, delete')
+            or has_function_privilege(r.role, 'public.save_apple_token(uuid, text)', 'execute')
+            or has_function_privilege(r.role, 'public.get_apple_token(uuid)', 'execute') as open
+       from (values ('anon'), ('authenticated')) as r(role)`,
+  );
+  const open = privileges.rows.filter((r) => r.open).map((r) => r.role);
+  report(open.length === 0, 'Apple-token: anon och authenticated når varken tabellen eller funktionerna', open.join(', ') || 'stängt');
+  const [account] = await accounts(admin, 1);
+  const anon = createClient(env.url, env.anonKey, noSession);
+  const calls = [
+    await anon.rpc('get_apple_token', { p_user: account.id }),
+    await anon.rpc('save_apple_token', { p_user: account.id, p_token: 'x' }),
+    await account.client.rpc('get_apple_token', { p_user: account.id }),
+    await account.client.rpc('save_apple_token', { p_user: account.id, p_token: 'x' }),
+  ];
+  report(
+    calls.every((c) => c.error && c.data == null),
+    'Apple-token: anon och en inloggad användare kan inte anropa funktionerna via API:t',
+    calls.map((c) => c.error?.code ?? 'accepterades').join(', '),
+  );
+
+  const tokenRows = (userId: string) => count(`select count(*)::int as n from private.apple_tokens where user_id = '${userId}'`);
+  const ids: string[] = [];
+  try {
+    // 2. Raden försvinner med användaren (on delete cascade).
+    const plain = await createTestUser(admin, 'apple-cascade');
+    ids.push(plain.id);
+    const saved = await admin.rpc('save_apple_token', { p_user: plain.id, p_token: 'verify-not-a-real-token' });
+    const saved2 = await admin.rpc('save_apple_token', { p_user: plain.id, p_token: 'verify-not-a-real-token-2' });
+    const stored = await admin.rpc('get_apple_token', { p_user: plain.id });
+    const before = await tokenRows(plain.id);
+    await admin.auth.admin.deleteUser(plain.id);
+    const after = await tokenRows(plain.id);
+    report(
+      !saved.error && !saved2.error && stored.data === 'verify-not-a-real-token-2' && before === 1 && after === 0,
+      'Apple-token: service role sparar (skriver över) och läser, och raden försvinner med användaren',
+      `${saved.error?.code ?? saved2.error?.code ?? 'ok'}, ${before} → ${after}`,
+    );
+
+    // 3. Edge Function apple-token.
+    const callToken = (bearer: string, body: unknown) =>
+      fetch(`${env.url}/functions/v1/apple-token`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${bearer}`, apikey: env.anonKey, 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+    const noUser = await callToken(env.anonKey, { authorization_code: 'x' });
+    if (noUser.status === 404) {
+      console.log('⚠️  apple-token: INTE KONTROLLERAT (deploya Edge Function apple-token)');
+      return;
+    }
+    report(noUser.status === 401, 'apple-token nekar ett anrop utan användare', `${noUser.status}`);
+    const guest = await testGuest();
+    const asGuest = await callToken(guest.token, { authorization_code: 'x' });
+    report(asGuest.status === 403, 'apple-token nekar en gäst', `${asGuest.status}`);
+
+    // Ett testkonto med en påhittad Apple-identitet. Sub kan inte vara riktigt:
+    // Apples har formen 000000.<32 hex>.0000.
+    const fake = await newPermanent(admin, 'apple');
+    ids.push(fake.id);
+    const fakeSub = `kroona-verify-not-an-apple-sub-${randomBytes(6).toString('hex')}`;
+    await pg().query(
+      `insert into auth.identities (provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+       values ($1, $2, $3, 'apple', now(), now(), now())`,
+      [fakeSub, fake.id, JSON.stringify({ sub: fakeSub, email: `${fakeSub}@privaterelay.invalid` })],
+    );
+    const fakeCode = `c${randomBytes(16).toString('hex')}.0.verify.${randomBytes(8).toString('hex')}`;
+    const exchanged = await callToken(fake.token, { authorization_code: fakeCode });
+    const body = (await exchanged.json().catch(() => null)) as Record<string, unknown> | null;
+    const code = typeof body?.error === 'string' ? body.error : '';
+    const onlyCode = body !== null && Object.keys(body).length === 1;
+    const nothingSaved = (await tokenRows(fake.id)) === 0;
+    if (code === 'not_configured') {
+      console.log('⚠️  apple-token mot Apple: INTE KONTROLLERAT (secrets APPLE_TEAM_ID, APPLE_KEY_ID och APPLE_PRIVATE_KEY saknas)');
+    } else if (code === 'invalid_client') {
+      report(false, 'apple-token mot Apple: Apple svarar invalid_client, så Key ID, Team ID eller nyckeln (APPLE_PRIVATE_KEY) är fel', `${exchanged.status}`);
+    } else {
+      report(
+        code === 'invalid_grant' && onlyCode && nothingSaved,
+        'apple-token mot Apple: en påhittad kod ger invalid_grant (nyckeln godtas), bara felkoden i svaret och inget sparat',
+        `${exchanged.status} ${code || 'inget felkod'}, fält: ${body ? Object.keys(body).join(',') : 'inget'}, sparat: ${!nothingSaved}`,
+      );
+    }
+
+    // 4. delete-account på kontot med Apple-identitet men utan token: not_revoked.
+    const deleted = await fetch(`${env.url}/functions/v1/delete-account`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${fake.token}`, apikey: env.anonKey },
+    });
+    const result = (await deleted.json().catch(() => null)) as { deleted?: boolean; apple?: string } | null;
+    if (deleted.ok && result?.apple === undefined) {
+      console.log('⚠️  delete-account och Apple: INTE KONTROLLERAT (deploya den nya delete-account)');
+    } else {
+      report(
+        deleted.ok && result?.deleted === true && result.apple === 'not_revoked',
+        'delete-account raderar ett Apple-konto utan sparad token och svarar apple: not_revoked',
+        `${deleted.status} ${result?.apple ?? ''}`,
+      );
+    }
+  } finally {
+    for (const id of ids) await admin.auth.admin.deleteUser(id).catch(() => undefined);
   }
 }
 
@@ -1420,6 +1547,8 @@ async function main() {
     // --- Radera konto (brief 90) ----------------------------------------------
     console.log('\nRadera konto (brief 90)');
     await checkDeleteAccount(admin, productId);
+    console.log('\nApple-token (brief 147)');
+    await checkAppleTokens(admin);
     await checkAvatarStorage(admin);
 
     // --- Listmotorn (brief 95) --------------------------------------------------
@@ -1489,6 +1618,8 @@ async function main() {
     checkAvatar(report);
     console.log('\nLänken till en önskelista (brief 140)');
     checkWishlistLink(report);
+    console.log('\nApples klienthemlighet (brief 147)');
+    await checkAppleSecret(report);
     console.log('\nVisningsnamn (brief 134)');
     checkDisplayNameRules(report);
     await checkDisplayNameInDb(admin);

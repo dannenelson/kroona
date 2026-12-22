@@ -8,11 +8,18 @@
 // bort av triggrar (migrationen follow_cleanup). Profilbilden i bucketen avatars
 // (brief 133) och dolda bilder i bucketen moderation (brief 145b) tas bort här.
 //
-// Återkallelse av Apple-token görs i steg F (telefonbygge).
+// Apple (brief 147, App Store 5.1.1(v)): kontots Apple-identitet och sparade
+// refresh-token läses innan något raderas (raden i private.apple_tokens
+// försvinner med användaren). Efter raderingen återkallas token hos Apple, två
+// försök. Ett fel hos Apple stoppar aldrig raderingen. Svaret får apple:
+// revoked, not_revoked (Apple gick inte att nå, eller token saknas, till
+// exempel för konton från före brief 147) eller none (inget Apple-konto).
+// Appen visar då en text om att ta bort Kroona hos Apple för hand.
 //
 // Deploy: npx supabase functions deploy delete-account --remote=<ref> --yes
 
 import { createClient } from "npm:@supabase/supabase-js@2.120.0";
+import { appleSubOf, readAppleConfig, revokeToken } from "../_shared/apple.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -46,6 +53,16 @@ Deno.serve(async (req: Request) => {
   const user = data.user;
   if (error || !user) return jsonResponse({ error: "A signed-in user (anonymous or permanent) is required" }, 401);
 
+  // 1. Apple: läses innan något raderas.
+  const hasApple = appleSubOf(user) !== null;
+  let appleToken: string | null = null;
+  if (hasApple) {
+    const { data: stored, error: readError } = await admin.rpc("get_apple_token", { p_user: user.id });
+    if (readError) console.error("apple token read failed", readError.code ?? "unknown");
+    else if (typeof stored === "string" && stored) appleToken = stored;
+  }
+
+  // 2. Radera användaren som förut. Misslyckas det återkallas inget.
   const { error: deleteError } = await admin.auth.admin.deleteUser(user.id);
   if (deleteError) {
     console.error("deleteUser failed", deleteError.status ?? "unknown");
@@ -61,5 +78,21 @@ Deno.serve(async (req: Request) => {
       if (filesError) console.error(`${bucket} cleanup failed`, filesError.message);
     }
   }
-  return jsonResponse({ deleted: true }, 200);
+
+  // 3. Återkalla hos Apple med token från 1.
+  let apple: "revoked" | "not_revoked" | "none" = "none";
+  if (hasApple) {
+    apple = "not_revoked";
+    const config = readAppleConfig((name) => Deno.env.get(name));
+    if (!config) console.error("apple revoke: not_configured");
+    else if (!appleToken) console.error("apple revoke: no_token");
+    else {
+      for (let attempt = 1; attempt <= 2 && apple !== "revoked"; attempt++) {
+        const result = await revokeToken(config, appleToken);
+        if (result.ok) apple = "revoked";
+        else console.error("apple revoke failed", attempt, result.error);
+      }
+    }
+  }
+  return jsonResponse({ deleted: true, apple }, 200);
 });
