@@ -39,6 +39,7 @@ import PendingWishlistJoin from '../components/wishlist/PendingWishlistJoin';
 import { removeObsoleteKeys } from '../lib/localData';
 import { SheetProvider } from '../components/Sheet';
 import ProfilePanelHost from '../components/profile/ProfilePanel';
+import GuidelinesGate from '../components/auth/GuidelinesGate';
 import { AnchoredMenuProvider } from '../components/AnchoredMenu';
 
 export default function RootLayout() {
@@ -113,6 +114,8 @@ function AppShell() {
           <AnchoredMenuProvider>
           {/* Helskärmslager för miniflöden (Sheet, brief 33). */}
           <SheetProvider>
+            {/* Riktlinjerna vid start för konton som inte har godkänt (brief 145). */}
+            <GuidelinesGate />
             {/* Profilpanelen (brief 135) från vänster: över skärmarna, under arken. */}
             <ProfilePanelHost>
             {/* Spik (brief 18): blank stack från react-native-screen-transitions.

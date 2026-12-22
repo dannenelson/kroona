@@ -30,6 +30,7 @@ import { checkProfileTopRules } from './verify-profile-top';
 import { checkSharedWishlists } from './verify-wishlists';
 import { checkGoLimits } from './verify-go-limits';
 import { resetTestGuest, testGuest } from './lib/test-guest';
+import { GUIDELINES_VERSION } from '../lib/guidelines';
 
 /**
  * Facit från inventeringen av data/ (brief 86). Varianter: en per kombination
@@ -209,13 +210,16 @@ async function checkPermanentAccounts(admin: SupabaseClient, productId: string) 
  * Ett riktigt testkonto (e-post på testdomänen) inloggat med kod. Skapas med
  * service role, utan anonym inloggning (brief 98: Supabase tillåter 30 i timmen).
  */
-async function newPermanent(admin: SupabaseClient, tag: string) {
+async function newPermanent(admin: SupabaseClient, tag: string, options: { guidelines?: boolean } = {}) {
   const email = `verify-${tag}-${randomBytes(3).toString('hex')}@${TEST_DOMAIN}`;
   const created = await admin.auth.admin.createUser({ email, email_confirm: true });
   if (created.error || !created.data.user) throw new Error(`Kunde inte skapa testkonto: ${created.error?.message}`);
   const client = createClient(env.url, env.anonKey, noSession);
   const link = await admin.auth.admin.generateLink({ type: 'magiclink', email });
   const signed = await client.auth.verifyOtp({ email, token: (link.data.properties as { email_otp?: string }).email_otp ?? '', type: 'email' });
+  // Riktlinjerna (brief 145): appen godkänner när kontot blir riktigt. Utan
+  // godkännande kan kontot inte publicera. Före migrationen finns inte funktionen.
+  if (options.guidelines !== false) await client.rpc('accept_guidelines', { p_version: GUIDELINES_VERSION });
   return { client, id: created.data.user.id, token: signed.data.session?.access_token ?? '' };
 }
 
@@ -672,6 +676,292 @@ async function checkFollowRequestsInDb(admin: SupabaseClient) {
 }
 
 /**
+ * Brief 145: riktlinjer, ordfilter, rapportera, blockera och dölj. Före
+ * migrationen moderation hoppas kontrollen över (räknas inte som godkänd).
+ */
+async function checkModerationInDb(admin: SupabaseClient) {
+  const migrated = await count(`select count(*)::int as n from pg_tables where tablename = 'reports'`);
+  if (!migrated) {
+    console.log('⚠️  moderering: INTE KONTROLLERAT (kör migrationen 20261222150000_moderation)');
+    return;
+  }
+  const ids: string[] = [];
+  try {
+    const rpc = async (client: SupabaseClient, fn: string, args: Record<string, unknown> = {}) => {
+      const res = await client.rpc(fn, args);
+      return res.error ? `fel:${res.error.code}` : res.data;
+    };
+    const code = (error: { code?: string } | null) => error?.code ?? 'accepterades';
+
+    // --- Riktlinjer --------------------------------------------------------------
+    const raw = await newPermanent(admin, 'rules', { guidelines: false });
+    ids.push(raw.id);
+    const rawPublic = await raw.client.from('profiles').update({ is_public: true }).eq('id', raw.id);
+    const rawBio = await raw.client.from('profiles').update({ bio: 'Hej' }).eq('id', raw.id);
+    const rawName = await raw.client.from('profiles').update({ name: 'Nytt namn' }).eq('id', raw.id);
+    const rawList = await raw.client.from('collections').insert({ name: 'Publik (riktlinjer)', owner_user_id: raw.id, visibility: 'public' });
+    report(
+      [rawPublic, rawBio, rawName, rawList].every((r) => denied(r.error) && r.error?.message.includes('guidelines_required')),
+      'riktlinjer: utan godkännande kan kontot inte publicera (profil, bio, namn, publik samling)',
+      [rawPublic, rawBio, rawName, rawList].map((r) => code(r.error)).join(' '),
+    );
+    const rawPrivate = await raw.client.from('collections').insert({ name: 'Privat (riktlinjer)', owner_user_id: raw.id }).select('id').single();
+    report(!rawPrivate.error, 'riktlinjer: utan godkännande går det att spara privat', rawPrivate.error?.message ?? '');
+    const sneak = await raw.client
+      .from('profiles')
+      .update({ guidelines_accepted_at: new Date().toISOString(), guidelines_version: GUIDELINES_VERSION })
+      .eq('id', raw.id);
+    const sneaked = (await admin.from('profiles').select('guidelines_accepted_at').eq('id', raw.id).single()).data as {
+      guidelines_accepted_at: string | null;
+    };
+    report(!sneaked.guidelines_accepted_at, 'riktlinjer: godkännandet kan inte skrivas direkt i profilen', code(sneak.error));
+    const wrong = await rpc(raw.client, 'accept_guidelines', { p_version: '2000-01' });
+    const accepted = await rpc(raw.client, 'accept_guidelines', { p_version: GUIDELINES_VERSION });
+    const afterAccept = await raw.client.from('profiles').update({ bio: 'Hej' }).eq('id', raw.id);
+    report(
+      wrong === 'invalid' && accepted === 'ok' && !afterAccept.error,
+      'riktlinjer: fel version nekas, rätt version godkänns och sedan går det att publicera',
+      `${wrong} ${accepted} ${code(afterAccept.error)}`,
+    );
+    const guest = await testGuest();
+    report((await rpc(guest.client, 'accept_guidelines', { p_version: GUIDELINES_VERSION })) === 'denied', 'riktlinjer: en gäst kan inte godkänna');
+
+    // --- Ordfilter ---------------------------------------------------------------
+    const w = await newPermanent(admin, 'words');
+    ids.push(w.id);
+    const banned = (error: { code?: string; message?: string } | null) => error?.code === '23514' && !!error.message?.includes('banned_words');
+    const nameRes = await w.client.from('profiles').update({ name: 'Fuck Off' }).eq('id', w.id);
+    const bioRes = await w.client.from('profiles').update({ bio: 'Jag är en h0ra' }).eq('id', w.id);
+    const handleRes = await w.client.from('profiles').update({ handle: `fuckyou${randomBytes(2).toString('hex')}` }).eq('id', w.id);
+    const handleCheck = await rpc(w.client, 'handle_available', { p_handle: 'motherfucker1' });
+    const listName = await w.client.from('collections').insert({ name: 'Kuk', owner_user_id: w.id });
+    const wishlist = await w.client
+      .from('collections')
+      .insert({ name: 'Önskningar (ord)', owner_user_id: w.id, kind: 'wishlist' })
+      .select('id')
+      .single();
+    const listDesc = await w.client.from('collections').update({ description: 'för fittor' }).eq('id', wishlist.data?.id ?? '');
+    const productId = ((await admin.from('products').select('id').limit(1).single()).data as { id: string }).id;
+    await w.client.from('collection_items').insert({ collection_id: wishlist.data?.id, product_id: productId });
+    const note = await w.client
+      .from('collection_items')
+      .update({ note: 'Till min neger' })
+      .eq('collection_id', wishlist.data?.id ?? '')
+      .eq('product_id', productId);
+    report(
+      banned(nameRes.error) && banned(bioRes.error) && banned(listName.error) && banned(listDesc.error) && banned(note.error),
+      'ordfilter: visningsnamn, bio, samlingens namn och beskrivning och anteckningen nekas med banned_words',
+      [nameRes, bioRes, listName, listDesc, note].map((r) => code(r.error)).join(' '),
+    );
+    report(
+      handleRes.error?.code === '23514' && handleCheck === 'taken',
+      'ordfilter: användarnamn med ett ord ur listan är reserverade',
+      `${code(handleRes.error)} ${handleCheck}`,
+    );
+    const clean = await w.client.from('profiles').update({ bio: 'Slutet gott, allting gott. Fagerlund, Hora­zio?' }).eq('id', w.id);
+    const cleanHandle = await rpc(w.client, 'handle_available', { p_handle: `grapes${randomBytes(2).toString('hex')}` });
+    report(!clean.error && cleanHandle === 'ok', 'ordfilter: vanliga ord som liknar ord ur listan går igenom', `${code(clean.error)} ${cleanHandle}`);
+
+    // --- Rapportera ----------------------------------------------------------------
+    const r1 = await newPermanent(admin, 'rep1');
+    const r2 = await newPermanent(admin, 'rep2');
+    ids.push(r1.id, r2.id);
+    const r2List = await r2.client
+      .from('collections')
+      .insert({ name: 'Rapporterad (kontroll)', owner_user_id: r2.id, visibility: 'public' })
+      .select('id')
+      .single();
+    const first = await rpc(r1.client, 'report_content', { p_type: 'profile', p_target: r2.id, p_reason: 'spam' });
+    const again = await rpc(r1.client, 'report_content', { p_type: 'profile', p_target: r2.id, p_reason: 'inappropriate' });
+    const otherEmpty = await rpc(r1.client, 'report_content', { p_type: 'collection', p_target: r2List.data?.id, p_reason: 'other' });
+    const otherText = await rpc(r1.client, 'report_content', {
+      p_type: 'collection',
+      p_target: r2List.data?.id,
+      p_reason: 'other',
+      p_details: 'Konstig samling',
+    });
+    const self = await rpc(r1.client, 'report_content', { p_type: 'profile', p_target: r1.id, p_reason: 'spam' });
+    const kroonaList = (
+      await pg().query<{ id: string }>(`select id from public.collections where owner_is_kroona limit 1`)
+    ).rows[0]?.id;
+    const kroona = await rpc(r1.client, 'report_content', { p_type: 'collection', p_target: kroonaList, p_reason: 'spam' });
+    const guestReport = await rpc(guest.client, 'report_content', { p_type: 'profile', p_target: r2.id, p_reason: 'spam' });
+    const stored = await count(`select count(*)::int as n from public.reports where reporter_id = '${r1.id}'`);
+    report(
+      first === 'ok' && again === 'already' && otherEmpty === 'invalid' && otherText === 'ok' && stored === 2,
+      'rapportera: en gång per mål medan den är öppen, Annat kräver text',
+      `${first} ${again} ${otherEmpty} ${otherText} (${stored} rader)`,
+    );
+    report(
+      self === 'invalid' && kroona === 'invalid' && guestReport === 'denied',
+      'rapportera: inte sig själv, inte Kroonas samlingar, inte som gäst',
+      `${self} ${kroona} ${guestReport}`,
+    );
+    const readOwn = await r1.client.from('reports').select('id');
+    const readOther = await r2.client.from('reports').select('id');
+    const writeDirect = await r1.client.from('reports').insert({ reporter_id: r1.id, target_type: 'profile', target_id: r2.id, reason: 'spam' });
+    report(
+      !!readOwn.error && !!readOther.error && !!writeDirect.error,
+      'rapportera: ingen läser rapporter, inte heller rapportören, och ingen skriver direkt',
+      `${code(readOwn.error)} ${code(readOther.error)} ${code(writeDirect.error)}`,
+    );
+    const adminList = await rpc(r1.client, 'admin_reports', { p_status: 'open' });
+    report(String(adminList).startsWith('fel:42501'), 'rapportera: portalens lista kräver Kroona-admin', String(adminList).slice(0, 20));
+
+    // --- Blockera -------------------------------------------------------------------
+    const a = await newPermanent(admin, 'blka');
+    const b = await newPermanent(admin, 'blkb');
+    const c = await newPermanent(admin, 'blkc');
+    ids.push(a.id, b.id, c.id);
+    await a.client.from('profiles').update({ is_public: true }).eq('id', a.id);
+    await b.client.from('profiles').update({ is_public: true }).eq('id', b.id);
+    const aList = await a.client
+      .from('collections')
+      .insert({ name: 'A:s samling (blockera)', owner_user_id: a.id, visibility: 'public' })
+      .select('id')
+      .single();
+    await rpc(b.client, 'follow_person', { p_target: a.id });
+    await rpc(a.client, 'follow_person', { p_target: b.id });
+    // A:s önskelista delad med B, med en reservation; B:s delad med A.
+    const aWish = await a.client.from('collections').insert({ name: 'A önskar', owner_user_id: a.id, kind: 'wishlist' }).select('id').single();
+    const bWish = await b.client.from('collections').insert({ name: 'B önskar', owner_user_id: b.id, kind: 'wishlist' }).select('id').single();
+    await a.client.from('collection_items').insert({ collection_id: aWish.data?.id, product_id: productId });
+    const aToken = (await rpc(a.client, 'wishlist_share_link', { p_collection: aWish.data?.id })) as string;
+    const bToken = (await rpc(b.client, 'wishlist_share_link', { p_collection: bWish.data?.id })) as string;
+    await rpc(b.client, 'wishlist_join', { p_token: aToken });
+    await rpc(a.client, 'wishlist_join', { p_token: bToken });
+    await rpc(b.client, 'wishlist_reserve', { p_collection: aWish.data?.id, p_product: productId });
+    const before = await count(
+      `select (select count(*) from public.follows where target_type = 'person' and ((user_id = '${a.id}' and target_id = '${b.id}') or (user_id = '${b.id}' and target_id = '${a.id}')))
+        + (select count(*) from public.wishlist_members where user_id in ('${a.id}', '${b.id}') and collection_id in ('${aWish.data?.id}', '${bWish.data?.id}'))
+        + (select count(*) from public.wishlist_reservations where user_id = '${b.id}')::int as n`,
+    );
+
+    const blocked = await rpc(a.client, 'block_user', { p_target: b.id });
+    const after = await count(
+      `select (select count(*) from public.follows where target_type = 'person' and ((user_id = '${a.id}' and target_id = '${b.id}') or (user_id = '${b.id}' and target_id = '${a.id}')))
+        + (select count(*) from public.wishlist_members where user_id in ('${a.id}', '${b.id}') and collection_id in ('${aWish.data?.id}', '${bWish.data?.id}'))
+        + (select count(*) from public.wishlist_reservations where user_id = '${b.id}')
+        + (select count(*) from public.notifications where type like 'follow_%' and ((user_id = '${a.id}' and payload->>'user_id' = '${b.id}') or (user_id = '${b.id}' and payload->>'user_id' = '${a.id}')))
+        + (select count(*) from public.notifications where user_id = '${b.id}' and type like 'wishlist_%')::int as n`,
+    );
+    report(
+      blocked === 'ok' && before === 5 && after === 0,
+      'blockera: följningar, mottagare och reservationer åt båda hållen borta, utan notiser',
+      `${blocked}, före ${before}, efter ${after}`,
+    );
+    const seesProfile = async (client: SupabaseClient, target: string) =>
+      ((await client.from('profiles').select('id').eq('id', target)).data ?? []).length === 1;
+    const bSeesA = await seesProfile(b.client, a.id);
+    const aSeesB = await seesProfile(a.client, b.id);
+    const bView = await b.client.rpc('profile_view', { p_key: a.id });
+    const aView = await a.client.rpc('profile_view', { p_key: b.id });
+    const bSeesList = ((await b.client.from('collections').select('id').eq('id', aList.data?.id ?? '')).data ?? []).length;
+    report(
+      !bSeesA && !aSeesB && bView.data === null && aView.data === null && bSeesList === 0,
+      'blockera: profil, profilsida och samlingar osynliga åt båda hållen',
+      `${bSeesA} ${aSeesB} ${JSON.stringify(bView.data)?.slice(0, 20)} ${bSeesList}`,
+    );
+    const cSeesA = await seesProfile(c.client, a.id);
+    report(cSeesA, 'blockera: andra ser fortfarande profilen');
+    const followAgain = await rpc(b.client, 'follow_person', { p_target: a.id });
+    const followBack = await rpc(a.client, 'follow_person', { p_target: b.id });
+    const directFollow = await b.client.from('follows').insert({ user_id: b.id, target_type: 'person', target_id: a.id });
+    report(
+      followAgain === 'invalid' && followBack === 'invalid' && !!directFollow.error,
+      'blockera: ingen kan följa eller be om att följa åt något håll',
+      `${followAgain} ${followBack} ${code(directFollow.error)}`,
+    );
+    const joinA = (await rpc(b.client, 'wishlist_join', { p_token: aToken })) as { status: string } | string;
+    const joinB = (await rpc(a.client, 'wishlist_join', { p_token: bToken })) as { status: string } | string;
+    report(
+      typeof joinA === 'object' && joinA.status === 'invalid' && typeof joinB === 'object' && joinB.status === 'invalid',
+      'blockera: länken till den andras önskelista svarar invalid',
+      `${JSON.stringify(joinA)} ${JSON.stringify(joinB)}`,
+    );
+    const aBlocks = ((await a.client.rpc('blocked_list')).data ?? []) as { user_id: string }[];
+    const bBlocks = (await b.client.from('blocks').select('blocker_id')).data ?? [];
+    report(
+      aBlocks.length === 1 && aBlocks[0].user_id === b.id && bBlocks.length === 0,
+      'blockera: den som blockerar ser listan, den blockerade ser ingenting',
+    );
+    const writeBlock = await b.client.from('blocks').insert({ blocker_id: b.id, blocked_id: c.id });
+    report(!!writeBlock.error, 'blockera: kan inte skrivas direkt i tabellen', code(writeBlock.error));
+    const unblocked = await rpc(a.client, 'unblock_user', { p_target: b.id });
+    const followsAfter = await count(
+      `select count(*)::int as n from public.follows where target_type = 'person' and user_id in ('${a.id}', '${b.id}') and target_id in ('${a.id}', '${b.id}')`,
+    );
+    report(
+      unblocked === 'ok' && (await seesProfile(b.client, a.id)) && followsAfter === 0,
+      'häv blockering: profilen syns igen, följningarna kommer inte tillbaka',
+      `${unblocked}, följningar ${followsAfter}`,
+    );
+    report((await rpc(guest.client, 'block_user', { p_target: a.id })) === 'denied', 'blockera: en gäst kan inte blockera');
+
+    // --- Dölj -------------------------------------------------------------------------
+    const h = await newPermanent(admin, 'hide');
+    const viewer = await newPermanent(admin, 'hidev');
+    ids.push(h.id, viewer.id);
+    await h.client.from('profiles').update({ is_public: true, bio: 'Min bio (dölj)', name: 'Hedda Dold' }).eq('id', h.id);
+    const hList = await h.client
+      .from('collections')
+      .insert({ name: 'Dold samling (kontroll)', owner_user_id: h.id, visibility: 'public' })
+      .select('id')
+      .single();
+    await rpc(viewer.client, 'report_content', { p_type: 'profile', p_target: h.id, p_reason: 'inappropriate' });
+    const hideBio = await admin.rpc('admin_hide_profile_part', { p_user: h.id, p_part: 'bio' });
+    const hideName = await admin.rpc('admin_hide_profile_part', { p_user: h.id, p_part: 'name' });
+    const hideList = await admin.rpc('admin_hide_collection', { p_collection: hList.data?.id });
+    const seen = (await viewer.client.from('profiles').select('name, bio').eq('id', h.id).single()).data as {
+      name: string;
+      bio: string | null;
+    } | null;
+    const seenView = (await viewer.client.rpc('profile_view', { p_key: h.id })).data as { bio: string | null; collections: number } | null;
+    const viewerList = ((await viewer.client.from('collections').select('id').eq('id', hList.data?.id ?? '')).data ?? []).length;
+    report(
+      !hideBio.error && !hideName.error && !hideList.error && seen?.bio === null && seen?.name === 'Användare' && seenView?.bio === null && seenView?.collections === 0 && viewerList === 0,
+      'dölj: andra ser inte bion, namnet blir "Användare" och samlingen är borta',
+      `${hideBio.error?.message ?? ''}${hideName.error?.message ?? ''}${hideList.error?.message ?? ''} ${JSON.stringify(seen)} ${viewerList}`,
+    );
+    const own = ((await h.client.rpc('own_hidden_content')).data ?? []) as { part: string; value: string }[];
+    const ownList = ((await h.client.from('collections').select('id, hidden_by_kroona_at').eq('id', hList.data?.id ?? '')).data ?? []).length;
+    const hNotes = await count(`select count(*)::int as n from public.notifications where user_id = '${h.id}' and type = 'moderation_hidden'`);
+    report(
+      own.some((o) => o.part === 'bio' && o.value === 'Min bio (dölj)') && own.some((o) => o.part === 'name' && o.value === 'Hedda Dold') && ownList === 1 && hNotes === 3,
+      'dölj: ägaren ser sitt dolda innehåll och sin samling och får en notis per del',
+      `${JSON.stringify(own)} ${ownList} notiser ${hNotes}`,
+    );
+    const viewerHidden = ((await viewer.client.rpc('own_hidden_content')).data ?? []) as unknown[];
+    report(viewerHidden.length === 0, 'dölj: ingen annan läser det dolda');
+    const actioned = await count(`select count(*)::int as n from public.reports where target_id = '${h.id}' and status = 'actioned'`);
+    report(actioned === 1, 'dölj: målets öppna rapporter blir actioned', String(actioned));
+    const unhideSelf = await h.client.from('collections').update({ hidden_by_kroona_at: null }).eq('id', hList.data?.id ?? '');
+    const stillHidden = await count(`select count(*)::int as n from public.collections where id = '${hList.data?.id}' and hidden_by_kroona_at is not null`);
+    report(stillHidden === 1, 'dölj: ägaren kan inte visa sin samling igen själv', code(unhideSelf.error));
+    await h.client.from('profiles').update({ bio: 'Ny bio' }).eq('id', h.id);
+    const flags = (await admin.from('profiles').select('bio_hidden_at, name_hidden_at').eq('id', h.id).single()).data as {
+      bio_hidden_at: string | null;
+      name_hidden_at: string | null;
+    };
+    const left = ((await h.client.rpc('own_hidden_content')).data ?? []) as { part: string }[];
+    report(
+      flags.bio_hidden_at === null && flags.name_hidden_at !== null && left.length === 1 && left[0].part === 'name',
+      'dölj: ändrar ägaren den dolda delen försvinner flaggan för just den',
+      JSON.stringify(flags),
+    );
+    await admin.rpc('admin_show_collection', { p_collection: hList.data?.id });
+    const shown = ((await viewer.client.from('collections').select('id').eq('id', hList.data?.id ?? '')).data ?? []).length;
+    report(shown === 1, 'dölj: Visa igen gör samlingen synlig');
+    const dismiss = await admin.rpc('admin_dismiss_reports', { p_type: 'collection', p_target: r2List.data?.id });
+    const dismissed = await count(`select count(*)::int as n from public.reports where target_id = '${r2List.data?.id}' and status = 'dismissed'`);
+    report(!dismiss.error && dismissed === 1, 'avfärda: målets öppna rapporter blir dismissed', dismiss.error?.message ?? String(dismissed));
+  } finally {
+    await pg().query(`delete from public.reports where reporter_id = any($1::uuid[]) or target_id = any($1::uuid[])`, [ids]).catch(() => undefined);
+    for (const id of ids) await admin.auth.admin.deleteUser(id).catch(() => undefined);
+  }
+}
+
+/**
  * Profilbilder (brief 133): bara riktiga konton, bara i den egna mappen.
  * Innan migrationen avatars är körd finns ingen bucket; då syns det i utskriften
  * och kontrollen hoppas över (den räknas inte som godkänd).
@@ -1056,6 +1346,8 @@ async function main() {
     await checkHandleRulesInDb(admin);
     console.log('\nFölja och följförfrågningar (brief 144b)');
     await checkFollowRequestsInDb(admin);
+    console.log('\nRapportera, blockera, ordfilter, riktlinjer och dölj (brief 145)');
+    await checkModerationInDb(admin);
 
     // --- Delade önskelistor (brief 136) ---------------------------------------------
     console.log('\nDelade önskelistor (brief 136)');

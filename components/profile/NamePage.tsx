@@ -4,9 +4,10 @@ import { useState } from 'react';
 import { useSnackbar } from '../Snackbar';
 import ProfileFieldPage from './ProfileFieldPage';
 import { usePanel } from './panelContext';
-import { useOwnProfile, useProfileActions } from '../../lib/db/profile';
+import { useOwnProfile, useProfileActions, type SaveResult } from '../../lib/db/profile';
 import { DISPLAY_NAME_MAX, checkDisplayName, normalizeDisplayName } from '../../lib/displayName';
 import { LOGIN_ERROR_TEXT } from '../../lib/auth';
+import { MODERATION_TEXT } from '../../lib/moderationErrors';
 
 /** Texterna; går att byta här. */
 export const NAME_TEXT = {
@@ -29,7 +30,7 @@ export default function NamePage() {
   // Ett konto utan namn börjar tomt: regeln visas först när man har skrivit eller försökt spara.
   const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<SaveResult | null>(null);
   const status = checkDisplayName(name);
   const changed = normalizeDisplayName(name) !== current;
 
@@ -37,10 +38,10 @@ export default function NamePage() {
     setTouched(true);
     if (status !== 'ok' || !changed || busy) return;
     setBusy(true);
-    const ok = await updateName(name);
+    const result = await updateName(name);
     setBusy(false);
-    if (!ok) {
-      setFailed(true);
+    if (result !== 'ok') {
+      setFailed(result);
       return;
     }
     panel.pop();
@@ -54,13 +55,13 @@ export default function NamePage() {
       onChangeText={(text) => {
         setName(text);
         setTouched(true);
-        setFailed(false);
+        setFailed(null);
       }}
       autoCapitalize="words"
       hint={NAME_TEXT.hint}
       message={
         failed
-          ? LOGIN_ERROR_TEXT.network
+          ? failedText(failed)
           : status === 'length'
             ? NAME_TEXT.length
             : status === 'empty' && touched
@@ -72,4 +73,13 @@ export default function NamePage() {
       onSave={save}
     />
   );
+}
+
+/** Felet under fältet: ordfiltret, riktlinjerna (brief 145) eller nätet. */
+function failedText(result: SaveResult): string {
+  return result === 'banned'
+    ? MODERATION_TEXT.bannedWords
+    : result === 'guidelines'
+      ? MODERATION_TEXT.guidelines
+      : LOGIN_ERROR_TEXT.network;
 }

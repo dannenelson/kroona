@@ -90,6 +90,7 @@ Kroona företag
 | **Produkter** | Sök vilken produkt som helst. Se källa per fält. Rätta och **lås** fält med orsak. Se varningar när en källa säger något annat än låset. Dölj produkt. Markera utvald. | Matchningskön | Fas 1 |
 | **Redaktionella samlingar** | Kroonas egna samlingar, samma verktyg som företagens. | Samlingar | Fas 1 |
 | **Köp och provision** | Alla konverteringar, avvisade rapporter med orsak, markera Paid. | Organisationer | Fas 1 |
+| **Rapporter** | ✅ Byggd (brief 145, `/rapporter`). Rapporter från appen om profiler och samlingar, grupperade per mål, nyast först, filter Öppna / Hanterade. En rapport visar innehållet (profil: namn, @handle, avatar, omslagsbild, bio, kanaler; samling: namn, beskrivning, omslag, de första produkterna), alla rapporter med orsak och text, och åtgärderna **Avfärda**, **Dölj** per del (bio, profilbild, omslagsbild, visningsnamn) eller hela samlingen, och **Visa igen** för en dold samling. **Finns inte än** (idébanken): pausat konto, varningar och permanent avstängning. | Konsumentkonton | 0.5 (före release) |
 | **Nätverk** | Kopplade nätverk och program, import av transaktioner, matchning mot klick. | Organisationer | Fas 1+ |
 | **Statistik** | Från Kroonas klicklogg och nätverkens rapporter. | — | Fas 1 |
 | **Konsumentkonton** | Sök konto för support, radera på begäran. | — | Fas 1 |

@@ -10,6 +10,7 @@ import { SheetContent, useSheet, type SheetStep } from '../Sheet';
 import { useSnackbar } from '../Snackbar';
 import Button from '../Button';
 import { useFieldStyles } from '../fieldStyles';
+import { openGuidelines } from '../../lib/guidelines';
 import {
   CODE_LENGTH,
   LOGIN_ERROR_TEXT,
@@ -41,6 +42,10 @@ export const LOGIN_TEXT = {
   /** Snackbar: nytt konto (gästen fick Apple eller e-post) eller inloggning på ett befintligt. */
   created: 'Ditt konto är klart',
   signedIn: 'Du är inloggad',
+  /** Raden under knapparna (brief 145); "riktlinjer" är länken. */
+  guidelinesBefore: 'Genom att skapa ett konto godkänner du Kroonas ',
+  guidelinesLink: 'riktlinjer',
+  guidelinesAfter: '.',
 };
 
 /** Sekunder innan "Skicka ny kod" går att trycka på. */
@@ -60,7 +65,7 @@ export function makeLoginStep(options: Options = {}): SheetStep {
 function LoginStep({ reason = LOGIN_TEXT.why, onDone }: Options) {
   const styles = useStyles();
   const fieldStyles = useFieldStyles();
-  const { scheme } = useTheme();
+  const { scheme, colors } = useTheme();
   const sheet = useSheet();
   const snackbar = useSnackbar();
   const [email, setEmail] = useState('');
@@ -249,6 +254,14 @@ function LoginStep({ reason = LOGIN_TEXT.why, onDone }: Options) {
           </Button>
         </View>
       )}
+      {/* Godkännandet sparas när kontot blir riktigt (lib/auth.ts, brief 145). */}
+      <Text style={styles.guidelines}>
+        {LOGIN_TEXT.guidelinesBefore}
+        <Text style={styles.guidelinesLink} accessibilityRole="link" onPress={() => openGuidelines(colors)}>
+          {LOGIN_TEXT.guidelinesLink}
+        </Text>
+        {LOGIN_TEXT.guidelinesAfter}
+      </Text>
     </SheetContent>
   );
 }
@@ -315,6 +328,17 @@ const useStyles = makeStyles((t) => ({
   link: {
     ...typography.label,
     color: t.colors.textPrimary,
+  },
+  // Riktlinjerna (brief 145): liten text under knapparna, länken understruken.
+  guidelines: {
+    ...typography.caption,
+    color: t.colors.textSecondary,
+    textAlign: 'center',
+    marginTop: spacing.xl,
+  },
+  guidelinesLink: {
+    color: t.colors.textPrimary,
+    textDecorationLine: 'underline',
   },
   linkDisabled: {
     color: t.colors.textTertiary,

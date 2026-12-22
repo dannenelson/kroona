@@ -12,6 +12,7 @@ import { CategoriesPage } from './pages/Categories';
 import { NotFound } from './pages/NotFound';
 import { PurchasesPage } from './pages/Purchases';
 import { PurchasePage } from './pages/Purchase';
+import { ReportsPage, ReportPage } from './pages/Reports';
 import './styles.css';
 
 injectTheme();
@@ -28,6 +29,8 @@ const router = createBrowserRouter([
       { path: '/kategorier', element: <CategoriesPage /> },
       { path: '/kop', element: <PurchasesPage /> },
       { path: '/kop/:id', element: <PurchasePage /> },
+      { path: '/rapporter', element: <ReportsPage /> },
+      { path: '/rapporter/:type/:id', element: <ReportPage /> },
       { path: '*', element: <NotFound /> },
     ],
   },

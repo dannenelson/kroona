@@ -90,6 +90,8 @@ Testerna täcker hela kedjan:
 - **I Notiser läses listan inte om direkt efter ett svar**, eftersom databasen tar bort förfrågans notis och "Godkänd" annars inte hann synas. Nästa gång Notiser öppnas är raden borta.
 
 ## Fynd
+- **Fel i min migration, rättat av Daniel i `20261222120000_follow_requests`:** migrationen skapade `private.real_user()` en gång till, men den finns redan sedan `20261218100000_shared_wishlists`. Daniel tog bort den dubbla definitionen (en kommentar står kvar) och körde migrationen. Committad med brief 145.
+- **Fel i min migration, rättat av Daniel (`20261222130000_profile_view_fix`):** `profile_view` krävde handle eller slug även när profilen slogs upp på id. Ett konto som är riktigt från början (t.ex. `db:verify`s testkonton, skapade direkt i Auth) har inget handle, så funktionen gav null och kontrollerna som läser profilen föll. Rättelsen tar bort kravet; reglerna för `can_see` är desamma. Committad med brief 145, och brief 145 bygger vidare på den rättade versionen.
 - **Följ i flödet:** flödet "från personer du följer" (`signal_summaries`) räknar fortfarande bara de påhittade personerna (via `slug`). Riktiga personer man följer syns inte i flödet. Det är utanför briefen.
 - **Siffror för andras samlingar:** `collection_summaries` (security definer) räknar alla samlingar märkta Publik oavsett ägarens profil. Den svarar bara på slugs man redan har, så den visar inga samlingar. Det var så redan före den här briefen.
 - **Gamla notiser när ett konto raderas:** notiser som nämner ett raderat konto ligger kvar hos mottagaren. Ett tryck visar då "Personen finns inte". Samma sak gäller önskelistornas notiser.

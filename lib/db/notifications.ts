@@ -18,6 +18,8 @@ type Payload = {
   product_name?: string;
   size?: string | null;
   removed?: number;
+  /** Dolt av Kroona (brief 145): delen. */
+  part?: 'name' | 'bio' | 'avatar' | 'cover' | 'collection';
 };
 
 type Row = {
@@ -29,10 +31,20 @@ type Row = {
     | 'wishlist_deleted'
     | 'follow_new'
     | 'follow_request'
-    | 'follow_accepted';
+    | 'follow_accepted'
+    | 'moderation_hidden';
   payload: Payload;
   created_at: string;
   read_at: string | null;
+};
+
+/** Den dolda delen i notisen (brief 145). */
+const HIDDEN_WHAT: Record<string, string> = {
+  name: 'ditt visningsnamn',
+  bio: 'din bio',
+  avatar: 'din profilbild',
+  cover: 'din omslagsbild',
+  collection: 'din samling',
 };
 
 /** Texterna i wireframes.md §11d.8. Rubriken är meningen; raden under är listans namn. */
@@ -55,6 +67,11 @@ export function notificationText(type: Row['type'], p: Payload): string {
       return `${p.name || 'Någon'} vill följa dig`;
     case 'follow_accepted':
       return `${p.name || 'Någon'} godkände din förfrågan`;
+    // Brief 145.
+    case 'moderation_hidden':
+      return `Kroona har dolt ${HIDDEN_WHAT[p.part ?? 'bio'] ?? 'något du delat'}${
+        p.part === 'collection' && p.list_name ? ` ${p.list_name}` : ''
+      } eftersom ${p.part === 'name' ? 'det' : 'den'} bröt mot riktlinjerna.`;
   }
 }
 
@@ -87,11 +104,18 @@ async function fetchNotifications(): Promise<DbNotification[]> {
     const follow = r.type.startsWith('follow_') && !!r.payload.user_id;
     return {
       id: r.id,
-      icon: follow ? 'user-add' : 'gift',
+      icon: follow ? 'user-add' : r.type === 'moderation_hidden' ? 'warning' : 'gift',
       title: notificationText(r.type, r.payload),
-      text: follow ? (r.payload.handle ? `@${r.payload.handle}` : '') : (r.payload.list_name ?? ''),
+      text: follow
+        ? r.payload.handle
+          ? `@${r.payload.handle}`
+          : ''
+        : r.type === 'moderation_hidden'
+          ? ''
+          : (r.payload.list_name ?? ''),
       ...notificationTime(r.created_at),
-      collectionId: r.payload.collection_id,
+      // Notisen om dölj leder ingenstans (listan över delade listor gäller bara mottagare).
+      collectionId: r.type === 'moderation_hidden' ? undefined : r.payload.collection_id,
       listDeleted: r.type === 'wishlist_deleted',
       ...(follow
         ? {

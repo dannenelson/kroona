@@ -5,9 +5,10 @@ import { useState } from 'react';
 import { useSnackbar } from '../Snackbar';
 import ProfileFieldPage from './ProfileFieldPage';
 import { usePanel } from './panelContext';
-import { useOwnProfile, useProfileActions } from '../../lib/db/profile';
+import { useOwnProfile, useProfileActions, type SaveResult } from '../../lib/db/profile';
 import { BIO_MAX, BIO_MAX_BREAKS, checkBio, normalizeBio } from '../../lib/social';
 import { LOGIN_ERROR_TEXT } from '../../lib/auth';
+import { MODERATION_TEXT } from '../../lib/moderationErrors';
 
 /** Texterna; går att byta här. */
 export const BIO_TEXT = {
@@ -29,7 +30,7 @@ export default function BioPage() {
   const { updateBio } = useProfileActions();
   const [bio, setBio] = useState(current);
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<SaveResult | null>(null);
   const status = checkBio(bio);
   const changed = normalizeBio(bio) !== current;
   const count = Array.from(normalizeBio(bio)).length;
@@ -37,10 +38,10 @@ export default function BioPage() {
   const save = async () => {
     if (status !== 'ok' || !changed || busy) return;
     setBusy(true);
-    const ok = await updateBio(bio);
+    const result = await updateBio(bio);
     setBusy(false);
-    if (!ok) {
-      setFailed(true);
+    if (result !== 'ok') {
+      setFailed(result);
       return;
     }
     panel.pop();
@@ -53,16 +54,25 @@ export default function BioPage() {
       value={bio}
       onChangeText={(text) => {
         setBio(text);
-        setFailed(false);
+        setFailed(null);
       }}
       autoCapitalize="sentences"
       multiline
       counter={`${count}/${BIO_MAX}`}
       hint={BIO_TEXT.hint}
-      message={failed ? LOGIN_ERROR_TEXT.network : status === 'length' ? BIO_TEXT.length : status === 'breaks' ? BIO_TEXT.breaks : null}
+      message={failed ? failedText(failed) : status === 'length' ? BIO_TEXT.length : status === 'breaks' ? BIO_TEXT.breaks : null}
       saveLabel={BIO_TEXT.save}
       canSave={status === 'ok' && changed && !busy}
       onSave={save}
     />
   );
+}
+
+/** Felet under fältet: ordfiltret, riktlinjerna (brief 145) eller nätet. */
+function failedText(result: SaveResult): string {
+  return result === 'banned'
+    ? MODERATION_TEXT.bannedWords
+    : result === 'guidelines'
+      ? MODERATION_TEXT.guidelines
+      : LOGIN_ERROR_TEXT.network;
 }

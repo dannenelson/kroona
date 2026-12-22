@@ -255,3 +255,9 @@ tr.highlight td { background: var(--surface-raised); }
 .facts-empty p { margin: var(--space-xs) 0 0; }
 .break { overflow-wrap: anywhere; }
 .test-action { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; }
+
+/* Rapporter (brief 145) */
+.pre { white-space: pre-wrap; }
+.top-gap { margin-top: var(--space-lg); }
+.report-avatar { width: 64px; height: 64px; border-radius: var(--radius-full); object-fit: cover; display: block; background: var(--placeholder); }
+.report-cover { width: 100%; max-width: 360px; aspect-ratio: 16 / 9; border-radius: var(--radius-tile); object-fit: cover; display: block; background: var(--placeholder); }

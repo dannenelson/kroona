@@ -69,14 +69,18 @@ import { LoadError } from '../../components/LoadState';
 import { useFollowedPeople } from '../../context/FollowedPeopleContext';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
 import { PROFILE_BOUNDARY_GROUP } from '../../components/product/productTransition';
-import TopBar from '../../components/TopBar';
+import TopBar, { topBarRightAnchor } from '../../components/TopBar';
+import { useAnchoredMenu } from '../../components/AnchoredMenu';
+import { useModerationMenu, whoLabel } from '../../components/moderation/useModerationMenu';
 import EdgeFade from '../../components/EdgeFade';
 import SectionTitle from '../../components/SectionTitle';
 import PartnerCard from '../../components/PartnerCard';
 import Avatar from '../../components/Avatar';
 import Pill from '../../components/Pill';
 import { OWN_PROFILE_ID } from '../../lib/ownProfile';
-import { useOwnProfile } from '../../lib/db/profile';
+import { useOwnProfile, type HiddenPart } from '../../lib/db/profile';
+import { HIDDEN_TEXT } from '../../lib/moderationErrors';
+import { openGuidelines } from '../../lib/guidelines';
 import { useSession } from '../../lib/session';
 import { useUserCollections } from '../../context/UserCollectionsContext';
 import { useProductsBySlugs } from '../../lib/db/hooks';
@@ -106,6 +110,7 @@ const FOLLOW_TEXT = {
 };
 
 const formatCount = (n: number) => n.toLocaleString('sv-SE');
+const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export default function ProfileScreen() {
   // `b` = boundary-id för avataren man öppnade från (zoomen går från/till den).
@@ -214,6 +219,22 @@ export default function ProfileScreen() {
   const parallaxStyle = useParallaxHero(scrollY, coverHeight);
 
   const back = () => router.back();
+  // ⋯ på andras profiler (brief 145): Rapportera · Blockera. Efter en
+  // blockering går man tillbaka (profilen finns inte längre för en).
+  const moderationMenu = useModerationMenu();
+  const { colors } = useTheme();
+  const anchoredMenu = useAnchoredMenu();
+  const reportUserId = !own ? person?.userId : undefined;
+  const openMenu = () => {
+    if (!person || !reportUserId) return;
+    anchoredMenu.open({
+      anchor: topBarRightAnchor(width, insets.top),
+      items: [
+        moderationMenu.report({ type: 'profile', id: reportUserId }),
+        moderationMenu.blockItem(reportUserId, whoLabel(person), back),
+      ],
+    });
+  };
 
   // Laddar: bara toppen (sidan är kort och tonar in). Fel: text och Försök igen.
   if (own ? !ownPerson : viewQuery.isPending) {
@@ -331,6 +352,17 @@ export default function ProfileScreen() {
       </Text>
       {person.bio ? <Text style={styles.bio}>{person.bio}</Text> : null}
       <SocialRow entries={person.social ?? []} />
+      {/* Det som Kroona har dolt (brief 145): bara ägaren ser det, med en rad per del. */}
+      {own && ownProfile
+        ? (Object.keys(ownProfile.hidden) as HiddenPart[]).map((part) => (
+            <Text key={part} style={styles.hidden}>
+              {`${capitalize(HIDDEN_TEXT.parts[part])}: ${HIDDEN_TEXT.line} `}
+              <Text style={styles.hiddenLink} accessibilityRole="link" onPress={() => openGuidelines(colors)}>
+                {HIDDEN_TEXT.link}
+              </Text>
+            </Text>
+          ))
+        : null}
     </>
   );
 
@@ -397,6 +429,11 @@ export default function ProfileScreen() {
         <TopBar
           tone={hasCover ? 'photo' : 'theme'}
           left={{ name: 'back-arrow', accessibilityLabel: 'Tillbaka', onPress: back }}
+          right={
+            reportUserId
+              ? [{ name: 'more-horizontal', accessibilityLabel: 'Fler val', onPress: openMenu }]
+              : undefined
+          }
         />
       </View>
     </View>
@@ -532,6 +569,15 @@ const useStyles = makeStyles((t) => ({
   private: {
     ...typography.body,
     color: t.colors.textSecondary,
+  },
+  hidden: {
+    ...typography.label,
+    color: t.colors.textSecondary,
+    marginTop: spacing.sm,
+  },
+  hiddenLink: {
+    color: t.colors.textPrimary,
+    textDecorationLine: 'underline',
   },
   sectionTitle: {
     paddingHorizontal: spacing.screenMargin,

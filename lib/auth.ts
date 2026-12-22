@@ -16,6 +16,7 @@ import { supabase } from './supabase';
 import { queryClient } from './db/hooks';
 import { resetLocalData } from './localData';
 import { getAccessToken } from './session';
+import { GUIDELINES_VERSION } from './guidelines';
 
 /** Felen arket visar (avbrutet av användaren visas inte). */
 export type LoginErrorKind = 'code' | 'invalid_email' | 'rate_limit' | 'network' | 'apple' | 'unknown';
@@ -100,6 +101,13 @@ async function mergeGuest(token: string): Promise<void> {
 /** Efter inloggningen: färsk JWT, och användardatan hämtas om om kontot byttes. */
 async function finish(switchedAccount: boolean): Promise<void> {
   await supabase.auth.refreshSession();
+  // Inloggningsarket: "Genom att skapa ett konto godkänner du Kroonas
+  // riktlinjer" (brief 145). Godkännandet sparas när kontot är riktigt. Går
+  // det inte visas arket för riktlinjerna vid nästa start.
+  await supabase.rpc('accept_guidelines', { p_version: GUIDELINES_VERSION }).then(
+    () => undefined,
+    () => undefined,
+  );
   if (switchedAccount) {
     // Gästens cache hör till ett konto som inte finns längre.
     queryClient.removeQueries({ queryKey: ['user'] });

@@ -136,6 +136,7 @@ export const ORGANIZATION_SELECT = `slug, name, profile_type, description, value
   certifications:organization_certifications(certification:certifications(slug, name, issuer, explanation))`;
 
 export type CollectionRow = {
+  id: string;
   slug: string;
   name: string;
   tag: string | null;
@@ -153,7 +154,7 @@ export type CollectionRow = {
   items: { position: number; product: { slug: string } | null }[];
 };
 
-export const COLLECTION_SELECT = `slug, name, tag, cover_url, logo_url, position, owner_is_kroona, owner_user_id,
+export const COLLECTION_SELECT = `id, slug, name, tag, cover_url, logo_url, position, owner_is_kroona, owner_user_id,
   selection_mode, default_followed,
   owner_org:organizations(slug),
   rule_brand:brands(name),
@@ -408,6 +409,11 @@ export function toCollection(row: CollectionRow, personId: Map<string, string>):
     curator,
   };
   if (row.logo_url) collection.logoUrl = row.logo_url;
+  // En användares samling (brief 145): databasens id och ägaren, för Rapportera.
+  if (!row.owner_is_kroona && !row.owner_org && row.owner_user_id) {
+    collection.dbId = row.id;
+    collection.ownerUserId = row.owner_user_id;
+  }
   if (row.default_followed) collection.defaultFollowed = true;
   return collection;
 }

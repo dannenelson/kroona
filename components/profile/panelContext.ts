@@ -15,6 +15,7 @@ export type PanelPageName =
   | 'publicProfile'
   | 'followRequests'
   | 'followers'
+  | 'blocked'
   | 'deleteAccount'
   | 'help';
 

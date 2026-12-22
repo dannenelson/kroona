@@ -16,6 +16,8 @@ import { usePanel } from './panelContext';
 import { useFollowers, useFollowRequests } from '../../lib/db/personFollows';
 import { FOLLOW_REQUESTS_TEXT } from './FollowRequestsPage';
 import { FOLLOWERS_TEXT } from './FollowersPage';
+import { useBlocked } from '../../lib/db/moderation';
+import { BLOCKED_TEXT } from './BlockedPage';
 
 /** Texterna; går att byta här. */
 export const PUBLIC_PROFILE_TEXT = {
@@ -42,6 +44,7 @@ export default function PublicProfilePage() {
   const panel = usePanel();
   const { requests } = useFollowRequests();
   const { followers } = useFollowers();
+  const { blocked } = useBlocked();
 
   const toggle = async (on: boolean) => {
     setDraft(on);
@@ -75,6 +78,12 @@ export default function PublicProfilePage() {
             label={FOLLOWERS_TEXT.title}
             value={String(followers.length)}
             onPress={() => panel.push('followers')}
+          />
+          {/* Blockerade (brief 145): antalet som värde, bara när det finns några. */}
+          <GroupedRow
+            label={BLOCKED_TEXT.title}
+            value={blocked.length > 0 ? String(blocked.length) : undefined}
+            onPress={() => panel.push('blocked')}
           />
         </GroupedSection>
       </View>

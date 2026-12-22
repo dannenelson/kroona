@@ -15,6 +15,7 @@ import { usePanel } from './panelContext';
 import { useOwnProfile, useProfileActions } from '../../lib/db/profile';
 import { SOCIAL_INFO, SOCIAL_SERVICES, checkSocial, normalizeSocial, type SocialLinks, type SocialService } from '../../lib/social';
 import { LOGIN_ERROR_TEXT } from '../../lib/auth';
+import { MODERATION_TEXT } from '../../lib/moderationErrors';
 
 /** Texterna; går att byta här. */
 export const SOCIAL_TEXT = {
@@ -58,7 +59,13 @@ export default function SocialPage() {
     const result = await updateSocial(next);
     setBusy(false);
     if (result !== 'ok') {
-      setError(result === 'invalid' ? SOCIAL_TEXT.invalid : LOGIN_ERROR_TEXT.network);
+      setError(
+        result === 'invalid'
+          ? SOCIAL_TEXT.invalid
+          : result === 'guidelines'
+            ? MODERATION_TEXT.guidelines
+            : LOGIN_ERROR_TEXT.network,
+      );
       return;
     }
     panel.pop();

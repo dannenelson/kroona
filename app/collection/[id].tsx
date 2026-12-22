@@ -21,7 +21,7 @@ import Reanimated, {
 import { useScreenAnimation } from 'react-native-screen-transitions';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { makeStyles, typography, spacing, touchTarget, edgeBlur, motion, profileHero, listRow, radius, filterList } from '../../theme';
+import { makeStyles, typography, spacing, touchTarget, edgeBlur, motion, profileHero, listRow, radius, filterList, useTheme } from '../../theme';
 import { useListFilters, useProductFilters } from '../../hooks/useProductFilters';
 import FilteredProducts from '../../components/FilteredProducts';
 import { getCurator } from '../../lib/collections';
@@ -65,6 +65,10 @@ import { makeShareWishlistStep } from '../../components/wishlist/ShareWishlistSt
 import { useSheet } from '../../components/Sheet';
 import { WISH_TEXT, formatWish, makeWishStep, wishActionLabel } from '../../components/wishlist/WishStep';
 import type { CardExtras } from '../../components/ProductList';
+import { useModerationMenu } from '../../components/moderation/useModerationMenu';
+import { HIDDEN_TEXT } from '../../lib/moderationErrors';
+import { openGuidelines } from '../../lib/guidelines';
+import { useSession } from '../../lib/session';
 
 /** Det skärmen visar, oavsett om samlingen är kuraterad, egen eller "Sparade produkter". */
 type CollectionView = {
@@ -126,6 +130,9 @@ export default function CollectionScreen() {
   const userCollectionMenu = useUserCollectionMenu();
   const sharedMenu = useSharedWishlistMenu();
   const sheet = useSheet();
+  const moderationMenu = useModerationMenu();
+  const { colors } = useTheme();
+  const { userId } = useSession();
   // Egen önskelista (brief 137): delningsläget till heroraden. Aldrig något om reservationer.
   const sharing = useWishlistSharing().get(id);
   useEffect(() => {
@@ -161,8 +168,10 @@ export default function CollectionScreen() {
         // Önskelista (brief 75): alltid privat, gåva i stället för lås.
         // Delad (brief 137, §11a.3): "Önskelista av dig · delad med N", eller
         // "· delad" när listan har en länk men ingen mottagare än (siffran från 1).
-        byline:
-          userCollection.kind === 'wishlist'
+        // Dold av Kroona (brief 145): raden ersätter bylinen och leder till riktlinjerna.
+        byline: userCollection.hiddenByKroona
+          ? HIDDEN_TEXT.line
+          : userCollection.kind === 'wishlist'
             ? isShared(sharing)
               ? sharing?.memberCount
                 ? `Önskelista av dig · delad med ${sharing.memberCount}`
@@ -171,8 +180,13 @@ export default function CollectionScreen() {
             : userCollection.visibility === 'public'
               ? 'Publik samling av dig'
               : 'Privat samling av dig',
-        bylineIcon:
-          userCollection.kind === 'wishlist' ? 'gift' : userCollection.visibility === 'public' ? undefined : 'lock',
+        bylineIcon: userCollection.hiddenByKroona
+          ? 'warning'
+          : userCollection.kind === 'wishlist'
+            ? 'gift'
+            : userCollection.visibility === 'public'
+              ? undefined
+              : 'lock',
         followable: false,
         followers: 0,
         byBrand: false,
@@ -454,6 +468,10 @@ export default function CollectionScreen() {
               followToggle({ followed, name: collection.name, toggle: () => toggleFollowed(collection.id), thumbUri }),
           },
           { label: 'Dela', icon: 'share', onPress: () => snackbar.show({ icon: 'share', text: 'Delning kommer senare', thumbUri }) },
+          // Andras samlingar (brief 145): Rapportera. Aldrig Kroonas, företagens eller egna.
+          ...(curated?.dbId && curated.ownerUserId && curated.ownerUserId !== userId
+            ? [moderationMenu.report({ type: 'collection', id: curated.dbId })]
+            : []),
         ]
       : [];
   const openMenu = () => anchoredMenu.open({ anchor: topBarRightAnchor(width, insets.top), items: menuItems });
@@ -513,7 +531,9 @@ export default function CollectionScreen() {
           subtitle={collection.byline}
           subtitleIcon={collection.bylineIcon}
           onSubtitlePress={
-            curatorHref
+            userCollection?.hiddenByKroona
+              ? () => openGuidelines(colors)
+              : curatorHref
               ? () => router.push({ pathname: curatorHref.pathname, params: { id: curatorHref.id } })
               : sharedList && ownerProfile
                 ? () => router.push({ pathname: '/profile/[id]', params: { id: ownerProfile } })

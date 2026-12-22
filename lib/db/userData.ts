@@ -12,6 +12,7 @@
 //   butik/andrahand (store-…, sh-…) → ('store', organizations.id)
 //   områdets slug (area-…) → ('area', areas.id)
 //   personens slug (p-…) → ('person', profiles.id)
+import { moderationErrorText } from '../moderationErrors';
 import { supabase } from '../supabase';
 import type { UserCollection, Wish } from '../../types/catalog';
 
@@ -40,7 +41,9 @@ export function onUserDataError(listener: (message: string) => void): () => void
 
 export function reportUserDataError(error: unknown) {
   console.warn('Kunde inte spara användardata', error instanceof Error ? error.message : error);
-  errorListeners.forEach((l) => l(SAVE_FAILED_TEXT));
+  // Ordfiltret och riktlinjerna (brief 145) har egna texter.
+  const text = moderationErrorText(error) ?? SAVE_FAILED_TEXT;
+  errorListeners.forEach((l) => l(text));
 }
 
 // ---------------------------------------------------------------------------
@@ -155,6 +158,7 @@ type OwnCollectionRow = {
   kind: UserCollection['kind'];
   visibility: UserCollection['visibility'];
   created_at: string;
+  hidden_by_kroona_at: string | null;
   items: {
     position: number;
     added_at: string;
@@ -184,7 +188,7 @@ export async function fetchOwnCollections(userId: string): Promise<UserCollectio
   const rows = must(
     await supabase
       .from('collections')
-      .select(`id, slug, name, kind, visibility, created_at, items:collection_items(${ITEM_COLUMNS})`)
+      .select(`id, slug, name, kind, visibility, created_at, hidden_by_kroona_at, items:collection_items(${ITEM_COLUMNS})`)
       .eq('owner_user_id', userId)
       .order('created_at'),
   ) as unknown as OwnCollectionRow[];
@@ -198,6 +202,7 @@ export async function fetchOwnCollections(userId: string): Promise<UserCollectio
       .sort((a, b) => a.position - b.position || a.added_at.localeCompare(b.added_at))
       .flatMap((i) => (i.product ? [i.product.slug] : [])),
     ...(r.kind === 'wishlist' ? { wishes: wishesOf(r.items) } : null),
+    ...(r.hidden_by_kroona_at ? { hiddenByKroona: true } : null),
   }));
 }
 

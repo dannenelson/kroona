@@ -3,6 +3,8 @@
 // användaren första gången något görs publikt (då blir profilen publik).
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { invalidateFollowData } from './personFollows';
+import { isBannedWords, isGuidelinesRequired } from '../moderationErrors';
+import { GUIDELINES_VERSION } from '../guidelines';
 import { supabase } from '../supabase';
 import { useSession } from '../session';
 import { userKeys } from './userHooks';
@@ -19,7 +21,22 @@ export type OwnProfile = {
   coverUrl: string | null;
   bio: string | null;
   social: SocialLinks;
+  /** Har godkänt den aktuella versionen av riktlinjerna (brief 145). */
+  guidelinesOk: boolean;
+  /**
+   * Delar som Kroona har dolt (brief 145), med det dolda innehållet. Bara
+   * ägaren ser det; kolumnen själv är tömd (namnet är "Användare").
+   */
+  hidden: Partial<Record<HiddenPart, string | null>>;
 };
+
+export type HiddenPart = 'name' | 'bio' | 'avatar' | 'cover';
+
+/** Resultatet när en text sparas (brief 145: ordfiltret och riktlinjerna). */
+export type SaveResult = 'ok' | 'banned' | 'guidelines' | 'failed';
+
+const saveError = (error: { message?: string } | null): SaveResult =>
+  isBannedWords(error) ? 'banned' : isGuidelinesRequired(error) ? 'guidelines' : 'failed';
 
 /** Giltigt handle: 3–30 tecken, a–z och 0–9 (samma regel som i databasen, brief 144a). */
 export const HANDLE_PATTERN = /^[a-z0-9]{3,30}$/;
@@ -27,11 +44,19 @@ export const HANDLE_PATTERN = /^[a-z0-9]{3,30}$/;
 export async function fetchOwnProfile(userId: string): Promise<OwnProfile | null> {
   const { data, error } = await supabase
     .from('profiles')
-    .select('name, handle, is_public, avatar_url, cover_url, bio, social')
+    .select('name, handle, is_public, avatar_url, cover_url, bio, social, guidelines_accepted_at, guidelines_version, name_hidden_at, bio_hidden_at, avatar_hidden_at, cover_hidden_at')
     .eq('id', userId)
     .maybeSingle();
   if (error) throw new Error(error.message);
   if (!data) return null;
+  const flags = data as Record<string, unknown>;
+  const anyHidden = ['name', 'bio', 'avatar', 'cover'].some((p) => flags[`${p}_hidden_at`]);
+  const hiddenRows = anyHidden
+    ? ((await supabase.rpc('own_hidden_content')).data as { part: HiddenPart; value: string | null }[] | null) ?? []
+    : [];
+  const hidden: OwnProfile['hidden'] = Object.fromEntries(
+    hiddenRows.filter((h) => flags[`${h.part}_hidden_at`]).map((h) => [h.part, h.value]),
+  );
   const row = data as {
     name: string;
     handle: string | null;
@@ -41,14 +66,17 @@ export async function fetchOwnProfile(userId: string): Promise<OwnProfile | null
     bio: string | null;
     social: unknown;
   };
+  // Ägaren ser sitt dolda innehåll (brief 145), med raden "Dold av Kroona".
   return {
-    name: row.name,
+    name: hidden.name ?? row.name,
     handle: row.handle,
     isPublic: row.is_public,
-    avatarUrl: row.avatar_url,
-    coverUrl: row.cover_url,
-    bio: row.bio,
+    avatarUrl: hidden.avatar !== undefined ? hidden.avatar : row.avatar_url,
+    coverUrl: hidden.cover !== undefined ? hidden.cover : row.cover_url,
+    bio: hidden.bio !== undefined ? hidden.bio : row.bio,
     social: Object.fromEntries(socialEntries(row.social).map((e) => [e.service, e.username])),
+    guidelinesOk: !!flags.guidelines_accepted_at && flags.guidelines_version === GUIDELINES_VERSION,
+    hidden,
   };
 }
 
@@ -79,13 +107,14 @@ export function useProfileActions() {
   const refresh = () => queryClient.invalidateQueries({ queryKey: userKeys.profile(userId) });
 
   /** 'ok', 'taken' (unik krock i databasen), 'invalid' eller 'failed'. */
-  const updateHandle = async (handle: string): Promise<'ok' | 'taken' | 'invalid' | 'failed'> => {
+  const updateHandle = async (handle: string): Promise<'ok' | 'taken' | 'invalid' | 'guidelines' | 'failed'> => {
     if (!userId) return 'failed';
     if (!HANDLE_PATTERN.test(handle)) return 'invalid';
     const { error } = await supabase.from('profiles').update({ handle }).eq('id', userId);
     // Reserverat namn (brief 144a) räknas som upptaget.
     if (error) {
       if (error.code === '23505' || error.message.includes('handle_reserved')) return 'taken';
+      if (isGuidelinesRequired(error)) return 'guidelines';
       return error.code === '23514' ? 'invalid' : 'failed';
     }
     await refresh();
@@ -96,41 +125,41 @@ export function useProfileActions() {
   };
 
   /** Visningsnamnet (brief 134). Syns direkt i hälsningen, på Profil och i avatarens initial. */
-  const updateName = async (text: string): Promise<boolean> => {
+  const updateName = async (text: string): Promise<SaveResult> => {
     const name = normalizeDisplayName(text);
-    if (!userId || checkDisplayName(name) !== 'ok') return false;
+    if (!userId || checkDisplayName(name) !== 'ok') return 'failed';
     // `select` ger fel när ingen rad ändrades.
     const { error } = await supabase.from('profiles').update({ name }).eq('id', userId).select('id').single();
-    if (error) return false;
+    if (error) return saveError(error);
     queryClient.setQueryData<OwnProfile | null>(userKeys.profile(userId), (old) => (old ? { ...old, name } : old));
     void refresh();
     // Profildetalj och "Samling av <namn>" läser namnet ur personlistan.
     void queryClient.invalidateQueries({ queryKey: queryKeys.people });
-    return true;
+    return 'ok';
   };
 
   /** Bion (brief 143). Tomt tar bort den. */
-  const updateBio = async (text: string): Promise<boolean> => {
+  const updateBio = async (text: string): Promise<SaveResult> => {
     const bio = normalizeBio(text);
-    if (!userId || checkBio(bio) !== 'ok') return false;
+    if (!userId || checkBio(bio) !== 'ok') return 'failed';
     const { error } = await supabase
       .from('profiles')
       .update({ bio: bio || null })
       .eq('id', userId)
       .select('id')
       .single();
-    if (error) return false;
+    if (error) return saveError(error);
     queryClient.setQueryData<OwnProfile | null>(userKeys.profile(userId), (old) => (old ? { ...old, bio: bio || null } : old));
     void refresh();
     void queryClient.invalidateQueries({ queryKey: queryKeys.people });
-    return true;
+    return 'ok';
   };
 
   /** Alla sociala kanaler på en gång (brief 143). 'invalid' om databasen säger nej. */
-  const updateSocial = async (social: SocialLinks): Promise<'ok' | 'invalid' | 'failed'> => {
+  const updateSocial = async (social: SocialLinks): Promise<'ok' | 'invalid' | 'guidelines' | 'failed'> => {
     if (!userId) return 'failed';
     const { error } = await supabase.from('profiles').update({ social }).eq('id', userId).select('id').single();
-    if (error) return error.code === '23514' ? 'invalid' : 'failed';
+    if (error) return isGuidelinesRequired(error) ? 'guidelines' : error.code === '23514' ? 'invalid' : 'failed';
     queryClient.setQueryData<OwnProfile | null>(userKeys.profile(userId), (old) => (old ? { ...old, social } : old));
     void refresh();
     void queryClient.invalidateQueries({ queryKey: queryKeys.people });

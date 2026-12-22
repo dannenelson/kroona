@@ -195,6 +195,8 @@ export interface UserCollection {
   /** Önskemål per produkt (önskelistor, brief 137, §11b), nyckel = produktens slug.
    *  Saknas för produkter utan önskemål. */
   wishes?: Record<string, Wish>;
+  /** Dold av Kroona (brief 145): bara ägaren ser listan tills admin visar den igen. */
+  hiddenByKroona?: boolean;
 }
 
 /** Ägarens önskemål på en rad i en önskelista (brief 137, §11b). */
@@ -260,4 +262,7 @@ export interface Collection {
   curator: CollectionCurator;
   /** Logotyp som ersätter titeln på kortet (adress till en SVG, brief 87). */
   logoUrl?: string;
+  /** Bara en användares samling (brief 145): databasens id och ägarens id, för Rapportera. */
+  dbId?: string;
+  ownerUserId?: string;
 }

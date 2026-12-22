@@ -270,6 +270,79 @@ export const api = {
   confirmDue: () => rpc<number>('admin_conversions_confirm_due'),
   endReturnPeriod: (id: string) => rpc<string>('admin_conversion_end_return_period', { p_id: id }),
   syncNow: () => rpc<number>('admin_network_sync_now'),
+
+  // Rapporter (brief 145).
+  reports: (status: 'open' | 'handled') => rpc<ReportGroup[]>('admin_reports', { p_status: status }),
+  report: (type: ReportTargetType, id: string) => rpc<ReportDetail>('admin_report', { p_type: type, p_target: id }),
+  dismissReports: (type: ReportTargetType, id: string) => rpc<null>('admin_dismiss_reports', { p_type: type, p_target: id }),
+  hideProfilePart: (user: string, part: ProfilePart) => rpc<null>('admin_hide_profile_part', { p_user: user, p_part: part }),
+  hideCollection: (id: string) => rpc<null>('admin_hide_collection', { p_collection: id }),
+  showCollection: (id: string) => rpc<null>('admin_show_collection', { p_collection: id }),
+};
+
+// --- Rapporter (brief 145) ----------------------------------------------------
+
+export type ReportTargetType = 'profile' | 'collection';
+export type ReportReason = 'inappropriate' | 'spam' | 'impersonation' | 'other';
+export type ReportStatus = 'open' | 'dismissed' | 'actioned';
+export type ProfilePart = 'name' | 'bio' | 'avatar' | 'cover';
+
+export type ReportGroup = {
+  target_type: ReportTargetType;
+  target_id: string;
+  target: {
+    exists: boolean;
+    name?: string;
+    handle?: string | null;
+    owner_name?: string | null;
+    owner_handle?: string | null;
+    kind?: 'collection' | 'wishlist';
+    hidden?: boolean;
+  };
+  count: number;
+  reasons: ReportReason[];
+  latest: string;
+  status: ReportStatus;
+};
+
+export type ReportedProfile = {
+  id: string;
+  name: string;
+  handle: string | null;
+  bio: string | null;
+  avatar_url: string | null;
+  cover_url: string | null;
+  social: Record<string, string> | null;
+  is_public: boolean;
+  hidden: Record<ProfilePart, string | null>;
+};
+
+export type ReportedCollection = {
+  id: string;
+  name: string;
+  description: string | null;
+  cover_url: string | null;
+  kind: 'collection' | 'wishlist';
+  visibility: 'private' | 'public';
+  owner_name: string | null;
+  owner_handle: string | null;
+  hidden_at: string | null;
+  products: { name: string; brand: string; thumb_url: string | null }[];
+};
+
+export type ReportDetail = {
+  target_type: ReportTargetType;
+  target_id: string;
+  content: ReportedProfile | ReportedCollection | null;
+  reports: {
+    id: string;
+    reason: ReportReason;
+    details: string | null;
+    created_at: string;
+    status: ReportStatus;
+    handled_at: string | null;
+    reporter_handle: string | null;
+  }[];
 };
 
 /** Ett steg i inläsningen (samma stegloop som scripts/feed-import.ts). */

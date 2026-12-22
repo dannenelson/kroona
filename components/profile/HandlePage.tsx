@@ -9,6 +9,7 @@ import ProfileFieldPage from './ProfileFieldPage';
 import { usePanel } from './panelContext';
 import { checkHandle, useOwnProfile, useProfileActions, type HandleCheck } from '../../lib/db/profile';
 import { LOGIN_ERROR_TEXT } from '../../lib/auth';
+import { MODERATION_TEXT } from '../../lib/moderationErrors';
 
 /** Texterna; går att byta här. */
 export const HANDLE_TEXT = {
@@ -74,6 +75,7 @@ export default function HandlePage() {
       snackbar.show({ icon: 'edited', text: HANDLE_TEXT.saved(handle) });
     } else if (result === 'taken') setStatus('taken');
     else if (result === 'invalid') setStatus('invalid');
+    else if (result === 'guidelines') setError(MODERATION_TEXT.guidelines);
     else setError(LOGIN_ERROR_TEXT.network);
   };
 

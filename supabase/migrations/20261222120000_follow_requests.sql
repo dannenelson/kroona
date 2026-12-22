@@ -226,17 +226,8 @@ create trigger profiles_accept_requests after update of is_public on public.prof
 --    'requested', 'already', 'denied' (inget riktigt konto) eller 'invalid'.
 -- ---------------------------------------------------------------------------
 
--- Inloggad med ett riktigt konto? Annars null.
-create function private.real_user()
-returns uuid
-language sql
-stable
-set search_path = ''
-as $$
-  select case when coalesce((select (auth.jwt()->>'is_anonymous')::boolean), true) then null else (select auth.uid()) end;
-$$;
-revoke all on function private.real_user() from public;
-grant execute on function private.real_user() to authenticated;
+-- private.real_user() finns redan sedan 20261218100000_shared_wishlists
+-- (riktigt konto → auth.uid(), annars null) och återanvänds här.
 
 -- Går att följa: en profil med ett riktigt konto bakom, inte den egna.
 create function private.followable(p_target uuid, p_me uuid)

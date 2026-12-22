@@ -47,6 +47,8 @@ export type SnackbarIcon =
   | 'signedIn'
   | 'signedOut'
   | 'deleted'
+  | 'reported'
+  | 'blocked'
   | 'error';
 
 const SNACKBAR_ICONS: Record<SnackbarIcon, IconName> = {
@@ -67,6 +69,9 @@ const SNACKBAR_ICONS: Record<SnackbarIcon, IconName> = {
   signedIn: 'log-in',
   signedOut: 'log-out',
   deleted: 'trash',
+  // Rapportera och blockera (brief 145).
+  reported: 'flag',
+  blocked: 'slash',
   error: 'error',
 };
 
