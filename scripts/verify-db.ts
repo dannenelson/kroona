@@ -25,6 +25,7 @@ import { checkOfferCard } from './verify-offer-card';
 import { checkFromPrice } from './verify-from-price';
 import { checkLogos } from './verify-logos';
 import { checkAvatar } from './verify-avatar';
+import { checkWishlistLink } from './verify-wishlist-link';
 import { checkDisplayNameRules } from './verify-display-name';
 import { checkProfileTopRules } from './verify-profile-top';
 import { checkSharedWishlists } from './verify-wishlists';
@@ -1486,6 +1487,8 @@ async function main() {
     // --- Personavatarer (brief 123) -------------------------------------------------
     console.log('\nPersonavatarer (brief 123)');
     checkAvatar(report);
+    console.log('\nLänken till en önskelista (brief 140)');
+    checkWishlistLink(report);
     console.log('\nVisningsnamn (brief 134)');
     checkDisplayNameRules(report);
     await checkDisplayNameInDb(admin);

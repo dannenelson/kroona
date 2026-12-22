@@ -300,13 +300,13 @@ Beslut i `spec-forslag.md` K, data i `fas05-datamodell.md` (Delade önskelistor)
 3. Snackbaren när man sparar i en önskelista är oförändrad ("Sparad i **<lista>** · Ändra", brief 127).
 4. Ingen inställning för färg: en annan färg är en annan produkt (Finns även i).
 
-### 11c. Ta emot — ✅ brief 137 (utom 11c.1 universal links och 11c.6 efter installation, brief 139)
-1. Länken (`kroona.com/o/<token>`, förslag i K) öppnar appen om den finns (universal link / App Link), annars webbsidan (11e).
+### 11c. Ta emot — ✅ brief 137; 11c.1 och 11c.6 ✅ för iOS i brief 140 (Android kvar: App Links och Play Install Referrer)
+1. Länken (`kroona.com/o/<token>`, förslag i K) öppnar appen om den finns (universal link / App Link), annars webbsidan (11e). ✅ iOS (brief 140): bara `/o/` öppnar appen. Öppnas länken när appen är stängd ligger Hem under listan (Tillbaka och dra för att stänga går till Hem). En ny länk medan en lista är öppen visar den nya listan; samma länk två gånger lägger inte två skärmar på varandra. Android (App Links, `assetlinks.json`) kvar.
 2. **Inloggad mottagare:** läggs till direkt och landar i listan (11d). Snackbar: "**<lista>** finns nu under Delat med mig · Visa".
 3. **Gäst:** listan i läsläge som på webben, med raden "Logga in för att reservera" som öppnar inloggningsarket. Efter inloggningen läggs listan till och man landar i den, inte på Hem.
 4. **Ägaren** som öppnar sin egen länk ser sin egen önskelista, som vanligt.
 5. **Ogiltig länk:** "Länken fungerar inte längre" och "Be den som delade listan om en ny." Inget namn visas.
-6. **Efter installation:** appen läser den sparade länken vid första start (K9) och fortsätter som i 2–3.
+6. **Efter installation:** appen läser den sparade länken vid första start (K9) och fortsätter som i 2–3. ✅ iOS (brief 140): en gång per installation, när sessionen är klar och startbilden borta, och bara om appen inte öppnades med en länk och ingen länk väntar från en påbörjad inloggning. Urklipp läses bara om det innehåller en adress (iOS frågar då om lov); bara en giltig länk till en önskelista öppnas, annars händer ingenting. Nekar användaren visas inget fel. Android (Play Install Referrer) kvar.
 7. **Sparat › Delat med mig** (egen flik sedan 2026-12-21, först underrubrik i Mina listor › Önskelistor): fliken mellan Mina listor och Följer, bara när användaren har minst en delad lista. Rad: mosaik, listans namn, "Från <namn> · N produkter"; rad- och kortvy som Mina listor. Önskelistor i Mina listor visar bara egna listor. Lämnar man den sista delade listan medan fliken visas byts den till Mina listor. "Visa" i snackbaren efter att man gått med öppnar fliken.
 8. Mottagarens ⋯ på raden och i listan: **Dela** (samma länk via systemets delning) och **Lämna listan** (bekräftelse: "Dina reservationer tas bort.").
 9. **Fortsätt där du var på Hem** (2026-12-21): en delad önskelista räknas som använd när man går med och varje gång den öppnas (tiden sparas lokalt som för senast öppnade egna samling) och sorteras in bland dialoger, sökningar och samlingar efter senast använd, högst 4 kort. Kortet: liggande `EditorialCard` 240 × 160 med listans mosaik, `gift`, titeln listans namn, statusraden "Önskelista · Från <namn>" och "N produkter"; tryck öppnar listan. Kortet visas bara om listan finns i Delat med mig: lämnad, borttagen som mottagare eller avslutad delning ger inget kort. En egen önskelista visas med `gift` och statusraden "Önskelista" (en samling: "Senast öppnad" med `folder`).
@@ -327,7 +327,7 @@ Beslut i `spec-forslag.md` K, data i `fas05-datamodell.md` (Delade önskelistor)
 8. **Notiser** till den som reserverat: "<Namn> tog bort <produkt> från sin önskelista. Din reservation är borttagen." · "<Namn> ändrade storlek på <produkt> till L." · "<Namn> ändrade antalet på <produkt>. N av dina reservationer togs bort." · "<Namn> tog bort önskelistan <lista>."
 
 **Avvikelser i bygget (brief 137):**
-- Länken i appen är `kroona://o/<token>` (i Expo Go `exp://…/--/o/<token>`, som Expo Go kräver); `https://kroona.com/o/<token>` är det som delas, och den öppnar appen först med universal links (brief 139).
+- Länken i appen är `kroona://o/<token>` (i Expo Go `exp://…/--/o/<token>`, som Expo Go kräver); `https://kroona.com/o/<token>` är det som delas, och den öppnar appen med universal links (brief 140, iOS). Webbsidan är brief 139.
 - Kortet visar inte "1 st"; antal visas från 2.
 - Ingen snackbar när önskemål sparas.
 - Ta bort mottagare utan bekräftelse, med snackbaren "<namn> togs bort från <lista>". Snackbarer efter Skapa ny länk och Sluta dela.

@@ -1,18 +1,23 @@
 // Ingången för en delad önskelista (brief 137, wireframes.md §11c):
-// kroona://o/<token> nu, https://kroona.com/o/<token> när universal links
-// finns (brief 139). Skärmen anropar wishlist_join och svarar på varje status:
+// https://kroona.com/o/<token> med universal links (brief 140, iOS) och
+// kroona://o/<token>. Utan appen visas webbsidan (brief 139). Skärmen anropar
+// wishlist_join och svarar på varje status:
 // - joined / already: ersätts av den delade listan (Samlingsdetalj). Vid
 //   joined visas snackbaren "<lista> finns nu under Delat med mig · Visa".
+//   Ligger samma lista redan direkt under (samma länk två gånger) går
+//   skärmen bara tillbaka dit, så att listan inte ligger två gånger.
 // - owner: ersätts av den egna önskelistan.
 // - guest: listan i läsläge (GuestWishlist) med "Logga in för att reservera".
 //   Länken sparas lokalt medan inloggningen pågår; efter inloggningen (även
 //   en ihopslagning med ett befintligt konto) går man med och landar i listan.
 // - invalid: "Länken fungerar inte längre", utan namn.
 // - fel i nätverket: "Det gick inte att öppna listan" och Försök igen.
+// Öppnas länken när appen är stängd lägger roten Hem under (unstable_settings
+// i app/_layout.tsx), så Tillbaka går till Hem.
 import { useCallback, useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { makeStyles, typography, spacing } from '../../theme';
 import TopBar from '../../components/TopBar';
 import Button from '../../components/Button';
@@ -50,6 +55,7 @@ export default function SharedWishlistEntry() {
   const { token } = useLocalSearchParams<{ token: string }>();
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const navigation = useNavigation();
   const styles = useStyles();
   const snackbar = useSnackbar();
   const { markSharedOpened } = useUserCollections();
@@ -105,12 +111,17 @@ export default function SharedWishlistEntry() {
           });
         }
       }
-      router.replace({ pathname: '/collection/[id]', params: { id: slug } });
+      // Samma lista direkt under: tillbaka dit i stället för en kopia ovanpå.
+      const { routes, index } = navigation.getState() ?? { routes: [], index: 0 };
+      const below = routes[index - 1];
+      const belowId = (below?.params as { id?: string } | undefined)?.id;
+      if (below?.name === 'collection/[id]' && belowId === slug) router.back();
+      else router.replace({ pathname: '/collection/[id]', params: { id: slug } });
     } catch (e) {
       console.warn('Kunde inte öppna den delade listan', e instanceof Error ? e.message : e);
       setState({ kind: 'error' });
     }
-  }, [token, router, snackbar, markSharedOpened]);
+  }, [token, router, navigation, snackbar, markSharedOpened]);
 
   // Sessionen behövs (gästen har också en); sedan en gång per länk.
   useEffect(() => {

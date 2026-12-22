@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ThemeProvider as NavigationThemeProvider, DarkTheme, DefaultTheme } from 'expo-router';
 import { BlankStack } from 'react-native-screen-transitions/expo-router';
 import {
@@ -37,6 +37,8 @@ import { SnackbarProvider } from '../components/Snackbar';
 import SystemAppearance from '../components/SystemAppearance';
 import UserDataErrors from '../components/UserDataErrors';
 import PendingWishlistJoin from '../components/wishlist/PendingWishlistJoin';
+import InstallWishlistLink from '../components/wishlist/InstallWishlistLink';
+import { hideSplash } from '../lib/splash';
 import { removeObsoleteKeys } from '../lib/localData';
 import { SheetProvider } from '../components/Sheet';
 import ProfilePanelHost from '../components/profile/ProfilePanel';
@@ -47,6 +49,15 @@ import { AnchoredMenuProvider } from '../components/AnchoredMenu';
 // inlästa och första vyn är ritad, och tonas sedan bort.
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 SplashScreen.setOptions({ fade: true, duration: motion.duration.base });
+
+/**
+ * Hem (flikarna) ligger alltid först i roten (brief 140). Öppnas appen med en
+ * länk, till exempel https://kroona.com/o/<token>, lägger Expo Router flikarna
+ * under skärmen, så att Tillbaka och dra-för-att-stänga går till Hem.
+ * BlankStack använder Expo Routers StackRouter (integrateWithRouter), så det
+ * gäller här också.
+ */
+export const unstable_settings = { anchor: '(tabs)' };
 
 /** Startar appen ändå om typsnitten inte är inlästa efter så här lång tid (systemtypsnittet används då). */
 const FONT_TIMEOUT_MS = 4000;
@@ -94,7 +105,6 @@ function Waiting() {
 
 function AppShell() {
   const { scheme, colors } = useTheme();
-  const hideSplash = useCallback(() => SplashScreen.hide(), []);
   // Tröskel för distansbaserad stängning av Produktdetalj (patchat bibliotek).
   useEffect(() => installDismissThresholds(), []);
   useEffect(() => installReduceMotionSync(), []);
@@ -128,6 +138,8 @@ function AppShell() {
           <UserDataErrors />
           {/* En delad önskelista som väntade på en inloggning när appen stängdes (brief 137). */}
           <PendingWishlistJoin />
+          {/* Länken genom installationen, vid första starten (brief 140, bara iOS). */}
+          <InstallWishlistLink />
           {/* Förankrad meny vid knappar (⋯, brief 70), ovanför skärmar och sheets. */}
           <AnchoredMenuProvider>
           {/* Helskärmslager för miniflöden (Sheet, brief 33). */}
@@ -162,7 +174,7 @@ function AppShell() {
               {/* Brief 131: "Liknande <produkt>". */}
               <BlankStack.Screen name="similar/[id]" options={pushScreenOptions} />
               <BlankStack.Screen name="following/[type]" options={pushScreenOptions} />
-              {/* Brief 137: länken till en delad önskelista (kroona://o/<token>). */}
+              {/* Brief 137 och 140: länken till en delad önskelista (https://kroona.com/o/<token>, kroona://o/<token>). */}
               <BlankStack.Screen name="o/[token]" options={pushScreenOptions} />
               {/* Brief 64: notiser (från klockan, från höger) och dev-sidan. */}
               <BlankStack.Screen name="notifications" options={pushScreenOptions} />

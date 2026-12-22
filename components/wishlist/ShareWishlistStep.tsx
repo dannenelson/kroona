@@ -32,10 +32,19 @@ import {
   useWishlistMembers,
   useWishlistSharing,
 } from '../../lib/db/wishlists';
-import { wishlistAppUrl, wishlistShareUrl } from '../../lib/wishlistLink';
+import { wishlistShareUrl } from '../../lib/wishlistLink';
 import type { UserCollection } from '../../types/catalog';
 import { useUserCollections } from '../../context/UserCollectionsContext';
 import { useProductsBySlugs } from '../../lib/db/hooks';
+
+/**
+ * Appens egen adress till listan, bara för utvecklarlänkarna (bakom __DEV__).
+ * I en byggd app kroona://o/<token>; i Expo Go exp://<dator>:<port>/--/o/<token>,
+ * eftersom Expo Go inte tar emot kroona://. expo-linking ger rätt adress i båda.
+ */
+function wishlistAppUrl(token: string): string {
+  return Linking.createURL(`o/${encodeURIComponent(token)}`);
+}
 
 /** Texterna (wireframes.md §11a); går att byta här. */
 export const SHARE_TEXT = {
