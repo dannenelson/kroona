@@ -217,14 +217,110 @@ async function newPermanent(admin: SupabaseClient, tag: string, options: { guide
   const client = createClient(env.url, env.anonKey, noSession);
   const link = await admin.auth.admin.generateLink({ type: 'magiclink', email });
   const signed = await client.auth.verifyOtp({ email, token: (link.data.properties as { email_otp?: string }).email_otp ?? '', type: 'email' });
+  // Utan session gör kontot allt som anon, och kontrollerna faller av fel skäl
+  // (t.ex. när Supabase Auths gräns för antal inloggningar slår till).
+  if (!signed.data.session) {
+    throw new Error(`Testkontot ${tag} fick ingen session: ${signed.error?.message ?? link.error?.message ?? 'okänt fel'}`);
+  }
   // Riktlinjerna (brief 145): appen godkänner när kontot blir riktigt. Utan
   // godkännande kan kontot inte publicera. Före migrationen finns inte funktionen.
   if (options.guidelines !== false) await client.rpc('accept_guidelines', { p_version: GUIDELINES_VERSION });
   return { client, id: created.data.user.id, token: signed.data.session?.access_token ?? '' };
 }
 
+/**
+ * Återanvända testkonton. Varje inloggning med kod räknas mot Supabase Auths
+ * gräns (30 kodverifieringar per 5 minuter och IP), och db:verify skapade 28
+ * konton per körning. Nu skapas fyra konton en gång per körning och återställs
+ * före varje del; bara kontroller som kräver ett rent konto (riktlinjerna,
+ * radera konto) skapar egna. Kontona tas bort när körningen är klar.
+ */
+type Account = { client: SupabaseClient; id: string; token: string };
+type PoolAccount = Account & { profile: Record<string, unknown>; meta: unknown };
+const POOL_SIZE = 4;
+const pool: PoolAccount[] = [];
+
+/** Profilens kolumner som återställs (allt utom id och created_at). */
+const PROFILE_COLUMNS = [
+  'slug', 'name', 'handle', 'bio', 'avatar_url', 'initial', 'is_public', 'is_kroona_admin', 'handle_set_by_user',
+  'name_set_by_user', 'cover_url', 'social', 'guidelines_accepted_at', 'guidelines_version', 'name_hidden_at',
+  'bio_hidden_at', 'avatar_hidden_at', 'cover_hidden_at',
+];
+
+/** n återställda konton ur poolen (de skapas första gången de behövs). */
+async function accounts(admin: SupabaseClient, n: number): Promise<Account[]> {
+  if (n > POOL_SIZE) throw new Error(`Poolen har ${POOL_SIZE} testkonton, ${n} begärdes`);
+  const columns = (
+    await pg().query<{ c: string }>(
+      `select column_name as c from information_schema.columns
+       where table_schema = 'public' and table_name = 'profiles' and column_name = any($1::text[])`,
+      [PROFILE_COLUMNS],
+    )
+  ).rows.map((r) => r.c);
+  while (pool.length < n) {
+    const a = await newPermanent(admin, `pool${pool.length + 1}`);
+    const profile = (await pg().query(`select ${columns.join(', ')} from public.profiles where id = $1`, [a.id])).rows[0];
+    const meta = (await pg().query(`select raw_user_meta_data from auth.users where id = $1`, [a.id])).rows[0].raw_user_meta_data;
+    pool.push({ ...a, profile, meta });
+  }
+  const chosen = pool.slice(0, n);
+  for (const a of chosen) await resetAccount(a);
+  return chosen.map(({ client, id, token }) => ({ client, id, token }));
+}
+
+const tableExists = async (table: string) =>
+  (await pg().query(`select to_regclass($1) is not null as ok`, [table])).rows[0].ok as boolean;
+
+/**
+ * Tar bort allt kontot har gjort och allt som pekar på det (följningar,
+ * förfrågningar, blockeringar, rapporter, samlingar, notiser, dolt innehåll)
+ * och sätter tillbaka profilen som den var när kontot skapades. Körs som
+ * postgres, så triggrarnas regler för appens roller gäller inte.
+ */
+async function resetAccount(a: PoolAccount) {
+  const db = pg();
+  const id = a.id;
+  const run = (sql: string) => db.query(sql, [id]);
+  if (await tableExists('public.reports')) {
+    await run(
+      `delete from public.reports where reporter_id = $1 or target_id = $1
+         or target_id in (select c.id from public.collections c where c.owner_user_id = $1)`,
+    );
+  }
+  if (await tableExists('public.blocks')) await run(`delete from public.blocks where blocker_id = $1 or blocked_id = $1`);
+  if (await tableExists('public.follow_requests')) await run(`delete from public.follow_requests where requester_id = $1 or target_id = $1`);
+  if (await tableExists('private.hidden_content')) await run(`delete from private.hidden_content where user_id = $1`);
+  await run(
+    `delete from public.follows where user_id = $1 or target_id = $1
+       or target_id in (select c.id from public.collections c where c.owner_user_id = $1)`,
+  );
+  if (await tableExists('public.wishlist_reservations')) {
+    await run(`delete from public.wishlist_reservations where user_id = $1`);
+    await run(`delete from public.wishlist_members where user_id = $1`);
+    await run(`delete from public.notifications where user_id = $1`);
+  }
+  await run(`delete from public.collections where owner_user_id = $1`);
+  await run(`delete from public.saved_products where user_id = $1`);
+  await run(`delete from private.ai_usage where user_id = $1`);
+  // Metadata först: triggern på auth.users kan skriva namnet i profilen.
+  await db.query(`update auth.users set raw_user_meta_data = $2 where id = $1`, [id, a.meta]);
+  const cols = Object.keys(a.profile);
+  await db.query(
+    `update public.profiles set ${cols.map((c, i) => `${c} = $${i + 2}`).join(', ')} where id = $1`,
+    [id, ...cols.map((c) => (c === 'social' ? JSON.stringify(a.profile[c]) : a.profile[c]))],
+  );
+}
+
+/** Tar bort poolens konton (körs sist). */
+async function deletePool(admin: SupabaseClient) {
+  const ids = pool.map((a) => a.id);
+  if (ids.length && (await tableExists('public.reports'))) {
+    await pg().query(`delete from public.reports where reporter_id = any($1::uuid[]) or target_id = any($1::uuid[])`, [ids]);
+  }
+  for (const a of pool.splice(0)) await admin.auth.admin.deleteUser(a.id).catch(() => undefined);
+}
+
 async function checkGuestLimitsAndProfiles(admin: SupabaseClient, productId: string) {
-  const ids: string[] = [];
   // Den återanvända testgästen (brief 98); det kontrollen lägger till städas bort.
   const guest = await testGuest();
   try {
@@ -239,10 +335,7 @@ async function checkGuestLimitsAndProfiles(admin: SupabaseClient, productId: str
     report(!followBrand.error && !save.error, 'en gäst kan följa ett varumärke och spara', followBrand.error?.message ?? save.error?.message ?? '');
 
     // Privat profil: den publika samlingen syns inte för andra förrän profilen är publik.
-    const owner = await newPermanent(admin, 'owner');
-    ids.push(owner.id);
-    const other = await newPermanent(admin, 'other');
-    ids.push(other.id);
+    const [owner, other] = await accounts(admin, 2);
     const pub = await owner.client.from('collections').insert({ name: 'Publik (kontroll)', owner_user_id: owner.id, visibility: 'public' }).select('id').single();
     report(!pub.error, 'ett riktigt konto kan skapa en publik samling', pub.error?.message ?? '');
     const seenPrivate = await other.client.from('collections').select('id').eq('id', pub.data?.id ?? '');
@@ -268,7 +361,6 @@ async function checkGuestLimitsAndProfiles(admin: SupabaseClient, productId: str
     const after = (await admin.from('profiles').select('handle, handle_set_by_user').eq('id', owner.id).single()).data as { handle: string; handle_set_by_user: boolean };
     report(after.handle === mine && after.handle_set_by_user, 'eget handle fylls inte om automatiskt', JSON.stringify(after));
   } finally {
-    for (const id of ids) await admin.auth.admin.deleteUser(id).catch(() => undefined);
     await resetTestGuest(pg(), guest.id);
   }
 }
@@ -336,37 +428,29 @@ async function checkVariantWriteAsService(admin: SupabaseClient) {
  * körd syns det i utskriften (räknas inte som godkänt).
  */
 async function checkDisplayNameInDb(admin: SupabaseClient) {
-  const ids: string[] = [];
   const nameOf = async (id: string) => ((await admin.from('profiles').select('name').eq('id', id).single()).data as { name: string }).name;
-  try {
-    const owner = await newPermanent(admin, 'name');
-    ids.push(owner.id);
-    const other = await newPermanent(admin, 'name2');
-    ids.push(other.id);
-    const setName = (client: SupabaseClient, name: string) => client.from('profiles').update({ name }).eq('id', owner.id).select('id');
+  const [owner, other] = await accounts(admin, 2);
+  const setName = (client: SupabaseClient, name: string) => client.from('profiles').update({ name }).eq('id', owner.id).select('id');
 
-    const own = await setName(owner.client, 'Åsa 🙂');
-    report(!own.error && (await nameOf(owner.id)) === 'Åsa 🙂', 'visningsnamn: det egna kan ändras', own.error?.message ?? '');
-    const foreign = await setName(other.client, 'Kapat');
-    report((foreign.data ?? []).length === 0 && (await nameOf(owner.id)) === 'Åsa 🙂', 'visningsnamn: en annans kan inte ändras');
+  const own = await setName(owner.client, 'Åsa 🙂');
+  report(!own.error && (await nameOf(owner.id)) === 'Åsa 🙂', 'visningsnamn: det egna kan ändras', own.error?.message ?? '');
+  const foreign = await setName(other.client, 'Kapat');
+  report((foreign.data ?? []).length === 0 && (await nameOf(owner.id)) === 'Åsa 🙂', 'visningsnamn: en annans kan inte ändras');
 
-    const migrated = await count(`select count(*)::int as n from pg_trigger where tgname = 'profiles_check_name'`);
-    if (!migrated) {
-      console.log('⚠️  visningsnamn: tomt och för långt INTE KONTROLLERAT (kör migrationen 20261215210000_display_name)');
-      return;
-    }
-    const answers = [(await setName(owner.client, '')).error?.code, (await setName(owner.client, '   ')).error?.code, (await setName(owner.client, 'a'.repeat(41))).error?.code];
-    report(answers.every((c) => c === '23514'), 'visningsnamn: tomt, bara mellanslag och 41 tecken nekas', answers.join());
-    const padded = await setName(owner.client, `  ${'å'.repeat(20)}   ${'🙂'.repeat(19)} `);
-    report(!padded.error && (await nameOf(owner.id)) === `${'å'.repeat(20)} ${'🙂'.repeat(19)}`, 'visningsnamn: 40 tecken efter trim sparas, flera mellanslag blir ett', padded.error?.message ?? '');
-    const handleOf = async () => ((await admin.from('profiles').select('handle').eq('id', owner.id).single()).data as { handle: string }).handle;
-    await admin.from('profiles').update({ handle: `namn${randomBytes(3).toString('hex')}` }).eq('id', owner.id);
-    const before = [await nameOf(owner.id), await handleOf()].join();
-    await admin.auth.admin.updateUserById(owner.id, { user_metadata: { full_name: 'Apple Namn' } });
-    report([await nameOf(owner.id), await handleOf()].join() === before, 'visningsnamn: eget namn och handle ligger kvar när Apple skickar ett namn');
-  } finally {
-    for (const id of ids) await admin.auth.admin.deleteUser(id).catch(() => undefined);
+  const migrated = await count(`select count(*)::int as n from pg_trigger where tgname = 'profiles_check_name'`);
+  if (!migrated) {
+    console.log('⚠️  visningsnamn: tomt och för långt INTE KONTROLLERAT (kör migrationen 20261215210000_display_name)');
+    return;
   }
+  const answers = [(await setName(owner.client, '')).error?.code, (await setName(owner.client, '   ')).error?.code, (await setName(owner.client, 'a'.repeat(41))).error?.code];
+  report(answers.every((c) => c === '23514'), 'visningsnamn: tomt, bara mellanslag och 41 tecken nekas', answers.join());
+  const padded = await setName(owner.client, `  ${'å'.repeat(20)}   ${'🙂'.repeat(19)} `);
+  report(!padded.error && (await nameOf(owner.id)) === `${'å'.repeat(20)} ${'🙂'.repeat(19)}`, 'visningsnamn: 40 tecken efter trim sparas, flera mellanslag blir ett', padded.error?.message ?? '');
+  const handleOf = async () => ((await admin.from('profiles').select('handle').eq('id', owner.id).single()).data as { handle: string }).handle;
+  await admin.from('profiles').update({ handle: `namn${randomBytes(3).toString('hex')}` }).eq('id', owner.id);
+  const before = [await nameOf(owner.id), await handleOf()].join();
+  await admin.auth.admin.updateUserById(owner.id, { user_metadata: { full_name: 'Apple Namn' } });
+  report([await nameOf(owner.id), await handleOf()].join() === before, 'visningsnamn: eget namn och handle ligger kvar när Apple skickar ett namn');
 }
 
 /**
@@ -380,73 +464,65 @@ async function checkProfileTopInDb(admin: SupabaseClient) {
     console.log('⚠️  profilens topp: INTE KONTROLLERAT (kör migrationen 20261221140000_profile_top)');
     return;
   }
-  const ids: string[] = [];
   type Row = { bio: string | null; social: Record<string, string>; cover_url: string | null };
   const rowOf = async (id: string) =>
     (await admin.from('profiles').select('bio, social, cover_url').eq('id', id).single()).data as Row;
-  try {
-    const owner = await newPermanent(admin, 'top');
-    ids.push(owner.id);
-    const other = await newPermanent(admin, 'top2');
-    ids.push(other.id);
-    const update = (client: SupabaseClient, id: string, values: Record<string, unknown>) =>
-      client.from('profiles').update(values).eq('id', id).select('id');
+  const [owner, other] = await accounts(admin, 2);
+  const update = (client: SupabaseClient, id: string, values: Record<string, unknown>) =>
+    client.from('profiles').update(values).eq('id', id).select('id');
 
-    const bio = await update(owner.client, owner.id, { bio: '  Hej\r\npå dig  ' });
-    report(!bio.error && (await rowOf(owner.id)).bio === 'Hej\npå dig', 'bio: den egna sparas trimmad med \n', bio.error?.message ?? '');
-    const empty = await update(owner.client, owner.id, { bio: ' \n ' });
-    report(!empty.error && (await rowOf(owner.id)).bio === null, 'bio: tom blir null', empty.error?.message ?? '');
-    const long = await update(owner.client, owner.id, { bio: 'a'.repeat(161) });
-    report(long.error?.code === '23514', 'bio: 161 tecken nekas', long.error?.code ?? 'accepterades');
-    const breaks = await update(owner.client, owner.id, { bio: 'a\nb\nc\nd\ne' });
-    report(breaks.error?.code === '23514', 'bio: fyra radbrytningar nekas', breaks.error?.code ?? 'accepterades');
-    const emoji = await update(owner.client, owner.id, { bio: '🙂'.repeat(160) });
-    report(!emoji.error, 'bio: 160 emoji sparas (tecken, inte byte)', emoji.error?.message ?? '');
+  const bio = await update(owner.client, owner.id, { bio: '  Hej\r\npå dig  ' });
+  report(!bio.error && (await rowOf(owner.id)).bio === 'Hej\npå dig', 'bio: den egna sparas trimmad med \n', bio.error?.message ?? '');
+  const empty = await update(owner.client, owner.id, { bio: ' \n ' });
+  report(!empty.error && (await rowOf(owner.id)).bio === null, 'bio: tom blir null', empty.error?.message ?? '');
+  const long = await update(owner.client, owner.id, { bio: 'a'.repeat(161) });
+  report(long.error?.code === '23514', 'bio: 161 tecken nekas', long.error?.code ?? 'accepterades');
+  const breaks = await update(owner.client, owner.id, { bio: 'a\nb\nc\nd\ne' });
+  report(breaks.error?.code === '23514', 'bio: fyra radbrytningar nekas', breaks.error?.code ?? 'accepterades');
+  const emoji = await update(owner.client, owner.id, { bio: '🙂'.repeat(160) });
+  report(!emoji.error, 'bio: 160 emoji sparas (tecken, inte byte)', emoji.error?.message ?? '');
 
-    const social = await update(owner.client, owner.id, {
-      social: { instagram: ' @Maja.Lind ', tiktok: 'maja_lind', pinterest: '', youtube: 'maja-lind' },
-    });
-    const saved = (await rowOf(owner.id)).social;
-    report(
-      !social.error &&
-        JSON.stringify(Object.entries(saved).sort()) ===
-          JSON.stringify([['instagram', 'maja.lind'], ['tiktok', 'maja_lind'], ['youtube', 'maja-lind']]),
-      'sociala kanaler: @ och kanter bort, gemener, tomt fält tar bort kanalen',
-      social.error?.message ?? JSON.stringify(saved),
-    );
-    const unknown = await update(owner.client, owner.id, { social: { x: 'maja' } });
-    report(unknown.error?.code === '23514', 'sociala kanaler: okänd tjänst nekas', unknown.error?.code ?? 'accepterades');
-    const invalid = await update(owner.client, owner.id, { social: { pinterest: 'maja.lind' } });
-    report(invalid.error?.code === '23514', 'sociala kanaler: ogiltigt användarnamn nekas', invalid.error?.code ?? 'accepterades');
-    const url = await update(owner.client, owner.id, { social: { instagram: 'https://instagram.com/maja' } });
-    report(url.error?.code === '23514', 'sociala kanaler: en adress i stället för namn nekas', url.error?.code ?? 'accepterades');
-    const notObject = await update(owner.client, owner.id, { social: ['maja'] });
-    report(notObject.error?.code === '23514', 'sociala kanaler: annat än ett objekt nekas', notObject.error?.code ?? 'accepterades');
+  const social = await update(owner.client, owner.id, {
+    social: { instagram: ' @Maja.Lind ', tiktok: 'maja_lind', pinterest: '', youtube: 'maja-lind' },
+  });
+  const saved = (await rowOf(owner.id)).social;
+  report(
+    !social.error &&
+      JSON.stringify(Object.entries(saved).sort()) ===
+        JSON.stringify([['instagram', 'maja.lind'], ['tiktok', 'maja_lind'], ['youtube', 'maja-lind']]),
+    'sociala kanaler: @ och kanter bort, gemener, tomt fält tar bort kanalen',
+    social.error?.message ?? JSON.stringify(saved),
+  );
+  const unknown = await update(owner.client, owner.id, { social: { x: 'maja' } });
+  report(unknown.error?.code === '23514', 'sociala kanaler: okänd tjänst nekas', unknown.error?.code ?? 'accepterades');
+  const invalid = await update(owner.client, owner.id, { social: { pinterest: 'maja.lind' } });
+  report(invalid.error?.code === '23514', 'sociala kanaler: ogiltigt användarnamn nekas', invalid.error?.code ?? 'accepterades');
+  const url = await update(owner.client, owner.id, { social: { instagram: 'https://instagram.com/maja' } });
+  report(url.error?.code === '23514', 'sociala kanaler: en adress i stället för namn nekas', url.error?.code ?? 'accepterades');
+  const notObject = await update(owner.client, owner.id, { social: ['maja'] });
+  report(notObject.error?.code === '23514', 'sociala kanaler: annat än ett objekt nekas', notObject.error?.code ?? 'accepterades');
 
-    const before = JSON.stringify(await rowOf(owner.id));
-    const foreign = await update(other.client, owner.id, { bio: 'Kapat', social: {}, cover_url: null });
-    report((foreign.data ?? []).length === 0 && JSON.stringify(await rowOf(owner.id)) === before, 'profilens topp: en annan kan inte ändra någons profil');
+  const before = JSON.stringify(await rowOf(owner.id));
+  const foreign = await update(other.client, owner.id, { bio: 'Kapat', social: {}, cover_url: null });
+  report((foreign.data ?? []).length === 0 && JSON.stringify(await rowOf(owner.id)) === before, 'profilens topp: en annan kan inte ändra någons profil');
 
-    const guest = await testGuest();
-    const guestBio = await update(guest.client, guest.id, { bio: 'Gäst' });
-    const guestSocial = await update(guest.client, guest.id, { social: { instagram: 'gast' } });
-    const guestCover = await update(guest.client, guest.id, { cover_url: 'https://example.com/a.jpg' });
-    report(
-      [guestBio, guestSocial, guestCover].every((r) => r.error?.code === '42501'),
-      'profilens topp: en gäst kan inte ändra bio, kanaler eller omslagsbild',
-      [guestBio, guestSocial, guestCover].map((r) => r.error?.code ?? 'accepterades').join(),
-    );
+  const guest = await testGuest();
+  const guestBio = await update(guest.client, guest.id, { bio: 'Gäst' });
+  const guestSocial = await update(guest.client, guest.id, { social: { instagram: 'gast' } });
+  const guestCover = await update(guest.client, guest.id, { cover_url: 'https://example.com/a.jpg' });
+  report(
+    [guestBio, guestSocial, guestCover].every((r) => r.error?.code === '42501'),
+    'profilens topp: en gäst kan inte ändra bio, kanaler eller omslagsbild',
+    [guestBio, guestSocial, guestCover].map((r) => r.error?.code ?? 'accepterades').join(),
+  );
 
-    // Det andra kan läsa: samma regler som för profilen i övrigt.
-    await admin.from('profiles').update({ is_public: false }).eq('id', owner.id);
-    const hidden = await other.client.from('profiles').select('bio, social, cover_url').eq('id', owner.id);
-    report((hidden.data ?? []).length === 0, 'profilens topp: en privat profil syns inte för andra');
-    await admin.from('profiles').update({ is_public: true }).eq('id', owner.id);
-    const shown = await other.client.from('profiles').select('bio, social, cover_url').eq('id', owner.id).single();
-    report(!shown.error && (shown.data as Row).social.instagram === 'maja.lind', 'profilens topp: en publik profils bio och kanaler syns för andra', shown.error?.message ?? '');
-  } finally {
-    for (const id of ids) await admin.auth.admin.deleteUser(id).catch(() => undefined);
-  }
+  // Det andra kan läsa: samma regler som för profilen i övrigt.
+  await admin.from('profiles').update({ is_public: false }).eq('id', owner.id);
+  const hidden = await other.client.from('profiles').select('bio, social, cover_url').eq('id', owner.id);
+  report((hidden.data ?? []).length === 0, 'profilens topp: en privat profil syns inte för andra');
+  await admin.from('profiles').update({ is_public: true }).eq('id', owner.id);
+  const shown = await other.client.from('profiles').select('bio, social, cover_url').eq('id', owner.id).single();
+  report(!shown.error && (shown.data as Row).social.instagram === 'maja.lind', 'profilens topp: en publik profils bio och kanaler syns för andra', shown.error?.message ?? '');
 }
 
 /** Användarnamn (brief 144a): 3–30 tecken och reserverade namn, även företagens. */
@@ -456,60 +532,54 @@ async function checkHandleRulesInDb(admin: SupabaseClient) {
     console.log('⚠️  användarnamn: INTE KONTROLLERAT (kör migrationen 20261222090000_handle_rules)');
     return;
   }
-  const ids: string[] = [];
-  try {
-    const owner = await newPermanent(admin, 'handle');
-    ids.push(owner.id);
-    const set = async (handle: string) =>
-      (await owner.client.from('profiles').update({ handle }).eq('id', owner.id).select('handle')).error;
-    const check = async (h: string) => (await owner.client.rpc('handle_available', { p_handle: h })).data as string;
+  const [owner] = await accounts(admin, 1);
+  const set = async (handle: string) =>
+    (await owner.client.from('profiles').update({ handle }).eq('id', owner.id).select('handle')).error;
+  const check = async (h: string) => (await owner.client.rpc('handle_available', { p_handle: h })).data as string;
 
-    const two = await set('ab');
-    report(two?.code === '23514', 'användarnamn: 2 tecken nekas', two?.code ?? 'accepterades');
-    const free = `h${randomBytes(1).toString('hex')}`;
-    const three = await set(free);
-    report(!three, 'användarnamn: 3 tecken går', three?.message ?? '');
+  const two = await set('ab');
+  report(two?.code === '23514', 'användarnamn: 2 tecken nekas', two?.code ?? 'accepterades');
+  const free = `h${randomBytes(1).toString('hex')}`;
+  const three = await set(free);
+  report(!three, 'användarnamn: 3 tecken går', three?.message ?? '');
 
-    // Ett varumärke utan ägare (HomeRoom-inläsningen), normaliserat som ett handle.
-    const unowned = (
-      await pg().query<{ handle: string; name: string }>(
-        `select private.handle_normalize(name) as handle, name from public.brands
-         where owner_organization_id is null and length(private.handle_normalize(name)) between 3 and 30
-         order by name limit 1`,
-      )
-    ).rows[0];
-    const reserved = ['kroona', 'kroonasupport', 'kroonahjalp', 'admin', 'support', 'jlindeberg', 'nordicnest', unowned?.handle ?? 'saknas'];
-    const results = [];
-    for (const h of reserved) results.push(`${h}:${(await set(h))?.code ?? 'accepterades'}`);
-    report(
-      results.every((r) => r.endsWith(':23514')),
-      `användarnamn: reserverade nekas (Kroona, jlindeberg, nordicnest, oägt varumärke ${unowned?.name ?? '–'})`,
-      results.join(' '),
-    );
-    const still = (await admin.from('profiles').select('handle').eq('id', owner.id).single()).data as { handle: string };
-    report(still.handle === free, 'användarnamn: det förra ligger kvar när ett reserverat nekas', still.handle);
+  // Ett varumärke utan ägare (HomeRoom-inläsningen), normaliserat som ett handle.
+  const unowned = (
+    await pg().query<{ handle: string; name: string }>(
+      `select private.handle_normalize(name) as handle, name from public.brands
+       where owner_organization_id is null and length(private.handle_normalize(name)) between 3 and 30
+       order by name limit 1`,
+    )
+  ).rows[0];
+  const reserved = ['kroona', 'kroonasupport', 'kroonahjalp', 'admin', 'support', 'jlindeberg', 'nordicnest', unowned?.handle ?? 'saknas'];
+  const results = [];
+  for (const h of reserved) results.push(`${h}:${(await set(h))?.code ?? 'accepterades'}`);
+  report(
+    results.every((r) => r.endsWith(':23514')),
+    `användarnamn: reserverade nekas (Kroona, jlindeberg, nordicnest, oägt varumärke ${unowned?.name ?? '–'})`,
+    results.join(' '),
+  );
+  const still = (await admin.from('profiles').select('handle').eq('id', owner.id).single()).data as { handle: string };
+  report(still.handle === free, 'användarnamn: det förra ligger kvar när ett reserverat nekas', still.handle);
 
-    const answers = await Promise.all(['ab', 'me', free, `fri${randomBytes(3).toString('hex')}`, ...reserved].map(check));
-    report(
-      answers.join() === ['length', 'length', 'ok', 'ok', ...reserved.map(() => 'taken')].join(),
-      'handle_available: 2 tecken ger längd, reserverade ger upptaget, ledigt och det egna ger ok',
-      answers.join(),
-    );
+  const answers = await Promise.all(['ab', 'me', free, `fri${randomBytes(3).toString('hex')}`, ...reserved].map(check));
+  report(
+    answers.join() === ['length', 'length', 'ok', 'ok', ...reserved.map(() => 'taken')].join(),
+    'handle_available: 2 tecken ger längd, reserverade ger upptaget, ledigt och det egna ger ok',
+    answers.join(),
+  );
 
-    const generated = (
-      await pg().query<{ short: string; kroona: string; brand: string }>(
-        `select private.generate_handle('Al') as short, private.generate_handle('Kroona') as kroona,
-                private.generate_handle('J.Lindeberg') as brand`,
-      )
-    ).rows[0];
-    report(
-      /^al1\d*$/.test(generated.short) && /^anvandare\d*$/.test(generated.kroona) && /^jlindeberg\d+$/.test(generated.brand),
-      'genererade användarnamn: minst 3 tecken och aldrig reserverade',
-      JSON.stringify(generated),
-    );
-  } finally {
-    for (const id of ids) await admin.auth.admin.deleteUser(id).catch(() => undefined);
-  }
+  const generated = (
+    await pg().query<{ short: string; kroona: string; brand: string }>(
+      `select private.generate_handle('Al') as short, private.generate_handle('Kroona') as kroona,
+              private.generate_handle('J.Lindeberg') as brand`,
+    )
+  ).rows[0];
+  report(
+    /^al1\d*$/.test(generated.short) && /^anvandare\d*$/.test(generated.kroona) && /^jlindeberg\d+$/.test(generated.brand),
+    'genererade användarnamn: minst 3 tecken och aldrig reserverade',
+    JSON.stringify(generated),
+  );
 }
 
 /**
@@ -522,157 +592,149 @@ async function checkFollowRequestsInDb(admin: SupabaseClient) {
     console.log('⚠️  följförfrågningar: INTE KONTROLLERAT (kör migrationen 20261222120000_follow_requests)');
     return;
   }
-  const ids: string[] = [];
-  try {
-    const a = await newPermanent(admin, 'fa');
-    const b = await newPermanent(admin, 'fb');
-    const c = await newPermanent(admin, 'fc');
-    ids.push(a.id, b.id, c.id);
-    const rpc = async (client: SupabaseClient, fn: string, args: Record<string, string> = {}) => {
-      const res = await client.rpc(fn, args);
-      return res.error ? `fel:${res.error.code}` : res.data;
-    };
-    const notes = async (userId: string, type: string, from: string) =>
-      count(
-        `select count(*)::int as n from public.notifications where user_id = '${userId}' and type = '${type}' and payload->>'user_id' = '${from}'`,
-      );
-    const follows = async (follower: string, target: string) =>
-      count(
-        `select count(*)::int as n from public.follows where user_id = '${follower}' and target_type = 'person' and target_id = '${target}'`,
-      );
-    const view = async (client: SupabaseClient, key: string) =>
-      (await client.rpc('profile_view', { p_key: key })).data as {
-        name: string;
-        following: boolean;
-        requested: boolean;
-        can_see: boolean;
-        followers: number;
-        is_public: boolean;
-      } | null;
-
-    // A är publik och har en samling märkt Publik.
-    await a.client.from('profiles').update({ is_public: true }).eq('id', a.id);
-    const list = await a.client
-      .from('collections')
-      .insert({ name: 'Följarnas samling (kontroll)', owner_user_id: a.id, visibility: 'public' })
-      .select('id')
-      .single();
-    const listId = list.data?.id ?? '';
-    const sees = async (client: SupabaseClient) =>
-      ((await client.from('collections').select('id').eq('id', listId)).data ?? []).length === 1;
-
-    // Publik profil: följs direkt, med notis.
-    const followPublic = await rpc(b.client, 'follow_person', { p_target: a.id });
-    report(
-      followPublic === 'ok' && (await follows(b.id, a.id)) === 1 && (await notes(a.id, 'follow_new', b.id)) === 1,
-      'följa: en publik profil följs direkt och ägaren får "följer dig"',
-      String(followPublic),
+  const [a, b, c] = await accounts(admin, 3);
+  const rpc = async (client: SupabaseClient, fn: string, args: Record<string, string> = {}) => {
+    const res = await client.rpc(fn, args);
+    return res.error ? `fel:${res.error.code}` : res.data;
+  };
+  const notes = async (userId: string, type: string, from: string) =>
+    count(
+      `select count(*)::int as n from public.notifications where user_id = '${userId}' and type = '${type}' and payload->>'user_id' = '${from}'`,
     );
-    report((await view(c.client, a.id))?.followers === 1, 'följa: följarsiffran är antalet följningar');
-    await rpc(b.client, 'unfollow_person', { p_target: a.id });
-    report((await follows(b.id, a.id)) === 0, 'följa: sluta följa tar bort följningen');
-    report((await rpc(a.client, 'follow_person', { p_target: a.id })) === 'invalid', 'följa: man kan inte följa sig själv');
-
-    // Privat profil: ingen följning direkt, bara en förfrågan.
-    await a.client.from('profiles').update({ is_public: false }).eq('id', a.id);
-    const direct = await b.client.from('follows').insert({ user_id: b.id, target_type: 'person', target_id: a.id });
-    report(denied(direct.error), 'följa: en privat profil kan inte följas direkt', direct.error?.code ?? 'accepterades');
-    const writeRequest = await b.client.from('follow_requests').insert({ requester_id: b.id, target_id: a.id });
-    report(!!writeRequest.error, 'förfrågan: kan inte skrivas direkt i tabellen', writeRequest.error?.code ?? 'accepterades');
-    const asked = await rpc(b.client, 'follow_person', { p_target: a.id });
-    const requestList = (await a.client.rpc('follow_requests_list')).data as { user_id: string }[] | null;
-    report(
-      asked === 'requested' &&
-        (await notes(a.id, 'follow_request', b.id)) === 1 &&
-        (await rpc(a.client, 'follow_requests_count')) === 1 &&
-        requestList?.[0]?.user_id === b.id,
-      'förfrågan: privat profil ger en förfrågan, notis och rad i ägarens lista',
-      String(asked),
+  const follows = async (follower: string, target: string) =>
+    count(
+      `select count(*)::int as n from public.follows where user_id = '${follower}' and target_type = 'person' and target_id = '${target}'`,
     );
-    const pending = await view(b.client, a.id);
-    report(!!pending?.requested && !pending.following && !pending.can_see, 'förfrågan: den som frågar ser "skickad" men inte samlingarna');
-    await rpc(b.client, 'withdraw_follow_request', { p_target: a.id });
-    report(
-      (await notes(a.id, 'follow_request', b.id)) === 0 && (await rpc(a.client, 'follow_requests_count')) === 0,
-      'förfrågan: dra tillbaka tar bort förfrågan och ägarens notis',
-    );
+  const view = async (client: SupabaseClient, key: string) =>
+    (await client.rpc('profile_view', { p_key: key })).data as {
+      name: string;
+      following: boolean;
+      requested: boolean;
+      can_see: boolean;
+      followers: number;
+      is_public: boolean;
+    } | null;
 
-    // Neka: inga spår för den som frågade.
-    await rpc(b.client, 'follow_person', { p_target: a.id });
-    const declined = await rpc(a.client, 'decline_follow_request', { p_requester: b.id });
-    const afterDecline = await view(b.client, a.id);
-    const bRequests = ((await b.client.from('follow_requests').select('target_id')).data ?? []).length;
-    const bNotes = await count(`select count(*)::int as n from public.notifications where user_id = '${b.id}'`);
-    report(
-      declined === 'ok' && !afterDecline?.requested && !afterDecline?.following && bRequests === 0 && bNotes === 0,
-      'neka: förfrågan försvinner utan notis eller spår för den som frågade',
-      `${declined}, förfrågningar ${bRequests}, notiser ${bNotes}`,
-    );
-    report((await notes(a.id, 'follow_request', b.id)) === 0, 'neka: ägarens notis försvinner');
+  // A är publik och har en samling märkt Publik.
+  await a.client.from('profiles').update({ is_public: true }).eq('id', a.id);
+  const list = await a.client
+    .from('collections')
+    .insert({ name: 'Följarnas samling (kontroll)', owner_user_id: a.id, visibility: 'public' })
+    .select('id')
+    .single();
+  const listId = list.data?.id ?? '';
+  const sees = async (client: SupabaseClient) =>
+    ((await client.from('collections').select('id').eq('id', listId)).data ?? []).length === 1;
 
-    // Godkänn: följning, notis till den som frågade, samlingarna syns.
-    await rpc(b.client, 'follow_person', { p_target: a.id });
-    const newBefore = await notes(a.id, 'follow_new', b.id);
-    const approved = await rpc(a.client, 'approve_follow_request', { p_requester: b.id });
-    report(
-      approved === 'ok' &&
-        (await follows(b.id, a.id)) === 1 &&
-        (await notes(b.id, 'follow_accepted', a.id)) === 1 &&
-        (await notes(a.id, 'follow_request', b.id)) === 0 &&
-        (await notes(a.id, 'follow_new', b.id)) === newBefore,
-      'godkänn: förfrågan blir en följning, den som frågade får en notis, ägaren ingen ny',
-      String(approved),
-    );
-    const bProfile = ((await b.client.from('profiles').select('id').eq('id', a.id)).data ?? []).length;
-    report((await sees(b.client)) && bProfile === 1 && !!(await view(b.client, a.id))?.can_see, 'godkänn: följaren ser den privata profilen och samlingen märkt Publik');
+  // Publik profil: följs direkt, med notis.
+  const followPublic = await rpc(b.client, 'follow_person', { p_target: a.id });
+  report(
+    followPublic === 'ok' && (await follows(b.id, a.id)) === 1 && (await notes(a.id, 'follow_new', b.id)) === 1,
+    'följa: en publik profil följs direkt och ägaren får "följer dig"',
+    String(followPublic),
+  );
+  report((await view(c.client, a.id))?.followers === 1, 'följa: följarsiffran är antalet följningar');
+  await rpc(b.client, 'unfollow_person', { p_target: a.id });
+  report((await follows(b.id, a.id)) === 0, 'följa: sluta följa tar bort följningen');
+  report((await rpc(a.client, 'follow_person', { p_target: a.id })) === 'invalid', 'följa: man kan inte följa sig själv');
 
-    // En utomstående ser bara toppen.
-    const cProfile = ((await c.client.from('profiles').select('id').eq('id', a.id)).data ?? []).length;
-    const cTop = await view(c.client, a.id);
-    const cFollows = ((await c.client.from('follows').select('user_id').eq('target_id', a.id)).data ?? []).length;
-    const cFollowers = ((await c.client.rpc('followers_list')).data ?? []) as unknown[];
-    report(
-      !(await sees(c.client)) && cProfile === 0 && !!cTop && cTop.can_see === false && cTop.name !== undefined,
-      'privat profil: en annan ser toppen via profile_view men inte raden eller samlingen',
-    );
-    report(cFollows === 0 && cFollowers.length === 0, 'privat profil: en annan kan inte läsa följarna');
-    const aFollowers = ((await a.client.rpc('followers_list')).data ?? []) as { user_id: string }[];
-    report(aFollowers.length === 1 && aFollowers[0].user_id === b.id, 'följare: ägaren ser sina följare');
+  // Privat profil: ingen följning direkt, bara en förfrågan.
+  await a.client.from('profiles').update({ is_public: false }).eq('id', a.id);
+  const direct = await b.client.from('follows').insert({ user_id: b.id, target_type: 'person', target_id: a.id });
+  report(denied(direct.error), 'följa: en privat profil kan inte följas direkt', direct.error?.code ?? 'accepterades');
+  const writeRequest = await b.client.from('follow_requests').insert({ requester_id: b.id, target_id: a.id });
+  report(!!writeRequest.error, 'förfrågan: kan inte skrivas direkt i tabellen', writeRequest.error?.code ?? 'accepterades');
+  const asked = await rpc(b.client, 'follow_person', { p_target: a.id });
+  const requestList = (await a.client.rpc('follow_requests_list')).data as { user_id: string }[] | null;
+  report(
+    asked === 'requested' &&
+      (await notes(a.id, 'follow_request', b.id)) === 1 &&
+      (await rpc(a.client, 'follow_requests_count')) === 1 &&
+      requestList?.[0]?.user_id === b.id,
+    'förfrågan: privat profil ger en förfrågan, notis och rad i ägarens lista',
+    String(asked),
+  );
+  const pending = await view(b.client, a.id);
+  report(!!pending?.requested && !pending.following && !pending.can_see, 'förfrågan: den som frågar ser "skickad" men inte samlingarna');
+  await rpc(b.client, 'withdraw_follow_request', { p_target: a.id });
+  report(
+    (await notes(a.id, 'follow_request', b.id)) === 0 && (await rpc(a.client, 'follow_requests_count')) === 0,
+    'förfrågan: dra tillbaka tar bort förfrågan och ägarens notis',
+  );
 
-    // Ta bort följare: tyst, och åtkomsten försvinner.
-    const bNotesBefore = await count(`select count(*)::int as n from public.notifications where user_id = '${b.id}'`);
-    const removed = await rpc(a.client, 'remove_follower', { p_user: b.id });
-    const bNotesAfter = await count(`select count(*)::int as n from public.notifications where user_id = '${b.id}'`);
-    report(
-      removed === 'ok' && (await follows(b.id, a.id)) === 0 && !(await sees(b.client)) && bNotesAfter === bNotesBefore,
-      'ta bort följare: tyst, och samlingen syns inte längre',
-      String(removed),
-    );
-    const foreignRemove = await rpc(c.client, 'remove_follower', { p_user: b.id });
-    report(foreignRemove === 'invalid', 'ta bort följare: bara ägarens egna följare', String(foreignRemove));
+  // Neka: inga spår för den som frågade.
+  await rpc(b.client, 'follow_person', { p_target: a.id });
+  const declined = await rpc(a.client, 'decline_follow_request', { p_requester: b.id });
+  const afterDecline = await view(b.client, a.id);
+  const bRequests = ((await b.client.from('follow_requests').select('target_id')).data ?? []).length;
+  const bNotes = await count(`select count(*)::int as n from public.notifications where user_id = '${b.id}'`);
+  report(
+    declined === 'ok' && !afterDecline?.requested && !afterDecline?.following && bRequests === 0 && bNotes === 0,
+    'neka: förfrågan försvinner utan notis eller spår för den som frågade',
+    `${declined}, förfrågningar ${bRequests}, notiser ${bNotes}`,
+  );
+  report((await notes(a.id, 'follow_request', b.id)) === 0, 'neka: ägarens notis försvinner');
 
-    // Privat → publik: förfrågningarna blir följningar, utan notiser.
-    await rpc(c.client, 'follow_person', { p_target: a.id });
-    await a.client.from('profiles').update({ is_public: true }).eq('id', a.id);
-    report(
-      (await follows(c.id, a.id)) === 1 &&
-        (await rpc(a.client, 'follow_requests_count')) === 0 &&
-        (await notes(c.id, 'follow_accepted', a.id)) === 0 &&
-        (await notes(a.id, 'follow_new', c.id)) === 0 &&
-        (await notes(a.id, 'follow_request', c.id)) === 0,
-      'privat → publik: väntande förfrågningar blir följningar utan notiser',
-    );
-    // Publik → privat: följningarna ligger kvar.
-    await a.client.from('profiles').update({ is_public: false }).eq('id', a.id);
-    report((await follows(c.id, a.id)) === 1 && (await sees(c.client)), 'publik → privat: de som följer behåller åtkomsten');
+  // Godkänn: följning, notis till den som frågade, samlingarna syns.
+  await rpc(b.client, 'follow_person', { p_target: a.id });
+  const newBefore = await notes(a.id, 'follow_new', b.id);
+  const approved = await rpc(a.client, 'approve_follow_request', { p_requester: b.id });
+  report(
+    approved === 'ok' &&
+      (await follows(b.id, a.id)) === 1 &&
+      (await notes(b.id, 'follow_accepted', a.id)) === 1 &&
+      (await notes(a.id, 'follow_request', b.id)) === 0 &&
+      (await notes(a.id, 'follow_new', b.id)) === newBefore,
+    'godkänn: förfrågan blir en följning, den som frågade får en notis, ägaren ingen ny',
+    String(approved),
+  );
+  const bProfile = ((await b.client.from('profiles').select('id').eq('id', a.id)).data ?? []).length;
+  report((await sees(b.client)) && bProfile === 1 && !!(await view(b.client, a.id))?.can_see, 'godkänn: följaren ser den privata profilen och samlingen märkt Publik');
 
-    // Gäster följer och frågar inte.
-    const guest = await testGuest();
-    const guestFollow = await rpc(guest.client, 'follow_person', { p_target: a.id });
-    report(guestFollow === 'denied' && (await follows(guest.id, a.id)) === 0, 'gäst: kan inte följa eller be om att följa', String(guestFollow));
-  } finally {
-    for (const id of ids) await admin.auth.admin.deleteUser(id).catch(() => undefined);
-  }
+  // En utomstående ser bara toppen.
+  const cProfile = ((await c.client.from('profiles').select('id').eq('id', a.id)).data ?? []).length;
+  const cTop = await view(c.client, a.id);
+  const cFollows = ((await c.client.from('follows').select('user_id').eq('target_id', a.id)).data ?? []).length;
+  const cFollowers = ((await c.client.rpc('followers_list')).data ?? []) as unknown[];
+  report(
+    !(await sees(c.client)) && cProfile === 0 && !!cTop && cTop.can_see === false && cTop.name !== undefined,
+    'privat profil: en annan ser toppen via profile_view men inte raden eller samlingen',
+  );
+  report(cFollows === 0 && cFollowers.length === 0, 'privat profil: en annan kan inte läsa följarna');
+  const aFollowers = ((await a.client.rpc('followers_list')).data ?? []) as { user_id: string }[];
+  report(aFollowers.length === 1 && aFollowers[0].user_id === b.id, 'följare: ägaren ser sina följare');
+
+  // Ta bort följare: tyst, och åtkomsten försvinner.
+  const bNotesBefore = await count(`select count(*)::int as n from public.notifications where user_id = '${b.id}'`);
+  const removed = await rpc(a.client, 'remove_follower', { p_user: b.id });
+  const bNotesAfter = await count(`select count(*)::int as n from public.notifications where user_id = '${b.id}'`);
+  report(
+    removed === 'ok' && (await follows(b.id, a.id)) === 0 && !(await sees(b.client)) && bNotesAfter === bNotesBefore,
+    'ta bort följare: tyst, och samlingen syns inte längre',
+    String(removed),
+  );
+  const foreignRemove = await rpc(c.client, 'remove_follower', { p_user: b.id });
+  report(foreignRemove === 'invalid', 'ta bort följare: bara ägarens egna följare', String(foreignRemove));
+
+  // Privat → publik: förfrågningarna blir följningar, utan notiser.
+  await rpc(c.client, 'follow_person', { p_target: a.id });
+  await a.client.from('profiles').update({ is_public: true }).eq('id', a.id);
+  report(
+    (await follows(c.id, a.id)) === 1 &&
+      (await rpc(a.client, 'follow_requests_count')) === 0 &&
+      (await notes(c.id, 'follow_accepted', a.id)) === 0 &&
+      (await notes(a.id, 'follow_new', c.id)) === 0 &&
+      (await notes(a.id, 'follow_request', c.id)) === 0,
+    'privat → publik: väntande förfrågningar blir följningar utan notiser',
+  );
+  // Publik → privat: följningarna ligger kvar.
+  await a.client.from('profiles').update({ is_public: false }).eq('id', a.id);
+  report((await follows(c.id, a.id)) === 1 && (await sees(c.client)), 'publik → privat: de som följer behåller åtkomsten');
+
+  // Gäster följer och frågar inte.
+  const guest = await testGuest();
+  const guestFollow = await rpc(guest.client, 'follow_person', { p_target: a.id });
+  report(guestFollow === 'denied' && (await follows(guest.id, a.id)) === 0, 'gäst: kan inte följa eller be om att följa', String(guestFollow));
 }
 
 /**
@@ -727,8 +789,7 @@ async function checkModerationInDb(admin: SupabaseClient) {
     report((await rpc(guest.client, 'accept_guidelines', { p_version: GUIDELINES_VERSION })) === 'denied', 'riktlinjer: en gäst kan inte godkänna');
 
     // --- Ordfilter ---------------------------------------------------------------
-    const w = await newPermanent(admin, 'words');
-    ids.push(w.id);
+    const [w] = await accounts(admin, 1);
     const banned = (error: { code?: string; message?: string } | null) => error?.code === '23514' && !!error.message?.includes('banned_words');
     const nameRes = await w.client.from('profiles').update({ name: 'Fuck Off' }).eq('id', w.id);
     const bioRes = await w.client.from('profiles').update({ bio: 'Jag är en h0ra' }).eq('id', w.id);
@@ -763,9 +824,7 @@ async function checkModerationInDb(admin: SupabaseClient) {
     report(!clean.error && cleanHandle === 'ok', 'ordfilter: vanliga ord som liknar ord ur listan går igenom', `${code(clean.error)} ${cleanHandle}`);
 
     // --- Rapportera ----------------------------------------------------------------
-    const r1 = await newPermanent(admin, 'rep1');
-    const r2 = await newPermanent(admin, 'rep2');
-    ids.push(r1.id, r2.id);
+    const [r1, r2] = await accounts(admin, 2);
     const r2List = await r2.client
       .from('collections')
       .insert({ name: 'Rapporterad (kontroll)', owner_user_id: r2.id, visibility: 'public' })
@@ -808,11 +867,13 @@ async function checkModerationInDb(admin: SupabaseClient) {
     const adminList = await rpc(r1.client, 'admin_reports', { p_status: 'open' });
     report(String(adminList).startsWith('fel:42501'), 'rapportera: portalens lista kräver Kroona-admin', String(adminList).slice(0, 20));
 
+    // Avfärda görs här, innan kontona återställs för blockeringen.
+    const dismiss = await admin.rpc('admin_dismiss_reports', { p_type: 'collection', p_target: r2List.data?.id });
+    const dismissed = await count(`select count(*)::int as n from public.reports where target_id = '${r2List.data?.id}' and status = 'dismissed'`);
+    report(!dismiss.error && dismissed === 1, 'avfärda: målets öppna rapporter blir dismissed', dismiss.error?.message ?? String(dismissed));
+
     // --- Blockera -------------------------------------------------------------------
-    const a = await newPermanent(admin, 'blka');
-    const b = await newPermanent(admin, 'blkb');
-    const c = await newPermanent(admin, 'blkc');
-    ids.push(a.id, b.id, c.id);
+    const [a, b, c] = await accounts(admin, 3);
     await a.client.from('profiles').update({ is_public: true }).eq('id', a.id);
     await b.client.from('profiles').update({ is_public: true }).eq('id', b.id);
     const aList = await a.client
@@ -899,9 +960,7 @@ async function checkModerationInDb(admin: SupabaseClient) {
     report((await rpc(guest.client, 'block_user', { p_target: a.id })) === 'denied', 'blockera: en gäst kan inte blockera');
 
     // --- Dölj -------------------------------------------------------------------------
-    const h = await newPermanent(admin, 'hide');
-    const viewer = await newPermanent(admin, 'hidev');
-    ids.push(h.id, viewer.id);
+    const [h, viewer] = await accounts(admin, 2);
     await h.client.from('profiles').update({ is_public: true, bio: 'Min bio (dölj)', name: 'Hedda Dold' }).eq('id', h.id);
     const hList = await h.client
       .from('collections')
@@ -952,9 +1011,6 @@ async function checkModerationInDb(admin: SupabaseClient) {
     await admin.rpc('admin_show_collection', { p_collection: hList.data?.id });
     const shown = ((await viewer.client.from('collections').select('id').eq('id', hList.data?.id ?? '')).data ?? []).length;
     report(shown === 1, 'dölj: Visa igen gör samlingen synlig');
-    const dismiss = await admin.rpc('admin_dismiss_reports', { p_type: 'collection', p_target: r2List.data?.id });
-    const dismissed = await count(`select count(*)::int as n from public.reports where target_id = '${r2List.data?.id}' and status = 'dismissed'`);
-    report(!dismiss.error && dismissed === 1, 'avfärda: målets öppna rapporter blir dismissed', dismiss.error?.message ?? String(dismissed));
   } finally {
     await pg().query(`delete from public.reports where reporter_id = any($1::uuid[]) or target_id = any($1::uuid[])`, [ids]).catch(() => undefined);
     for (const id of ids) await admin.auth.admin.deleteUser(id).catch(() => undefined);
@@ -985,12 +1041,9 @@ async function checkHiddenImagesInDb(admin: SupabaseClient) {
     console.log('⚠️  dolda bilder: INTE KONTROLLERAT (deploya Edge Function moderate-image)');
     return;
   }
-  const ids: string[] = [];
   const paths: string[] = [];
   try {
-    const owner = await newPermanent(admin, 'img');
-    const viewer = await newPermanent(admin, 'imgv');
-    ids.push(owner.id, viewer.id);
+    const [owner, viewer] = await accounts(admin, 2);
     const jpeg = new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xd9])], { type: 'image/jpeg' });
     const setAvatar = async () => {
       const path = `${owner.id}/${Date.now()}.jpg`;
@@ -1053,11 +1106,11 @@ async function checkHiddenImagesInDb(admin: SupabaseClient) {
     await owner.client.from('profiles').update({ bio: 'Bio som visas igen' }).eq('id', owner.id);
     await admin.rpc('admin_hide_profile_part', { p_user: owner.id, p_part: 'bio' });
     const showBio = await admin.rpc('admin_show_profile_part', { p_user: owner.id, p_part: 'bio' });
-    const bio = ((await viewer.client.from('profiles').select('bio').eq('id', owner.id).single()).data as { bio: string | null } | null)?.bio;
+    // Via profile_view, som andra läser profiler genom: raden i profiles syns inte för andra när profilen är privat.
+    const bio = ((await viewer.client.rpc('profile_view', { p_key: owner.id })).data as { bio: string | null } | null)?.bio;
     report(showBio.data === 'ok' && bio === 'Bio som visas igen', 'visa igen: bion syns igen för andra', `${showBio.data ?? showBio.error?.message} ${bio}`);
   } finally {
     for (const name of ['avatars', 'moderation']) await admin.storage.from(name).remove(paths).catch(() => undefined);
-    for (const id of ids) await admin.auth.admin.deleteUser(id).catch(() => undefined);
   }
 }
 
@@ -1073,7 +1126,6 @@ async function checkAvatarStorage(admin: SupabaseClient) {
     return;
   }
   report(bucket.data.public, 'profilbilder: bucketen är publik');
-  const ids: string[] = [];
   const paths: string[] = [];
   const jpeg = new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xd9])], { type: 'image/jpeg' });
   const upload = (client: SupabaseClient, folder: string) => {
@@ -1082,10 +1134,7 @@ async function checkAvatarStorage(admin: SupabaseClient) {
     return client.storage.from('avatars').upload(path, jpeg, { contentType: 'image/jpeg' });
   };
   try {
-    const owner = await newPermanent(admin, 'avatar');
-    ids.push(owner.id);
-    const other = await newPermanent(admin, 'avatar2');
-    ids.push(other.id);
+    const [owner, other] = await accounts(admin, 2);
     const guest = await testGuest();
 
     const own = await upload(owner.client, owner.id);
@@ -1108,7 +1157,6 @@ async function checkAvatarStorage(admin: SupabaseClient) {
     report(!(await exists()), 'profilbilder: ägaren kan ta bort sin bild');
   } finally {
     await admin.storage.from('avatars').remove(paths);
-    for (const id of ids) await admin.auth.admin.deleteUser(id).catch(() => undefined);
   }
 }
 
@@ -1455,7 +1503,7 @@ async function main() {
 
     // --- Delade önskelistor (brief 136) ---------------------------------------------
     console.log('\nDelade önskelistor (brief 136)');
-    await checkSharedWishlists({ pg, admin, report, newPermanent, guest: testGuest });
+    await checkSharedWishlists({ pg, admin, report, accounts: (n) => accounts(admin, n), guest: testGuest });
 
     // --- Spärren på klicken i go (brief 138) ----------------------------------------
     console.log('\nSpärren i go (brief 138)');
@@ -1508,6 +1556,7 @@ async function main() {
     // Testanvändarna tas bort (samlingar, sparat och profil följer med).
     await admin.auth.admin.deleteUser(userA.id);
     await admin.auth.admin.deleteUser(userB.id);
+    await deletePool(admin).catch((e: Error) => console.log(`⚠️  testkontona i poolen kunde inte tas bort: ${e.message}`));
     await pg.end();
   }
 

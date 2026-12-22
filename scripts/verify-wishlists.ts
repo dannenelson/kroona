@@ -15,7 +15,8 @@ type Deps = {
   pg: Client;
   admin: SupabaseClient;
   report: Report;
-  newPermanent: (admin: SupabaseClient, tag: string) => Promise<Account>;
+  /** n återställda testkonton ur db:verifys pool (db:verify tar bort dem). */
+  accounts: (n: number) => Promise<Account[]>;
   guest: () => Promise<Account>;
 };
 
@@ -28,7 +29,7 @@ async function call(client: SupabaseClient, fn: string, args: Record<string, unk
   return error ? { error: error.code ?? error.message } : data;
 }
 
-export async function checkSharedWishlists({ pg, admin, report, newPermanent, guest }: Deps) {
+export async function checkSharedWishlists({ pg, admin, report, accounts, guest }: Deps) {
   const migrated = (await pg.query(`select to_regclass('public.wishlist_reservations') is not null as ok`)).rows[0].ok;
   if (!migrated) {
     console.log('⚠️  delade önskelistor: INTE KONTROLLERAT (kör migrationen 20261218100000_shared_wishlists)');
@@ -85,17 +86,9 @@ export async function checkSharedWishlists({ pg, admin, report, newPermanent, gu
     )
   ).rows[0]?.id;
 
-  const ids: string[] = [];
-  const account = async (tag: string) => {
-    const a = await newPermanent(admin, tag);
-    ids.push(a.id);
-    return a;
-  };
-  try {
-    const owner = await account('wl-owner');
-    const a = await account('wl-a');
-    const b = await account('wl-b');
-    const outsider = await account('wl-c');
+  // Fyra återanvända testkonton (db:verify återställer och tar bort dem).
+  {
+    const [owner, a, b, outsider] = await accounts(4);
     await admin.from('profiles').update({ name: 'Lisa Ägare' }).eq('id', owner.id);
     const o = owner.client;
 
@@ -374,8 +367,6 @@ export async function checkSharedWishlists({ pg, admin, report, newPermanent, gu
       'notiser: bara egna, bara läst-markeringen kan ändras',
       retype.error?.code ?? 'accepterades',
     );
-  } finally {
-    for (const id of ids) await admin.auth.admin.deleteUser(id).catch(() => undefined);
   }
 
   // Seedens delade önskelista (kräver db:seed efter migrationen).
