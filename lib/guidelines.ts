@@ -7,9 +7,12 @@ import { GUIDELINES_URL } from './guidelinesConfig';
 
 export { GUIDELINES_URL, GUIDELINES_VERSION } from './guidelinesConfig';
 
+/** Öppnar en sida i appens webbläsare (riktlinjerna, och policylänkarna i brief 149). Färgerna ur temat. */
+export function openInAppBrowser(url: string, colors: { bg: string; textPrimary: string }) {
+  void WebBrowser.openBrowserAsync(url, { toolbarColor: colors.bg, controlsColor: colors.textPrimary }).catch(() => undefined);
+}
+
 /** Öppnar riktlinjerna i appens webbläsare. Färgerna ur temat. */
 export function openGuidelines(colors: { bg: string; textPrimary: string }) {
-  void WebBrowser.openBrowserAsync(GUIDELINES_URL, { toolbarColor: colors.bg, controlsColor: colors.textPrimary }).catch(
-    () => undefined,
-  );
+  openInAppBrowser(GUIDELINES_URL, colors);
 }

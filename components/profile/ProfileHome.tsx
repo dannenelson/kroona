@@ -30,7 +30,8 @@ import { useFollowRequests } from '../../lib/db/personFollows';
 import { OWN_PROFILE_ID } from '../../lib/ownProfile';
 import { useAccountPause } from '../../lib/db/accountPause';
 import { PAUSE_TEXT } from '../../lib/moderationErrors';
-import { openGuidelines } from '../../lib/guidelines';
+import { openGuidelines, openInAppBrowser } from '../../lib/guidelines';
+import { GUIDELINES_URL, PRIVACY_URL, TERMS_URL } from '../../lib/policyLinks';
 import { openContactMail } from '../../lib/contact';
 
 /** Avataren och namnet bredvid har passerat toppen. */
@@ -115,7 +116,21 @@ export default function ProfileHome() {
       title={name}
       largeTitle={false}
       threshold={NAME_THRESHOLD}
-      footer={<Text style={styles.version}>{`${PROFILE_TEXT.version} ${version}`}</Text>}
+      footer={
+        <View style={styles.footer}>
+          {/* Policylänkarna (brief 149), för gäster och konton. */}
+          <InlineLinks
+            small
+            centered
+            links={[
+              { label: PROFILE_TEXT.privacy, onPress: () => openInAppBrowser(PRIVACY_URL, colors) },
+              { label: PROFILE_TEXT.terms, onPress: () => openInAppBrowser(TERMS_URL, colors) },
+              { label: PROFILE_TEXT.guidelines, onPress: () => openInAppBrowser(GUIDELINES_URL, colors) },
+            ]}
+          />
+          <Text style={styles.version}>{`${PROFILE_TEXT.version} ${version}`}</Text>
+        </View>
+      }
     >
       {/* Överdelen (brief 142): för ett riktigt konto en enda tryckyta som stänger
           panelen och öppnar den egna Profildetaljen. Bild och namn ändras i
@@ -194,20 +209,32 @@ const PROFILE_TEXT = {
   signOutMessage: 'Det du sparat finns kvar i ditt konto. Dialoger och sökningar på den här enheten tas bort.',
   cancel: 'Avbryt',
   signedOut: 'Du är utloggad',
+  privacy: 'Integritet',
+  terms: 'Villkor',
+  guidelines: 'Riktlinjer',
 };
 
 /**
  * Textlänkar på en rad med " · " emellan (brief 149). Varje länk är en egen
- * knapp med träffytan 44.
+ * knapp med träffytan 44. `small`: policylänkarna i foten (`caption`,
+ * `textSecondary`, utan understrykning).
  */
-function InlineLinks({ links, centered = false }: { links: { label: string; onPress: () => void }[]; centered?: boolean }) {
+function InlineLinks({
+  links,
+  centered = false,
+  small = false,
+}: {
+  links: { label: string; onPress: () => void }[];
+  centered?: boolean;
+  small?: boolean;
+}) {
   const styles = useStyles();
   return (
     <View style={[styles.links, centered && styles.linksCentered]}>
       {links.map((link, i) => (
         <View key={link.label} style={styles.linkItem}>
           {i > 0 ? (
-            <Text style={styles.linkSeparator} importantForAccessibility="no" accessibilityElementsHidden>
+            <Text style={[styles.linkSeparator, small && styles.linkSmall]} importantForAccessibility="no" accessibilityElementsHidden>
               {' · '}
             </Text>
           ) : null}
@@ -216,7 +243,7 @@ function InlineLinks({ links, centered = false }: { links: { label: string; onPr
             accessibilityRole="link"
             style={({ pressed }) => [styles.link, pressed && styles.linkPressed]}
           >
-            <Text style={styles.linkText}>{link.label}</Text>
+            <Text style={[styles.linkText, small && styles.linkSmall]}>{link.label}</Text>
           </Pressable>
         </View>
       ))}
@@ -314,6 +341,14 @@ const useStyles = makeStyles((t) => ({
   linkSeparator: {
     ...typography.label,
     color: t.colors.textSecondary,
+  },
+  linkSmall: {
+    ...typography.caption,
+    color: t.colors.textSecondary,
+    textDecorationLine: 'none',
+  },
+  footer: {
+    alignItems: 'center',
   },
   stats: {
     flexDirection: 'row',
