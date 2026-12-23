@@ -11,6 +11,7 @@
 //   Länken sparas lokalt medan inloggningen pågår; efter inloggningen (även
 //   en ihopslagning med ett befintligt konto) går man med och landar i listan.
 // - invalid: "Länken fungerar inte längre", utan namn.
+// - paused: det egna kontot är pausat (brief 149): "Ditt konto är pausat." och Kontakta oss.
 // - fel i nätverket: "Det gick inte att öppna listan" och Försök igen.
 // Öppnas länken när appen är stängd lägger roten Hem under (unstable_settings
 // i app/_layout.tsx), så Tillbaka går till Hem.
@@ -37,6 +38,8 @@ import {
   type PublicWishlist,
 } from '../../lib/db/wishlists';
 import { showSharedInSaved } from '../../lib/savedListKind';
+import { MODERATION_TEXT, PAUSE_TEXT } from '../../lib/moderationErrors';
+import { openContactMail } from '../../lib/contact';
 import { useUserCollections } from '../../context/UserCollectionsContext';
 
 export const ENTRY_TEXT = {
@@ -49,7 +52,7 @@ export const ENTRY_TEXT = {
 };
 
 
-type State = { kind: 'loading' } | { kind: 'invalid' } | { kind: 'error' } | { kind: 'guest'; list: PublicWishlist };
+type State = { kind: 'loading' } | { kind: 'invalid' } | { kind: 'paused' } | { kind: 'error' } | { kind: 'guest'; list: PublicWishlist };
 
 export default function SharedWishlistEntry() {
   const { token } = useLocalSearchParams<{ token: string }>();
@@ -70,6 +73,11 @@ export default function SharedWishlistEntry() {
       const { status, collectionId } = await joinWishlist(token);
       if (status === 'invalid') {
         setState({ kind: 'invalid' });
+        return;
+      }
+      if (status === 'paused') {
+        clearPendingWishlist();
+        setState({ kind: 'paused' });
         return;
       }
       if (status === 'guest') {
@@ -146,8 +154,17 @@ export default function SharedWishlistEntry() {
       ) : (
         <View style={styles.message}>
           <Text style={styles.title} accessibilityRole="header">
-            {state.kind === 'invalid' ? ENTRY_TEXT.invalidTitle : ENTRY_TEXT.errorTitle}
+            {state.kind === 'invalid'
+              ? ENTRY_TEXT.invalidTitle
+              : state.kind === 'paused'
+                ? MODERATION_TEXT.accountPaused
+                : ENTRY_TEXT.errorTitle}
           </Text>
+          {state.kind === 'paused' ? (
+            <Button variant="secondary" onPress={openContactMail}>
+              {PAUSE_TEXT.contact}
+            </Button>
+          ) : null}
           {state.kind === 'invalid' ? <Text style={styles.hint}>{ENTRY_TEXT.invalidHint}</Text> : null}
           {state.kind === 'error' ? (
             <Button variant="secondary" onPress={() => void open()}>

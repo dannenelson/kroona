@@ -340,7 +340,9 @@ export async function setFollowed(userId: string, keys: readonly string[], follo
   // Personer via funktionerna (brief 144b): notisen till ägaren, och en privat
   // profil ger en förfrågan i stället för en följning.
   for (const t of targets.filter((x) => x.type === 'person')) {
-    must(await supabase.rpc(followed ? 'follow_person' : 'unfollow_person', { p_target: t.id }));
+    const status = must(await supabase.rpc(followed ? 'follow_person' : 'unfollow_person', { p_target: t.id }));
+    // Pausat konto (brief 149): samma fel som databasens, så att snackbaren säger det.
+    if (status === 'paused') throw new Error('account_paused');
   }
   const others = targets.filter((x) => x.type !== 'person');
   if (!others.length) return;

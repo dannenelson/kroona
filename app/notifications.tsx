@@ -21,6 +21,7 @@ import Icon from '../components/Icon';
 import { useSnackbar } from '../components/Snackbar';
 import { useSharedWishlists } from '../lib/db/wishlists';
 import { useFollowerActions } from '../lib/db/personFollows';
+import { usePausedSnackbar } from '../components/usePausedSnackbar';
 import Avatar from '../components/Avatar';
 import Pill from '../components/Pill';
 
@@ -49,14 +50,16 @@ export default function NotificationsScreen() {
 
   // Följförfrågningar som besvarats här: Godkänd visas på raden, Neka tar bort den.
   const { approve, decline } = useFollowerActions({ keepNotifications: true });
+  const showPaused = usePausedSnackbar();
   const [answered, setAnswered] = useState<Record<string, 'approved' | 'declined'>>({});
   const answer = async (n: AppNotification, choice: 'approved' | 'declined') => {
     if (!n.person) return;
     setAnswered((a) => ({ ...a, [n.id]: choice }));
-    const ok = await (choice === 'approved' ? approve : decline)(n.person.userId);
-    if (!ok) {
+    const result = await (choice === 'approved' ? approve : decline)(n.person.userId);
+    if (result !== 'ok') {
       setAnswered(({ [n.id]: _, ...rest }) => rest);
-      snackbar.show({ icon: 'error', text: REQUEST_TEXT.failed });
+      if (result === 'paused') showPaused();
+      else snackbar.show({ icon: 'error', text: REQUEST_TEXT.failed });
     }
   };
   const visible = notifications.filter((n) => answered[n.id] !== 'declined');

@@ -292,6 +292,17 @@ export const api = {
   },
   hideCollection: (id: string) => rpc<null>('admin_hide_collection', { p_collection: id }),
   showCollection: (id: string) => rpc<null>('admin_show_collection', { p_collection: id }),
+
+  // Pausa ett konto (brief 149). Från en rapport blir rapportens öppna rapporter åtgärdade.
+  pauseAccount: (user: string, note: string, report?: { type: ReportTargetType; id: string }) =>
+    rpc<'ok' | 'already'>('admin_pause_account', {
+      p_user: user,
+      p_note: note.trim() || null,
+      p_report_type: report?.type ?? null,
+      p_report_target: report?.id ?? null,
+    }),
+  resumeAccount: (user: string) => rpc<'ok' | 'not_paused'>('admin_resume_account', { p_user: user }),
+  pausedAccounts: () => rpc<PausedAccount[]>('admin_paused_accounts'),
 };
 
 // --- Rapporter (brief 145) ----------------------------------------------------
@@ -312,6 +323,9 @@ export type ReportGroup = {
     owner_handle?: string | null;
     kind?: 'collection' | 'wishlist';
     hidden?: boolean;
+    /** Brief 149: profilen, eller samlingens ägare, är pausad. */
+    paused?: boolean;
+    owner_paused?: boolean;
   };
   count: number;
   reasons: ReportReason[];
@@ -331,6 +345,9 @@ export type ReportedProfile = {
   hidden: Record<ProfilePart, string | null>;
   /** Sökvägen i bucketen moderation till en dold bild (brief 145b). */
   hidden_paths?: { avatar: string | null; cover: string | null };
+  /** Brief 149: en admin kan inte pausas; den aktiva pausen, annars null. */
+  is_admin?: boolean;
+  pause?: PauseSummary | null;
 };
 
 export type ReportedCollection = {
@@ -342,8 +359,27 @@ export type ReportedCollection = {
   visibility: 'private' | 'public';
   owner_name: string | null;
   owner_handle: string | null;
+  /** Brief 149: ägaren, för Pausa kontot. */
+  owner_id?: string | null;
+  owner_is_admin?: boolean;
+  owner_pause?: PauseSummary | null;
   hidden_at: string | null;
   products: { name: string; brand: string; thumb_url: string | null }[];
+};
+
+/** Den aktiva pausen (brief 149). */
+export type PauseSummary = {
+  since: string;
+  note: string | null;
+  by_name: string | null;
+  by_handle: string | null;
+};
+
+/** Ett pausat konto i fliken Pausade (brief 149). */
+export type PausedAccount = PauseSummary & {
+  user_id: string;
+  name: string | null;
+  handle: string | null;
 };
 
 export type ReportDetail = {

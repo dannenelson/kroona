@@ -1,7 +1,10 @@
-// Rapporter (/rapporter?vy=hanterade, /rapporter/:type/:id). Brief 145.
+// Rapporter (/rapporter?vy=hanterade|pausade, /rapporter/:type/:id). Brief 145.
 // Rapporter från appen grupperade per mål. Kroona-admin avfärdar eller döljer
 // en del av profilen (bio, profilbild, omslagsbild, visningsnamn) eller hela
-// samlingen. Ingen avstängning av konton än (foretagsportal-ia.md).
+// samlingen. Brief 149: Kroona-admin kan också pausa kontot (profilens, eller
+// samlingens ägare) och häva pausen; fliken Pausade listar de pausade kontona.
+// En pausad profil och dess samlingar döljs för andra och personen kan inte
+// publicera. Ingen permanent avstängning (foretagsportal-ia.md).
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -15,6 +18,8 @@ import {
   type ReportReason,
   type ReportStatus,
   type ReportTargetType,
+  type PauseSummary,
+  type PausedAccount,
 } from '../api';
 import { fmtDateTime, fmtFullDateTime } from '../format';
 import { Icon } from '../Icon';
@@ -41,7 +46,7 @@ function targetName(g: ReportGroup): ReactNode {
   if (g.target_type === 'profile') {
     return (
       <>
-        <div className="cell-title">{t.name || 'Utan namn'}</div>
+        <div className="cell-title">{t.name || 'Utan namn'}{t.paused && <span className="muted"> · pausad</span>}</div>
         {t.handle && <div className="muted small">@{t.handle}</div>}
       </>
     );
@@ -51,6 +56,7 @@ function targetName(g: ReportGroup): ReactNode {
       <div className="cell-title">{t.name}{t.hidden && <span className="muted"> · dold</span>}</div>
       <div className="muted small">
         {t.kind === 'wishlist' ? 'Önskelista' : 'Samling'} av {t.owner_name || 'okänd'}{t.owner_handle && ` (@${t.owner_handle})`}
+        {t.owner_paused && ' · pausad'}
       </div>
     </>
   );
@@ -59,15 +65,20 @@ function targetName(g: ReportGroup): ReactNode {
 export function ReportsPage() {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
-  const view: 'open' | 'handled' = params.get('vy') === 'hanterade' ? 'handled' : 'open';
-  const query = useQuery({ queryKey: ['reports', view], queryFn: () => api.reports(view) });
+  const vy = params.get('vy');
+  const view: 'open' | 'handled' | 'paused' = vy === 'hanterade' ? 'handled' : vy === 'pausade' ? 'paused' : 'open';
+  const query = useQuery({
+    queryKey: ['reports', view],
+    queryFn: () => api.reports(view === 'handled' ? 'handled' : 'open'),
+    enabled: view !== 'paused',
+  });
   const link = (g: ReportGroup) => `/rapporter/${g.target_type}/${g.target_id}`;
 
   return (
     <div className="page">
       <header className="page-head">
         <h1 className="page-title">Rapporter</h1>
-        <p className="lead">Profiler och samlingar som användare har rapporterat i appen, nyast först. Avfärda, eller dölj det som bryter mot riktlinjerna.</p>
+        <p className="lead">Profiler och samlingar som användare har rapporterat i appen, nyast först. Avfärda, dölj det som bryter mot riktlinjerna, eller pausa kontot.</p>
       </header>
 
       <div className="tabs" role="tablist" aria-label="Vy">
@@ -77,8 +88,12 @@ export function ReportsPage() {
         <button role="tab" aria-selected={view === 'handled'} className={view === 'handled' ? 'tab active' : 'tab'} onClick={() => setParams({ vy: 'hanterade' })}>
           Hanterade
         </button>
+        <button role="tab" aria-selected={view === 'paused'} className={view === 'paused' ? 'tab active' : 'tab'} onClick={() => setParams({ vy: 'pausade' })}>
+          Pausade
+        </button>
       </div>
 
+      {view === 'paused' ? <PausedAccounts /> : <>
       <QueryState isPending={query.isPending} error={query.error} />
       {query.data?.length === 0 && <Empty>{view === 'open' ? 'Inga öppna rapporter.' : 'Inga hanterade rapporter än.'}</Empty>}
       {!!query.data?.length && (
@@ -102,16 +117,97 @@ export function ReportsPage() {
           </table>
         </TableCard>
       )}
+      </>}
     </div>
   );
 }
+
+/** Fliken Pausade (brief 149): de pausade kontona, med Häv pausen. */
+function PausedAccounts() {
+  const qc = useQueryClient();
+  const query = useQuery({ queryKey: ['pausedAccounts'], queryFn: api.pausedAccounts });
+  const [confirming, setConfirming] = useState<PausedAccount | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const resume = useMutation({
+    mutationFn: (a: PausedAccount) => api.resumeAccount(a.user_id),
+    onSuccess: () => {
+      setConfirming(null);
+      setMessage('Pausen är hävd. Personen har fått en notis.');
+      qc.invalidateQueries({ queryKey: ['pausedAccounts'] });
+      qc.invalidateQueries({ queryKey: ['report'] });
+      qc.invalidateQueries({ queryKey: ['reports'] });
+    },
+  });
+
+  return (
+    <>
+      {confirming && (
+        <div className="confirm-row" role="alertdialog" aria-label="Bekräfta">
+          <span>{`Häv pausen för ${confirming.name || 'kontot'}? ${RESUME_CONFIRM}`}</span>
+          <div className="actions">
+            <button className="btn primary small" disabled={resume.isPending} onClick={() => resume.mutate(confirming)}>
+              {resume.isPending ? 'Sparar …' : 'Ja'}
+            </button>
+            <button className="btn small" onClick={() => setConfirming(null)}>Avbryt</button>
+          </div>
+        </div>
+      )}
+      {message && <p className="result" role="status"><Icon name="check" /> {message}</p>}
+      {resume.error && <p className="danger" role="alert">{resume.error.message}</p>}
+      <QueryState isPending={query.isPending} error={query.error} />
+      {query.data?.length === 0 && <Empty>Inga pausade konton.</Empty>}
+      {!!query.data?.length && (
+        <TableCard label="Pausade konton">
+          <table>
+            <thead>
+              <tr><th>Namn</th><th>Pausat sedan</th><th>Av</th><th>Anteckning</th><th /></tr>
+            </thead>
+            <tbody>
+              {query.data.map((a) => (
+                <tr key={a.user_id}>
+                  <td>
+                    <Link to={`/rapporter/profile/${a.user_id}`}>
+                      <div className="cell-title">{a.name || 'Utan namn'}</div>
+                      {a.handle && <div className="muted small">@{a.handle}</div>}
+                    </Link>
+                  </td>
+                  <td className="nowrap">{fmtFullDateTime(a.since)}</td>
+                  <td>{pausedBy(a)}</td>
+                  <td>{a.note ? <span className="pre">{a.note}</span> : <span className="muted">–</span>}</td>
+                  <td className="num">
+                    <button className="btn small" disabled={resume.isPending} onClick={() => { setMessage(null); setConfirming(a); }}>
+                      Häv pausen
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </TableCard>
+      )}
+    </>
+  );
+}
+
+/** Vem som pausade: namnet och @användarnamnet, eller "okänd" (borttaget konto). */
+function pausedBy(p: PauseSummary): ReactNode {
+  if (!p.by_name && !p.by_handle) return <span className="muted">Okänd</span>;
+  return `${p.by_name || 'Utan namn'}${p.by_handle ? ` (@${p.by_handle})` : ''}`;
+}
+
+const PAUSE_CONFIRM =
+  'Pausa kontot? Profilen och samlingarna döljs för andra och personen kan inte publicera. Personen får en notis. Dölj olämpliga bilder för sig.';
+const RESUME_CONFIRM = 'Profilen och samlingarna syns igen och personen kan publicera. Personen får en notis.';
+const NOTE_MAX = 500;
 
 type Action =
   | { kind: 'dismiss' }
   | { kind: 'hidePart'; part: ProfilePart; label: string }
   | { kind: 'showPart'; part: ProfilePart; label: string }
   | { kind: 'hideCollection' }
-  | { kind: 'showCollection' };
+  | { kind: 'showCollection' }
+  | { kind: 'pause'; user: string }
+  | { kind: 'resume'; user: string };
 
 export function ReportPage() {
   const { type = 'profile', id = '' } = useParams();
@@ -120,19 +216,31 @@ export function ReportPage() {
   const query = useQuery({ queryKey: ['report', targetType, id], queryFn: () => api.report(targetType, id) });
   const [confirming, setConfirming] = useState<Action | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [note, setNote] = useState('');
   const run = useMutation({
     mutationFn: async (a: Action) => {
+      if (a.kind === 'pause') return { ...a, result: await api.pauseAccount(a.user, note, { type: targetType, id }) };
+      if (a.kind === 'resume') return { ...a, result: await api.resumeAccount(a.user) };
       if (a.kind === 'dismiss') await api.dismissReports(targetType, id);
       else if (a.kind === 'hidePart') await api.hideProfilePart(id, a.part);
       else if (a.kind === 'showPart') await api.showProfilePart(id, a.part);
       else if (a.kind === 'hideCollection') await api.hideCollection(id);
       else await api.showCollection(id);
-      return a;
+      return { ...a, result: null };
     },
     onSuccess: (a) => {
       setConfirming(null);
+      setNote('');
       setMessage(
-        a.kind === 'dismiss'
+        a.kind === 'pause'
+          ? a.result === 'already'
+            ? 'Kontot var redan pausat. De öppna rapporterna är åtgärdade.'
+            : 'Kontot är pausat. Personen har fått en notis.'
+          : a.kind === 'resume'
+            ? a.result === 'not_paused'
+              ? 'Kontot var inte pausat.'
+              : 'Pausen är hävd. Personen har fått en notis.'
+            : a.kind === 'dismiss'
           ? 'Rapporterna är avfärdade.'
           : a.kind === 'hidePart'
             ? `${a.label.charAt(0).toUpperCase()}${a.label.slice(1)} är dold. Ägaren har fått en notis.`
@@ -144,6 +252,7 @@ export function ReportPage() {
       );
       qc.invalidateQueries({ queryKey: ['report'] });
       qc.invalidateQueries({ queryKey: ['reports'] });
+      qc.invalidateQueries({ queryKey: ['pausedAccounts'] });
     },
   });
 
@@ -155,6 +264,17 @@ export function ReportPage() {
   const profile = d.target_type === 'profile' ? (d.content as ReportedProfile | null) : null;
   const collection = d.target_type === 'collection' ? (d.content as ReportedCollection | null) : null;
   const title = profile ? profile.name || 'Utan namn' : collection ? collection.name : 'Finns inte längre';
+  // Kontot som kan pausas (brief 149): profilen, eller samlingens ägare. Inte en admin.
+  const account = profile
+    ? { id: profile.id, isAdmin: !!profile.is_admin, pause: profile.pause ?? null }
+    : collection?.owner_id
+      ? { id: collection.owner_id, isAdmin: !!collection.owner_is_admin, pause: collection.owner_pause ?? null }
+      : null;
+  const ask = (a: Action) => {
+    setMessage(null);
+    setNote('');
+    setConfirming(a);
+  };
 
   const confirmText = (a: Action) =>
     a.kind === 'dismiss'
@@ -165,7 +285,11 @@ export function ReportPage() {
           ? `Visa ${a.label} igen för alla som får se profilen? Ägaren får ingen notis.`
           : a.kind === 'hideCollection'
           ? 'Dölj hela samlingen? Den syns bara för ägaren tills du visar den igen. Ägaren får en notis.'
-          : 'Visa samlingen igen för alla som får se den?';
+          : a.kind === 'showCollection'
+            ? 'Visa samlingen igen för alla som får se den?'
+            : a.kind === 'pause'
+              ? PAUSE_CONFIRM
+              : `Häv pausen? ${RESUME_CONFIRM}`;
 
   return (
     <div className="page">
@@ -198,12 +322,36 @@ export function ReportPage() {
               Visa igen
             </button>
           )}
+          {account && !account.isAdmin && !account.pause && (
+            <button className="btn" disabled={run.isPending} onClick={() => ask({ kind: 'pause', user: account.id })}>
+              Pausa kontot
+            </button>
+          )}
+          {account?.pause && (
+            <button className="btn" disabled={run.isPending} onClick={() => ask({ kind: 'resume', user: account.id })}>
+              Häv pausen
+            </button>
+          )}
         </div>
       </header>
 
+      {account?.pause && (
+        <p className="note" role="status">
+          {`${collection ? 'Ägarens konto' : 'Kontot'} är pausat sedan ${fmtFullDateTime(account.pause.since)} av `}
+          {pausedBy(account.pause)}
+          {account.pause.note && <>. Anteckning: <span className="pre">{account.pause.note}</span></>}
+        </p>
+      )}
+
       {confirming && (
-        <div className="confirm-row" role="alertdialog" aria-label="Bekräfta">
+        <div className={confirming.kind === 'pause' ? 'confirm-row stacked' : 'confirm-row'} role="alertdialog" aria-label="Bekräfta">
           <span>{confirmText(confirming)}</span>
+          {confirming.kind === 'pause' && (
+            <label className="field">
+              Anteckning (valfri, syns bara i portalen)
+              <textarea value={note} maxLength={NOTE_MAX} onChange={(e) => setNote(e.target.value)} placeholder="Varför kontot pausas" />
+            </label>
+          )}
           <div className="actions">
             <button className="btn primary small" disabled={run.isPending} onClick={() => run.mutate(confirming)}>
               {run.isPending ? 'Sparar …' : 'Ja'}

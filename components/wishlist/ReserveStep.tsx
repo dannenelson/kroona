@@ -11,6 +11,7 @@ import { Text, View } from 'react-native';
 import { makeStyles, typography, spacing } from '../../theme';
 import { SheetContent, useSheet, type SheetStep } from '../Sheet';
 import { useSnackbar } from '../Snackbar';
+import { usePausedSnackbar } from '../usePausedSnackbar';
 import Button from '../Button';
 import QuantityStepper from './QuantityStepper';
 import {
@@ -51,6 +52,7 @@ function ReserveForm({ list, productId, productName, thumbUri, state }: Target) 
   const styles = useStyles();
   const sheet = useSheet();
   const snackbar = useSnackbar();
+  const showPaused = usePausedSnackbar();
   const refresh = useRefreshState();
   // Det som är ledigt för mig: allt som inte andra har reserverat.
   const available = state.quantity - (state.reservedTotal - state.reservedByMe);
@@ -65,6 +67,7 @@ function ReserveForm({ list, productId, productName, thumbUri, state }: Target) 
       if (result === 'ok') snackbar.show({ icon: 'saved', text: RESERVE_TEXT.done, object: productName, thumbUri });
       else if (result === 'taken') snackbar.show({ icon: 'error', text: RESERVE_TEXT.taken, thumbUri });
       else if (result === 'unavailable') snackbar.show({ icon: 'error', text: RESERVE_TEXT.unavailable, thumbUri });
+      else if (result === 'paused') showPaused();
       else snackbar.show({ icon: 'error', text: RESERVE_TEXT.error });
     } catch (e) {
       console.warn('Reservationen misslyckades', e instanceof Error ? e.message : e);

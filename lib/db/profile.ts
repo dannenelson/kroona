@@ -3,7 +3,7 @@
 // användaren första gången något görs publikt (då blir profilen publik).
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { invalidateFollowData } from './personFollows';
-import { isBannedWords, isGuidelinesRequired } from '../moderationErrors';
+import { isAccountPaused, isBannedWords, isGuidelinesRequired } from '../moderationErrors';
 import { GUIDELINES_VERSION } from '../guidelinesConfig';
 import { hiddenImageUrl } from '../hiddenImages';
 import { supabase } from '../supabase';
@@ -33,11 +33,11 @@ export type OwnProfile = {
 
 export type HiddenPart = 'name' | 'bio' | 'avatar' | 'cover';
 
-/** Resultatet när en text sparas (brief 145: ordfiltret och riktlinjerna). */
-export type SaveResult = 'ok' | 'banned' | 'guidelines' | 'failed';
+/** Resultatet när en text sparas (brief 145: ordfiltret och riktlinjerna; brief 149: pausat konto). */
+export type SaveResult = 'ok' | 'banned' | 'guidelines' | 'paused' | 'failed';
 
 const saveError = (error: { message?: string } | null): SaveResult =>
-  isBannedWords(error) ? 'banned' : isGuidelinesRequired(error) ? 'guidelines' : 'failed';
+  isAccountPaused(error) ? 'paused' : isBannedWords(error) ? 'banned' : isGuidelinesRequired(error) ? 'guidelines' : 'failed';
 
 /** Giltigt handle: 3–30 tecken, a–z och 0–9 (samma regel som i databasen, brief 144a). */
 export const HANDLE_PATTERN = /^[a-z0-9]{3,30}$/;
@@ -115,13 +115,14 @@ export function useProfileActions() {
   const refresh = () => queryClient.invalidateQueries({ queryKey: userKeys.profile(userId) });
 
   /** 'ok', 'taken' (unik krock i databasen), 'invalid' eller 'failed'. */
-  const updateHandle = async (handle: string): Promise<'ok' | 'taken' | 'invalid' | 'guidelines' | 'failed'> => {
+  const updateHandle = async (handle: string): Promise<'ok' | 'taken' | 'invalid' | 'guidelines' | 'paused' | 'failed'> => {
     if (!userId) return 'failed';
     if (!HANDLE_PATTERN.test(handle)) return 'invalid';
     const { error } = await supabase.from('profiles').update({ handle }).eq('id', userId);
     // Reserverat namn (brief 144a) räknas som upptaget.
     if (error) {
       if (error.code === '23505' || error.message.includes('handle_reserved')) return 'taken';
+      if (isAccountPaused(error)) return 'paused';
       if (isGuidelinesRequired(error)) return 'guidelines';
       return error.code === '23514' ? 'invalid' : 'failed';
     }
@@ -164,21 +165,21 @@ export function useProfileActions() {
   };
 
   /** Alla sociala kanaler på en gång (brief 143). 'invalid' om databasen säger nej. */
-  const updateSocial = async (social: SocialLinks): Promise<'ok' | 'invalid' | 'guidelines' | 'failed'> => {
+  const updateSocial = async (social: SocialLinks): Promise<'ok' | 'invalid' | 'guidelines' | 'paused' | 'failed'> => {
     if (!userId) return 'failed';
     const { error } = await supabase.from('profiles').update({ social }).eq('id', userId).select('id').single();
-    if (error) return isGuidelinesRequired(error) ? 'guidelines' : error.code === '23514' ? 'invalid' : 'failed';
+    if (error) return isAccountPaused(error) ? 'paused' : isGuidelinesRequired(error) ? 'guidelines' : error.code === '23514' ? 'invalid' : 'failed';
     queryClient.setQueryData<OwnProfile | null>(userKeys.profile(userId), (old) => (old ? { ...old, social } : old));
     void refresh();
     void queryClient.invalidateQueries({ queryKey: queryKeys.people });
     return 'ok';
   };
 
-  /** 'guidelines' när riktlinjerna inte är godkända (brief 145b). */
-  const setPublic = async (isPublic: boolean): Promise<'ok' | 'guidelines' | 'failed'> => {
+  /** 'guidelines' när riktlinjerna inte är godkända (brief 145b), 'paused' när kontot är pausat (brief 149). */
+  const setPublic = async (isPublic: boolean): Promise<'ok' | 'guidelines' | 'paused' | 'failed'> => {
     if (!userId) return 'failed';
     const { error } = await supabase.from('profiles').update({ is_public: isPublic }).eq('id', userId);
-    if (error) return isGuidelinesRequired(error) ? 'guidelines' : 'failed';
+    if (error) return isAccountPaused(error) ? 'paused' : isGuidelinesRequired(error) ? 'guidelines' : 'failed';
     await refresh();
     // Privat → publik gör väntande förfrågningar till följningar (brief 144b).
     invalidateFollowData(queryClient);

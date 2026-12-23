@@ -46,7 +46,8 @@ function PublishProfileStep({ profile, onConfirmed }: { profile: OwnProfile; onC
       // Riktlinjerna (brief 145b): texten och arket ovanpå; efter Godkänn kommer man tillbaka hit.
       setError(MODERATION_TEXT.guidelines);
       sheet.push(guidelinesFlowStep);
-    } else setError(LOGIN_ERROR_TEXT.network);
+    } else if (result === 'paused') setError(MODERATION_TEXT.accountPaused);
+    else setError(LOGIN_ERROR_TEXT.network);
   };
 
   const openSettings = () => {

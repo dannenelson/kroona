@@ -10,7 +10,7 @@ import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import Constants from 'expo-constants';
-import { makeStyles, useTheme, typography, fonts, spacing, radius, iconSize, profilePanel } from '../../theme';
+import { makeStyles, useTheme, typography, fonts, spacing, radius, iconSize, profilePanel, touchTarget, motion } from '../../theme';
 import Icon from '../Icon';
 import { useSession } from '../../lib/session';
 import { useProfileDisplay } from '../../lib/db/profile';
@@ -28,6 +28,10 @@ import Avatar from '../Avatar';
 import { GroupedRow, GroupedSection } from '../GroupedList';
 import { useFollowRequests } from '../../lib/db/personFollows';
 import { OWN_PROFILE_ID } from '../../lib/ownProfile';
+import { useAccountPause } from '../../lib/db/accountPause';
+import { PAUSE_TEXT } from '../../lib/moderationErrors';
+import { openGuidelines } from '../../lib/guidelines';
+import { openContactMail } from '../../lib/contact';
 
 /** Avataren och namnet bredvid har passerat toppen. */
 const NAME_THRESHOLD = profilePanel.avatar;
@@ -47,6 +51,8 @@ export default function ProfileHome() {
   const { colors } = useTheme();
   // Väntande följförfrågningar som siffra på Inställningar (brief 144b).
   const { requests } = useFollowRequests();
+  // Pausat konto (brief 149): raden under överdelen.
+  const pause = useAccountPause();
   const live = {
     isAnonymous: session.isAnonymous,
     email: session.email,
@@ -58,11 +64,12 @@ export default function ProfileHome() {
     following: followedCollectionIds.length + followedPeopleIds.length,
     saved: savedProducts.length,
     requests: requests.length,
+    paused: pause.paused,
   };
   // Under utloggningen visas sidan som när den bekräftades, så att den inte
   // hinner ritas om som gäst innan panelen stängs (brief 148).
   const [frozen, setFrozen] = useState<typeof live | null>(null);
-  const { isAnonymous, email, guest, loading, profile, name, avatar, following, saved, requests: requestCount } = frozen ?? live;
+  const { isAnonymous, email, guest, loading, profile, name, avatar, following, saved, requests: requestCount, paused } = frozen ?? live;
   /** Riktigt konto med hämtad profil: överdelen öppnar den egna profilen. */
   const own = !isAnonymous && !!profile;
   // Egen profil i appens fulla bredd: panelen stängs först.
@@ -142,6 +149,20 @@ export default function ProfileHome() {
           ) : null}
         </View>
       </Pressable>
+      {paused ? (
+        <View style={styles.paused}>
+          <View style={styles.pausedLine}>
+            <Icon name="warning" color={colors.textSecondary} size={iconSize.sm} />
+            <Text style={styles.pausedText}>{PAUSE_TEXT.line}</Text>
+          </View>
+          <InlineLinks
+            links={[
+              { label: PAUSE_TEXT.guidelines, onPress: () => openGuidelines(colors) },
+              { label: PAUSE_TEXT.contact, onPress: openContactMail },
+            ]}
+          />
+        </View>
+      ) : null}
       <View style={styles.stats}>
         <Stat value={following} label="Följer" />
         <Stat value={saved} label="Sparade" />
@@ -174,6 +195,34 @@ const PROFILE_TEXT = {
   cancel: 'Avbryt',
   signedOut: 'Du är utloggad',
 };
+
+/**
+ * Textlänkar på en rad med " · " emellan (brief 149). Varje länk är en egen
+ * knapp med träffytan 44.
+ */
+function InlineLinks({ links, centered = false }: { links: { label: string; onPress: () => void }[]; centered?: boolean }) {
+  const styles = useStyles();
+  return (
+    <View style={[styles.links, centered && styles.linksCentered]}>
+      {links.map((link, i) => (
+        <View key={link.label} style={styles.linkItem}>
+          {i > 0 ? (
+            <Text style={styles.linkSeparator} importantForAccessibility="no" accessibilityElementsHidden>
+              {' · '}
+            </Text>
+          ) : null}
+          <Pressable
+            onPress={link.onPress}
+            accessibilityRole="link"
+            style={({ pressed }) => [styles.link, pressed && styles.linkPressed]}
+          >
+            <Text style={styles.linkText}>{link.label}</Text>
+          </Pressable>
+        </View>
+      ))}
+    </View>
+  );
+}
 
 function Stat({ value, label }: { value: number; label: string }) {
   const styles = useStyles();
@@ -221,6 +270,49 @@ const useStyles = makeStyles((t) => ({
   handle: {
     ...typography.label,
     fontFamily: fonts.ui400,
+    color: t.colors.textSecondary,
+  },
+  // Pausat konto (brief 149): label i textSecondary, varningsikonen före.
+  paused: {
+    paddingHorizontal: spacing.screenMargin,
+    paddingBottom: spacing.md,
+  },
+  pausedLine: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+  },
+  pausedText: {
+    ...typography.label,
+    flex: 1,
+    color: t.colors.textSecondary,
+  },
+  links: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+  },
+  linksCentered: {
+    justifyContent: 'center',
+  },
+  linkItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  link: {
+    minHeight: touchTarget,
+    justifyContent: 'center',
+  },
+  linkPressed: {
+    opacity: motion.pressedOpacity,
+  },
+  linkText: {
+    ...typography.label,
+    color: t.colors.textPrimary,
+    textDecorationLine: 'underline',
+  },
+  linkSeparator: {
+    ...typography.label,
     color: t.colors.textSecondary,
   },
   stats: {

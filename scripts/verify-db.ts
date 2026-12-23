@@ -292,6 +292,7 @@ async function resetAccount(a: PoolAccount) {
   if (await tableExists('public.blocks')) await run(`delete from public.blocks where blocker_id = $1 or blocked_id = $1`);
   if (await tableExists('public.follow_requests')) await run(`delete from public.follow_requests where requester_id = $1 or target_id = $1`);
   if (await tableExists('private.hidden_content')) await run(`delete from private.hidden_content where user_id = $1`);
+  if (await tableExists('private.account_pauses')) await run(`delete from private.account_pauses where user_id = $1`);
   await run(
     `delete from public.follows where user_id = $1 or target_id = $1
        or target_id in (select c.id from public.collections c where c.owner_user_id = $1)`,
@@ -1121,6 +1122,297 @@ async function checkHiddenImagesInDb(admin: SupabaseClient) {
  * Innan migrationen avatars är körd finns ingen bucket; då syns det i utskriften
  * och kontrollen hoppas över (den räknas inte som godkänd).
  */
+/**
+ * Pausa ett konto (brief 149): andra ser inte profilen, samlingarna eller
+ * länken, mottagare behåller listan, den pausade kan inte publicera, följa,
+ * godkänna, dela, gå med eller reservera, men kan allt annat. Bara Kroona-admin
+ * pausar, aldrig sig själv eller en annan admin. Efter hävd paus är allt som förut.
+ */
+async function checkAccountPausesInDb(admin: SupabaseClient) {
+  if (!(await tableExists('private.account_pauses'))) {
+    console.log('⚠️  pausa konto: INTE KONTROLLERAT (kör migrationen 20261223100000_account_pauses)');
+    return;
+  }
+  const [a, b, c, d] = await accounts(admin, 4);
+  const anon = createClient(env.url, env.anonKey, noSession);
+  const rpc = async (client: SupabaseClient, fn: string, args: Record<string, unknown> = {}) => {
+    const res = await client.rpc(fn, args);
+    return res.error ? `fel:${res.error.code}:${res.error.message}` : res.data;
+  };
+  const code = (error: { code?: string; message?: string } | null) => (error ? `${error.code}:${error.message}` : 'accepterades');
+  const isPaused = (error: { code?: string; message?: string } | null) => error?.code === '42501' && !!error.message?.includes('account_paused');
+  const pausedText = (v: unknown) => typeof v === 'string' && v.startsWith('fel:42501:account_paused');
+  const sees = async (client: SupabaseClient, table: string, id: string) =>
+    ((await client.from(table).select('id').eq('id', id)).data ?? []).length === 1;
+  const view = async (client: SupabaseClient, key: string) =>
+    (await client.rpc('profile_view', { p_key: key })).data as { followers: number } | null;
+  const listTotal = async (client: SupabaseClient, slug: string) =>
+    ((await client.rpc('list_products', { params: { collection: slug, limit: 1 } })).data as { total: number } | null)?.total ?? -1;
+  const summaries = async (client: SupabaseClient, slug: string) =>
+    ((await client.rpc('collection_summaries', { slugs: [slug] })).data as { count: number }[] | null) ?? [];
+  const requestCount = async (requester: string, target: string) =>
+    count(`select count(*)::int as n from public.follow_requests where requester_id = '${requester}' and target_id = '${target}'`);
+  const follows = async (follower: string, target: string) =>
+    count(`select count(*)::int as n from public.follows where user_id = '${follower}' and target_type = 'person' and target_id = '${target}'`);
+
+  try {
+    const productId = ((await admin.from('products').select('id').limit(1).single()).data as { id: string }).id;
+    const product2 = ((await admin.from('products').select('id').neq('id', productId).limit(1).single()).data as { id: string }).id;
+
+    // --- Före pausen ----------------------------------------------------------------
+    // A: publik, en publik samling med en produkt, en delad önskelista (B är
+    // mottagare och har reserverat), en privat önskelista. A följer B och har
+    // bett att få följa C (privat). D har bett att få följa A. A är mottagare av
+    // C:s önskelista och har reserverat där.
+    await a.client.from('profiles').update({ is_public: true }).eq('id', a.id);
+    await b.client.from('profiles').update({ is_public: true }).eq('id', b.id);
+    const list = await a.client
+      .from('collections')
+      .insert({ name: 'A:s publika samling (paus)', owner_user_id: a.id, visibility: 'public' })
+      .select('id, slug')
+      .single();
+    const listId = list.data?.id ?? '';
+    const listSlug = list.data?.slug ?? '';
+    await a.client.from('collection_items').insert({ collection_id: listId, product_id: productId });
+    const wish = await a.client.from('collections').insert({ name: 'A önskar (paus)', owner_user_id: a.id, kind: 'wishlist' }).select('id').single();
+    const wishId = wish.data?.id ?? '';
+    await a.client.from('collection_items').insert({ collection_id: wishId, product_id: productId });
+    const token = (await rpc(a.client, 'wishlist_share_link', { p_collection: wishId })) as string;
+    await rpc(b.client, 'wishlist_join', { p_token: token });
+    await rpc(b.client, 'wishlist_reserve', { p_collection: wishId, p_product: productId });
+    const wish2 = await a.client.from('collections').insert({ name: 'A:s andra (paus)', owner_user_id: a.id, kind: 'wishlist' }).select('id').single();
+    const cWish = await c.client.from('collections').insert({ name: 'C önskar (paus)', owner_user_id: c.id, kind: 'wishlist' }).select('id').single();
+    const cWishId = cWish.data?.id ?? '';
+    await c.client.from('collection_items').insert([
+      { collection_id: cWishId, product_id: productId },
+      { collection_id: cWishId, product_id: product2 },
+    ]);
+    const cToken = (await rpc(c.client, 'wishlist_share_link', { p_collection: cWishId })) as string;
+    await rpc(a.client, 'wishlist_join', { p_token: cToken });
+    await rpc(a.client, 'wishlist_reserve', { p_collection: cWishId, p_product: productId });
+    const cWish2 = await c.client.from('collections').insert({ name: 'C:s andra (paus)', owner_user_id: c.id, kind: 'wishlist' }).select('id').single();
+    const cToken2 = (await rpc(c.client, 'wishlist_share_link', { p_collection: cWish2.data?.id })) as string;
+    await rpc(a.client, 'follow_person', { p_target: b.id });
+    await rpc(b.client, 'follow_person', { p_target: a.id });
+    const aRequested = await rpc(a.client, 'follow_person', { p_target: c.id });
+    await pg().query(`insert into public.follow_requests (requester_id, target_id) values ($1, $2)`, [d.id, a.id]);
+    const report1 = await rpc(b.client, 'report_content', { p_type: 'profile', p_target: a.id, p_reason: 'spam' });
+    report(
+      aRequested === 'requested' && report1 === 'ok' && typeof token === 'string' && typeof cToken === 'string',
+      'pausa: förberedelsen (samling, delad lista, förfrågan, rapport) gick igenom',
+      `${aRequested} ${report1}`,
+    );
+
+    // --- Bara Kroona-admin ----------------------------------------------------------
+    await pg().query(`update public.profiles set is_kroona_admin = true where id = $1`, [d.id]);
+    const notAdmin = await rpc(b.client, 'admin_pause_account', { p_user: a.id });
+    const notAdminList = await rpc(b.client, 'admin_paused_accounts');
+    const notAdminResume = await rpc(b.client, 'admin_resume_account', { p_user: a.id });
+    const anonState = await anon.rpc('account_pause_state');
+    report(
+      [notAdmin, notAdminList, notAdminResume].every((v) => String(v).startsWith('fel:42501')) && !!anonState.error,
+      'pausa: vanliga användare och anon når inte portalens funktioner eller läget',
+      [notAdmin, notAdminList, notAdminResume].map((v) => String(v).slice(0, 9)).join(' '),
+    );
+    const self = await rpc(d.client, 'admin_pause_account', { p_user: d.id });
+    await pg().query(`update public.profiles set is_kroona_admin = true where id = $1`, [c.id]);
+    const otherAdmin = await rpc(d.client, 'admin_pause_account', { p_user: c.id });
+    await pg().query(`update public.profiles set is_kroona_admin = false where id = $1`, [c.id]);
+    report(
+      String(self).startsWith('fel:42501') && String(otherAdmin).startsWith('fel:42501') &&
+        (await count(`select count(*)::int as n from private.account_pauses where user_id in ('${c.id}', '${d.id}')`)) === 0,
+      'pausa: en admin kan inte pausa sig själv eller en annan admin',
+      `${String(self).slice(0, 40)} · ${String(otherAdmin).slice(0, 40)}`,
+    );
+
+    // --- Pausa från rapporten -------------------------------------------------------
+    const paused = await rpc(d.client, 'admin_pause_account', {
+      p_user: a.id,
+      p_note: 'Spam i bion (kontroll)',
+      p_report_type: 'profile',
+      p_report_target: a.id,
+    });
+    const again = await rpc(d.client, 'admin_pause_account', { p_user: a.id });
+    report(
+      paused === 'ok' && again === 'already' &&
+        (await count(`select count(*)::int as n from private.account_pauses where user_id = '${a.id}' and lifted_at is null`)) === 1,
+      'pausa: admin pausar, högst en aktiv paus',
+      `${paused} ${again}`,
+    );
+    report(
+      (await count(`select count(*)::int as n from public.reports where target_id = '${a.id}' and status = 'actioned'`)) === 1 &&
+        (await count(`select count(*)::int as n from public.notifications where user_id = '${a.id}' and type = 'account_paused'`)) === 1,
+      'pausa: rapportens öppna rapporter blir åtgärdade och personen får en notis',
+    );
+    const pausedList = (await rpc(d.client, 'admin_paused_accounts')) as { user_id: string; note: string }[];
+    report(
+      Array.isArray(pausedList) && pausedList.some((p) => p.user_id === a.id && p.note === 'Spam i bion (kontroll)'),
+      'pausa: portalens lista visar kontot med anteckningen',
+    );
+    const own = (await rpc(a.client, 'account_pause_state')) as Record<string, unknown>;
+    report(
+      own?.paused === true && !!own.since && !('note' in own) && !('by_name' in own),
+      'pausa: personen läser sitt eget läge (pausad, sedan när), aldrig anteckningen eller vem',
+      JSON.stringify(own),
+    );
+    const otherState = (await rpc(b.client, 'account_pause_state')) as Record<string, unknown>;
+    report(otherState?.paused === false, 'pausa: andra är inte pausade', JSON.stringify(otherState));
+
+    // --- Andra ser inte A ----------------------------------------------------------------
+    report(
+      !(await sees(b.client, 'profiles', a.id)) && !(await sees(anon, 'profiles', a.id)) && (await sees(a.client, 'profiles', a.id)),
+      'pausa: profilen syns inte för andra (följare och anon), men för personen själv',
+    );
+    report(
+      (await view(b.client, a.id)) === null && (await view(a.client, a.id)) !== null,
+      'pausa: profildetaljen svarar som en profil som inte finns, utom för personen själv',
+    );
+    report(
+      !(await sees(b.client, 'collections', listId)) && !(await sees(anon, 'collections', listId)) && (await sees(a.client, 'collections', listId)),
+      'pausa: den publika samlingen syns inte för andra, men för ägaren',
+    );
+    const ownTotal = await listTotal(a.client, listSlug);
+    const otherTotal = await listTotal(b.client, listSlug);
+    const ownSummary = await summaries(a.client, listSlug);
+    const otherSummary = await summaries(anon, listSlug);
+    report(
+      ownTotal === 1 && otherTotal === 0 && ownSummary[0]?.count === 1 && otherSummary.length === 0,
+      'pausa: samlingens produkter (list_products, collection_summaries) syns för ägaren men inte för andra',
+      `ägaren ${ownTotal}/${ownSummary[0]?.count} andra ${otherTotal}/${otherSummary.length}`,
+    );
+    const shared = await anon.rpc('shared_wishlist', { p_token: token });
+    const joinPaused = (await rpc(c.client, 'wishlist_join', { p_token: token })) as { status: string };
+    report(
+      !shared.error && shared.data === null && joinPaused?.status === 'invalid',
+      'pausa: länken till önskelistan svarar som ogiltig (webben och appen)',
+      `${JSON.stringify(shared.data)?.slice(0, 20)} ${joinPaused?.status}`,
+    );
+    const bSeesWish = await sees(b.client, 'collections', wishId);
+    const bItems = ((await b.client.from('collection_items').select('product_id').eq('collection_id', wishId)).data ?? []).length;
+    const bState = ((await b.client.rpc('wishlist_state', { p_collection: wishId })).data ?? []) as { reserved_by_me: number }[];
+    const bShared = ((await b.client.rpc('wishlists_shared_with_me')).data ?? []) as { collection_id: string }[];
+    report(
+      bSeesWish && bItems === 1 && bState[0]?.reserved_by_me === 1 && bShared.some((r) => r.collection_id === wishId),
+      'pausa: mottagaren har kvar listan, produkterna och sin reservation',
+      `${bSeesWish} ${bItems} ${bState[0]?.reserved_by_me} ${bShared.length}`,
+    );
+    const bView = await view(c.client, b.id);
+    const bFollowers = ((await b.client.rpc('followers_list')).data ?? []) as { user_id: string }[];
+    report(
+      bView?.followers === 0 && !bFollowers.some((f) => f.user_id === a.id) && (await follows(a.id, b.id)) === 1,
+      'pausa: följningen ligger kvar men räknas och visas inte',
+      `${bView?.followers} ${bFollowers.length}`,
+    );
+    const followA = await rpc(b.client, 'unfollow_person', { p_target: a.id }).then(() => rpc(b.client, 'follow_person', { p_target: a.id }));
+    const directFollow = await c.client.from('follows').insert({ user_id: c.id, target_type: 'person', target_id: a.id });
+    report(
+      followA === 'invalid' && denied(directFollow.error),
+      'pausa: andra kan inte följa den pausade',
+      `${followA} ${code(directFollow.error)}`,
+    );
+
+    // --- Förfrågan från A till C (privat) -----------------------------------------------
+    const cRequests = ((await c.client.rpc('follow_requests_list')).data ?? []) as { user_id: string }[];
+    const cCount = await rpc(c.client, 'follow_requests_count');
+    const approveA = await rpc(c.client, 'approve_follow_request', { p_requester: a.id });
+    report(
+      !cRequests.some((r) => r.user_id === a.id) && cCount === 0 && approveA === 'invalid' && (await requestCount(a.id, c.id)) === 1,
+      'pausa: förfrågan från den pausade syns och räknas inte, godkänn svarar invalid och den ligger kvar',
+      `${cRequests.length} ${cCount} ${approveA}`,
+    );
+    const cPublic = await c.client.from('profiles').update({ is_public: true }).eq('id', c.id);
+    report(
+      !cPublic.error && (await requestCount(a.id, c.id)) === 1 && (await follows(a.id, c.id)) === 0,
+      'pausa: när någon gör profilen publik hoppas den pausades förfrågan över och ligger kvar',
+      code(cPublic.error),
+    );
+
+    // --- Det A inte kan --------------------------------------------------------------
+    await pg().query(`update public.profiles set is_public = false where id = $1`, [a.id]);
+    const changes = [
+      await a.client.from('profiles').update({ is_public: true }).eq('id', a.id),
+      await a.client.from('profiles').update({ name: 'Nytt namn' }).eq('id', a.id),
+      await a.client.from('profiles').update({ handle: `paus${randomBytes(3).toString('hex')}` }).eq('id', a.id),
+      await a.client.from('profiles').update({ bio: 'Ny bio' }).eq('id', a.id),
+      await a.client.from('profiles').update({ social: { instagram: 'kroonatest' } }).eq('id', a.id),
+      await a.client.from('profiles').update({ avatar_url: 'https://example.invalid/a.jpg' }).eq('id', a.id),
+      await a.client.from('profiles').update({ cover_url: 'https://example.invalid/c.jpg' }).eq('id', a.id),
+      await a.client.from('collections').insert({ name: 'Publik under paus', owner_user_id: a.id, visibility: 'public' }),
+    ];
+    const priv = await a.client.from('collections').insert({ name: 'Privat under paus', owner_user_id: a.id }).select('id').single();
+    const makePublic = await a.client.from('collections').update({ visibility: 'public' }).eq('id', priv.data?.id ?? '');
+    report(
+      [...changes, makePublic].every((r) => isPaused(r.error)),
+      'pausa: profil (publik, namn, användarnamn, bio, kanaler, bilder) och publik samling nekas med account_paused',
+      [...changes, makePublic].map((r) => r.error?.message ?? 'accepterades').join(' '),
+    );
+    const followC = await rpc(a.client, 'follow_person', { p_target: b.id });
+    const directOwn = await a.client.from('follows').insert({ user_id: a.id, target_type: 'person', target_id: c.id });
+    const approveD = await rpc(a.client, 'approve_follow_request', { p_requester: d.id });
+    report(
+      followC === 'paused' && isPaused(directOwn.error) && approveD === 'paused' && (await requestCount(d.id, a.id)) === 1,
+      'pausa: följa (funktionen och direkt), godkänna följare: paused eller account_paused',
+      `${followC} ${code(directOwn.error)} ${approveD}`,
+    );
+    const share = await rpc(a.client, 'wishlist_share_link', { p_collection: wish2.data?.id });
+    const rotate = await rpc(a.client, 'wishlist_rotate_link', { p_collection: wishId });
+    const join = (await rpc(a.client, 'wishlist_join', { p_token: cToken2 })) as { status: string };
+    const reserve = await rpc(a.client, 'wishlist_reserve', { p_collection: cWishId, p_product: product2 });
+    report(
+      pausedText(share) && pausedText(rotate) && join?.status === 'paused' && reserve === 'paused' &&
+        (await count(`select count(*)::int as n from public.wishlist_links where collection_id = '${wishId}' and revoked_at is null`)) === 1,
+      'pausa: dela, ny länk, gå med och reservera nekas',
+      `${String(share).slice(0, 30)} ${String(rotate).slice(0, 30)} ${join?.status} ${reserve}`,
+    );
+
+    // --- Det A kan -----------------------------------------------------------------
+    const save = await a.client.from('saved_products').insert({ user_id: a.id, product_id: productId });
+    const privList = await a.client.from('collections').insert({ name: 'Privat lista (paus)', owner_user_id: a.id }).select('id').single();
+    const addItem = await a.client.from('collection_items').insert({ collection_id: privList.data?.id, product_id: productId });
+    const unreserve = await rpc(a.client, 'wishlist_unreserve', { p_collection: cWishId, p_product: productId });
+    const browse = await a.client.rpc('list_products', { params: { category: 'hem-inredning', limit: 1 } });
+    const myProfile = await a.client.from('profiles').select('id').eq('id', a.id);
+    const removeFollower = await rpc(a.client, 'remove_follower', { p_user: b.id });
+    report(
+      !save.error && !privList.error && !addItem.error && !String(unreserve).startsWith('fel') && !browse.error &&
+        (myProfile.data ?? []).length === 1 && removeFollower === 'invalid' &&
+        (await count(`select count(*)::int as n from public.wishlist_reservations where user_id = '${a.id}'`)) === 0,
+      'pausa: spara, privata listor, ångra egen reservation, bläddra och läsa sin profil går',
+      [code(save.error), code(privList.error), code(addItem.error), String(unreserve).slice(0, 20), code(browse.error)].join(' '),
+    );
+
+    // --- Häv pausen --------------------------------------------------------------------
+    const resumed = await rpc(d.client, 'admin_resume_account', { p_user: a.id });
+    const resumedAgain = await rpc(d.client, 'admin_resume_account', { p_user: a.id });
+    report(
+      resumed === 'ok' && resumedAgain === 'not_paused' &&
+        (await count(`select count(*)::int as n from public.notifications where user_id = '${a.id}' and type = 'account_resumed'`)) === 1 &&
+        (await count(`select count(*)::int as n from private.account_pauses where user_id = '${a.id}' and lifted_at is not null`)) === 1,
+      'häv pausen: personen får en notis och raden ligger kvar som historik',
+      `${resumed} ${resumedAgain}`,
+    );
+    await pg().query(`update public.profiles set is_public = true where id = $1`, [a.id]);
+    const sharedAfter = await anon.rpc('shared_wishlist', { p_token: token });
+    report(
+      (await sees(b.client, 'profiles', a.id)) && (await view(b.client, a.id)) !== null && (await sees(anon, 'collections', listId)) &&
+        (await listTotal(anon, listSlug)) === 1 && sharedAfter.data !== null && (await view(c.client, b.id))?.followers === 1,
+      'häv pausen: profil, samling, produkter, länk och följarsiffra som förut',
+    );
+    const cRequestsAfter = ((await c.client.rpc('follow_requests_list')).data ?? []) as { user_id: string }[];
+    const bioAfter = await a.client.from('profiles').update({ bio: 'Tillbaka' }).eq('id', a.id);
+    const followAfter = await rpc(b.client, 'follow_person', { p_target: a.id });
+    const shareAfter = await rpc(a.client, 'wishlist_share_link', { p_collection: wish2.data?.id });
+    report(
+      cRequestsAfter.some((r) => r.user_id === a.id) && !bioAfter.error && followAfter === 'ok' && typeof shareAfter === 'string' && !String(shareAfter).startsWith('fel'),
+      'häv pausen: förfrågan syns igen, och personen kan publicera och dela, andra kan följa',
+      `${cRequestsAfter.length} ${code(bioAfter.error)} ${followAfter}`,
+    );
+  } finally {
+    await pg().query(`update public.profiles set is_kroona_admin = false where id = any($1::uuid[])`, [[c.id, d.id]]);
+    await pg().query(`delete from private.account_pauses where user_id = any($1::uuid[])`, [[a.id, b.id, c.id, d.id]]);
+  }
+}
+
 async function checkAvatarStorage(admin: SupabaseClient) {
   const bucket = await admin.storage.getBucket('avatars');
   if (bucket.error) {
@@ -1634,6 +1926,8 @@ async function main() {
     await checkModerationInDb(admin);
     console.log('\nDolda bilder (brief 145b)');
     await checkHiddenImagesInDb(admin);
+    console.log('\nPausa ett konto (brief 149)');
+    await checkAccountPausesInDb(admin);
 
     // --- Delade önskelistor (brief 136) ---------------------------------------------
     console.log('\nDelade önskelistor (brief 136)');

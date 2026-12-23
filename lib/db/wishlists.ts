@@ -143,7 +143,7 @@ export function useRefreshSharing() {
 // Mottagaren
 // ---------------------------------------------------------------------------
 
-export type JoinStatus = 'joined' | 'already' | 'owner' | 'guest' | 'invalid';
+export type JoinStatus = 'joined' | 'already' | 'owner' | 'guest' | 'invalid' | 'paused';
 
 /** Går med i listan bakom länken (brief 136: wishlist_join). */
 export async function joinWishlist(token: string): Promise<{ status: JoinStatus; collectionId: string | null }> {
@@ -320,7 +320,7 @@ export function useWishlistState(uuid: string | undefined) {
 /** Ledig: produkten säljs och alla är inte reserverade. */
 export const isFree = (s: ItemState | undefined) => !!s && s.reservedTotal < s.quantity;
 
-export type ReserveResult = 'ok' | 'taken' | 'unavailable' | 'denied';
+export type ReserveResult = 'ok' | 'taken' | 'unavailable' | 'denied' | 'paused';
 
 /** Reserverar `quantity` (ersätter den egna reservationen, brief 136). */
 export async function reserve(uuid: string, productSlug: string, quantity: number): Promise<ReserveResult> {

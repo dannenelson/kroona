@@ -16,7 +16,9 @@ import { COVER_ASPECT, prepareAvatar, prepareCover, removeAvatar, removeCover, u
 import { fetchOwnProfile, type OwnProfile } from '../../lib/db/profile';
 import { userKeys } from '../../lib/db/userHooks';
 import { queryKeys } from '../../lib/db/hooks';
-import { isGuidelinesRequired } from '../../lib/moderationErrors';
+import { isAccountPaused, isGuidelinesRequired } from '../../lib/moderationErrors';
+import { isAccountPausedNow } from '../../lib/db/accountPause';
+import { usePausedSnackbar } from '../usePausedSnackbar';
 import { useGuidelinesPrompt } from './GuidelinesGate';
 
 /** Texterna; går att byta här. */
@@ -96,6 +98,8 @@ function useProfileImageMenu(kind: Kind) {
   const requireAccount = useRequireAccount();
   const queryClient = useQueryClient();
   const busy = useIsMutating({ mutationKey: config.mutationKey }) > 0;
+  // Pausat konto (brief 149): texten och Kontakta oss.
+  const showPaused = usePausedSnackbar();
 
   const show = (userId: string, url: string | null) =>
     queryClient.setQueryData<OwnProfile | null>(userKeys.profile(userId), (old) => (old ? { ...old, [config.field]: url } : old));
@@ -126,6 +130,7 @@ function useProfileImageMenu(kind: Kind) {
       show(userId, context?.previous ?? null);
       // Riktlinjerna (brief 145b): texten och knappen till arket i stället för felet.
       if (isGuidelinesRequired(error)) guidelines.show();
+      else if (isAccountPaused(error)) showPaused();
       else snackbar.show({ icon: 'error', text: uri ? config.saveFailed : config.removeFailed });
     },
   });
@@ -149,6 +154,11 @@ function useProfileImageMenu(kind: Kind) {
     // Läses nu och inte vid renderingen: en gäst kan precis ha loggat in.
     const userId = currentUserId();
     if (!userId) return;
+    // Pausat konto (brief 149): ingen bild laddas upp som databasen sedan nekar.
+    if (await isAccountPausedNow(queryClient, userId)) {
+      showPaused();
+      return;
+    }
     const profile = await queryClient
       .ensureQueryData({ queryKey: userKeys.profile(userId), queryFn: () => fetchOwnProfile(userId) })
       .catch(() => null);

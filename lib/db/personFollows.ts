@@ -12,7 +12,10 @@ import { userKeys } from './userHooks';
 import type { Person } from '../../types/catalog';
 
 /** Svaret från funktionerna. */
-export type FollowStatus = 'ok' | 'requested' | 'already' | 'denied' | 'invalid';
+export type FollowStatus = 'ok' | 'requested' | 'already' | 'denied' | 'invalid' | 'paused';
+
+/** Godkänn, neka och ta bort följare: gick det, är kontot pausat (brief 149), eller fel. */
+export type FollowerActionResult = 'ok' | 'paused' | 'failed';
 
 /** En person i listorna Följförfrågningar och Följare. */
 export type FollowPerson = {
@@ -139,18 +142,18 @@ export function useFollowers() {
 }
 
 /**
- * Godkänn, neka och ta bort följare, med omläsning efteråt. Fel ger false.
+ * Godkänn, neka och ta bort följare, med omläsning efteråt. Fel ger 'failed'.
  * `keepNotifications`: Notiser läses inte om direkt, så att raden kan visa
  * "Godkänd" (databasen tar bort förfrågans notis).
  */
 export function useFollowerActions({ keepNotifications = false } = {}) {
   const queryClient = useQueryClient();
-  const run = async (action: () => Promise<FollowStatus>): Promise<boolean> => {
+  const run = async (action: () => Promise<FollowStatus>): Promise<FollowerActionResult> => {
     try {
       const status = await action();
-      return status === 'ok';
+      return status === 'ok' ? 'ok' : status === 'paused' ? 'paused' : 'failed';
     } catch {
-      return false;
+      return 'failed';
     } finally {
       invalidateFollowData(queryClient, { notifications: !keepNotifications });
     }

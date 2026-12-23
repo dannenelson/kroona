@@ -8,7 +8,8 @@ import { usePanel } from './panelContext';
 import { useOwnProfile, useProfileActions, type SaveResult } from '../../lib/db/profile';
 import { BIO_MAX, BIO_MAX_BREAKS, checkBio, normalizeBio } from '../../lib/social';
 import { LOGIN_ERROR_TEXT } from '../../lib/auth';
-import { MODERATION_TEXT } from '../../lib/moderationErrors';
+import { MODERATION_TEXT, PAUSE_TEXT } from '../../lib/moderationErrors';
+import { openContactMail } from '../../lib/contact';
 import { GUIDELINES_TEXT, useGuidelinesPrompt } from '../auth/GuidelinesGate';
 
 /** Texterna; går att byta här. */
@@ -63,7 +64,13 @@ export default function BioPage() {
       counter={`${count}/${BIO_MAX}`}
       hint={BIO_TEXT.hint}
       message={failed ? failedText(failed) : status === 'length' ? BIO_TEXT.length : status === 'breaks' ? BIO_TEXT.breaks : null}
-      messageAction={failed === 'guidelines' ? { label: GUIDELINES_TEXT.accept, onPress: guidelines.open } : undefined}
+      messageAction={
+        failed === 'guidelines'
+          ? { label: GUIDELINES_TEXT.accept, onPress: guidelines.open }
+          : failed === 'paused'
+            ? { label: PAUSE_TEXT.contact, onPress: openContactMail }
+            : undefined
+      }
       saveLabel={BIO_TEXT.save}
       canSave={status === 'ok' && changed && !busy}
       onSave={save}
@@ -73,7 +80,9 @@ export default function BioPage() {
 
 /** Felet under fältet: ordfiltret, riktlinjerna (brief 145) eller nätet. */
 function failedText(result: SaveResult): string {
-  return result === 'banned'
+  return result === 'paused'
+    ? MODERATION_TEXT.accountPaused
+    : result === 'banned'
     ? MODERATION_TEXT.bannedWords
     : result === 'guidelines'
       ? MODERATION_TEXT.guidelines

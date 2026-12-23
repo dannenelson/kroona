@@ -15,7 +15,8 @@ import { usePanel } from './panelContext';
 import { useOwnProfile, useProfileActions } from '../../lib/db/profile';
 import { SOCIAL_INFO, SOCIAL_SERVICES, checkSocial, normalizeSocial, type SocialLinks, type SocialService } from '../../lib/social';
 import { LOGIN_ERROR_TEXT } from '../../lib/auth';
-import { MODERATION_TEXT } from '../../lib/moderationErrors';
+import { MODERATION_TEXT, PAUSE_TEXT } from '../../lib/moderationErrors';
+import { openContactMail } from '../../lib/contact';
 import { GUIDELINES_TEXT, useGuidelinesPrompt } from '../auth/GuidelinesGate';
 
 /** Texterna; går att byta här. */
@@ -66,7 +67,9 @@ export default function SocialPage() {
           ? SOCIAL_TEXT.invalid
           : result === 'guidelines'
             ? MODERATION_TEXT.guidelines
-            : LOGIN_ERROR_TEXT.network,
+            : result === 'paused'
+              ? MODERATION_TEXT.accountPaused
+              : LOGIN_ERROR_TEXT.network,
       );
       return;
     }
@@ -105,6 +108,13 @@ export default function SocialPage() {
                 {' '}
                 <Text style={styles.action} accessibilityRole="link" onPress={guidelines.open}>
                   {GUIDELINES_TEXT.accept}
+                </Text>
+              </>
+            ) : error === MODERATION_TEXT.accountPaused ? (
+              <>
+                {' '}
+                <Text style={styles.action} accessibilityRole="link" onPress={openContactMail}>
+                  {PAUSE_TEXT.contact}
                 </Text>
               </>
             ) : null}

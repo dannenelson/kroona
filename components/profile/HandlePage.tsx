@@ -9,7 +9,8 @@ import ProfileFieldPage from './ProfileFieldPage';
 import { usePanel } from './panelContext';
 import { checkHandle, useOwnProfile, useProfileActions, type HandleCheck } from '../../lib/db/profile';
 import { LOGIN_ERROR_TEXT } from '../../lib/auth';
-import { MODERATION_TEXT } from '../../lib/moderationErrors';
+import { MODERATION_TEXT, PAUSE_TEXT } from '../../lib/moderationErrors';
+import { openContactMail } from '../../lib/contact';
 import { GUIDELINES_TEXT, useGuidelinesPrompt } from '../auth/GuidelinesGate';
 
 /** Texterna; går att byta här. */
@@ -78,6 +79,7 @@ export default function HandlePage() {
     } else if (result === 'taken') setStatus('taken');
     else if (result === 'invalid') setStatus('invalid');
     else if (result === 'guidelines') setError(MODERATION_TEXT.guidelines);
+    else if (result === 'paused') setError(MODERATION_TEXT.accountPaused);
     else setError(LOGIN_ERROR_TEXT.network);
   };
 
@@ -102,7 +104,13 @@ export default function HandlePage() {
       onChangeText={(t) => setHandle(t.toLowerCase().slice(0, 40))}
       autoCapitalize="none"
       message={message}
-      messageAction={error === MODERATION_TEXT.guidelines ? { label: GUIDELINES_TEXT.accept, onPress: guidelines.open } : undefined}
+      messageAction={
+        error === MODERATION_TEXT.guidelines
+          ? { label: GUIDELINES_TEXT.accept, onPress: guidelines.open }
+          : error === MODERATION_TEXT.accountPaused
+            ? { label: PAUSE_TEXT.contact, onPress: openContactMail }
+            : undefined
+      }
       saveLabel={HANDLE_TEXT.save}
       canSave={status === 'ok' && !busy}
       onSave={save}

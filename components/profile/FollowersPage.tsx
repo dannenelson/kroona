@@ -39,7 +39,7 @@ export default function FollowersPage() {
         style: 'destructive',
         onPress: async () => {
           setRemoved((r) => [...r, person.userId]);
-          if (!(await remove(person.userId))) {
+          if ((await remove(person.userId)) !== 'ok') {
             setRemoved((r) => r.filter((id) => id !== person.userId));
             snackbar.show({ icon: 'error', text: FOLLOWERS_TEXT.failed });
           }

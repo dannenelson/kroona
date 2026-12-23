@@ -102,7 +102,15 @@ input:not([type='checkbox']) {
   border: 1px solid var(--border); border-radius: var(--radius-control);
   background: var(--surface); min-width: 0;
 }
-input::placeholder { color: var(--text-secondary); }
+textarea {
+  min-height: calc(var(--control-height) * 2); padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--border); border-radius: var(--radius-control);
+  background: var(--surface); min-width: 0; font: inherit; color: var(--text-primary); resize: vertical;
+}
+input::placeholder, textarea::placeholder { color: var(--text-secondary); }
+/* Pausa kontot (brief 149): bekräftelsen med anteckningsfältet. */
+.confirm-row.stacked { flex-direction: column; align-items: stretch; }
+.confirm-row.stacked textarea { width: 100%; }
 input:focus-visible { outline-offset: 0; }
 .form { display: flex; flex-direction: column; gap: var(--space-md); }
 .field { display: flex; flex-direction: column; gap: var(--space-xs); font-size: var(--type-label-size); color: var(--text-secondary); }

@@ -4,7 +4,8 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { makeStyles, spacing } from '../../theme';
-import { useFollowRequests, useFollowerActions } from '../../lib/db/personFollows';
+import { useFollowRequests, useFollowerActions, type FollowerActionResult } from '../../lib/db/personFollows';
+import { usePausedSnackbar } from '../usePausedSnackbar';
 import { useSnackbar } from '../Snackbar';
 import { LoadError } from '../LoadState';
 import Pill from '../Pill';
@@ -25,14 +26,17 @@ export default function FollowRequestsPage() {
   const snackbar = useSnackbar();
   const { requests, loading, error, refetch } = useFollowRequests();
   const { approve, decline } = useFollowerActions();
+  const showPaused = usePausedSnackbar();
   const [answered, setAnswered] = useState<string[]>([]);
   const visible = requests.filter((r) => !answered.includes(r.userId));
 
-  const answer = async (userId: string, action: (id: string) => Promise<boolean>) => {
+  const answer = async (userId: string, action: (id: string) => Promise<FollowerActionResult>) => {
     setAnswered((a) => [...a, userId]);
-    if (!(await action(userId))) {
+    const result = await action(userId);
+    if (result !== 'ok') {
       setAnswered((a) => a.filter((id) => id !== userId));
-      snackbar.show({ icon: 'error', text: FOLLOW_REQUESTS_TEXT.failed });
+      if (result === 'paused') showPaused();
+      else snackbar.show({ icon: 'error', text: FOLLOW_REQUESTS_TEXT.failed });
     }
   };
 

@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../supabase';
 import { useUserDataUserId, userKeys } from './userHooks';
 import type { AppNotification } from '../../data/notifications';
+import { PAUSE_TEXT } from '../moderationErrors';
 
 type Payload = {
   /** Följnotiser (brief 144b): den andra personen. */
@@ -32,7 +33,9 @@ type Row = {
     | 'follow_new'
     | 'follow_request'
     | 'follow_accepted'
-    | 'moderation_hidden';
+    | 'moderation_hidden'
+    | 'account_paused'
+    | 'account_resumed';
   payload: Payload;
   created_at: string;
   read_at: string | null;
@@ -72,6 +75,11 @@ export function notificationText(type: Row['type'], p: Payload): string {
       return `Kroona har dolt ${HIDDEN_WHAT[p.part ?? 'bio'] ?? 'något du delat'}${
         p.part === 'collection' && p.list_name ? ` ${p.list_name}` : ''
       } eftersom ${p.part === 'name' ? 'det' : 'den'} bröt mot riktlinjerna.`;
+    // Brief 149.
+    case 'account_paused':
+      return PAUSE_TEXT.paused;
+    case 'account_resumed':
+      return PAUSE_TEXT.resumed;
   }
 }
 
@@ -102,20 +110,22 @@ async function fetchNotifications(): Promise<DbNotification[]> {
   ) as Row[];
   return rows.map((r) => {
     const follow = r.type.startsWith('follow_') && !!r.payload.user_id;
+    // Kroonas egna besked (brief 145, 149): varningsikon, ingen rad under och inget mål.
+    const fromKroona = r.type === 'moderation_hidden' || r.type === 'account_paused' || r.type === 'account_resumed';
     return {
       id: r.id,
-      icon: follow ? 'user-add' : r.type === 'moderation_hidden' ? 'warning' : 'gift',
+      icon: follow ? 'user-add' : fromKroona ? 'warning' : 'gift',
       title: notificationText(r.type, r.payload),
       text: follow
         ? r.payload.handle
           ? `@${r.payload.handle}`
           : ''
-        : r.type === 'moderation_hidden'
+        : fromKroona
           ? ''
           : (r.payload.list_name ?? ''),
       ...notificationTime(r.created_at),
       // Notisen om dölj leder ingenstans (listan över delade listor gäller bara mottagare).
-      collectionId: r.type === 'moderation_hidden' ? undefined : r.payload.collection_id,
+      collectionId: fromKroona ? undefined : r.payload.collection_id,
       listDeleted: r.type === 'wishlist_deleted',
       ...(follow
         ? {

@@ -8,7 +8,7 @@ import { userKeys } from './userHooks';
 import { invalidateFollowData, type FollowPerson } from './personFollows';
 import { GUIDELINES_VERSION } from '../guidelines';
 
-export { MODERATION_TEXT, isBannedWords, isGuidelinesRequired, moderationErrorText } from '../moderationErrors';
+export { MODERATION_TEXT, isAccountPaused, isBannedWords, isGuidelinesRequired, moderationErrorText } from '../moderationErrors';
 
 export type ReportReason = 'inappropriate' | 'spam' | 'impersonation' | 'other';
 export type ReportTarget = { type: 'profile' | 'collection'; id: string };

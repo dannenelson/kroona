@@ -18,6 +18,8 @@ import * as Linking from 'expo-linking';
 import { makeStyles, typography, spacing, motion, wishlist as wishlistTokens } from '../../theme';
 import { SheetContent, SheetScrollView, useSheet, useSheetInsets, type SheetStep } from '../Sheet';
 import { useSnackbar } from '../Snackbar';
+import { usePausedSnackbar } from '../usePausedSnackbar';
+import { isAccountPaused } from '../../lib/moderationErrors';
 import { useAnchoredMenu } from '../AnchoredMenu';
 import Button from '../Button';
 import IconButton from '../IconButton';
@@ -92,6 +94,7 @@ function ShareWishlist({ collection }: { collection: UserCollection }) {
   const sheet = useSheet();
   const router = useRouter();
   const snackbar = useSnackbar();
+  const showPaused = usePausedSnackbar();
   const anchoredMenu = useAnchoredMenu();
   const slug = collection.id;
   const sharing = useWishlistSharing().get(slug);
@@ -106,7 +109,9 @@ function ShareWishlist({ collection }: { collection: UserCollection }) {
 
   const failed = (error: unknown) => {
     console.warn('Delning misslyckades', error instanceof Error ? error.message : error);
-    snackbar.show({ icon: 'error', text: SHARE_TEXT.error });
+    // Pausat konto (brief 149): texten och Kontakta oss i stället för nätverksfelet.
+    if (isAccountPaused(error)) showPaused();
+    else snackbar.show({ icon: 'error', text: SHARE_TEXT.error });
   };
 
   const share = async () => {

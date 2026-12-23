@@ -5,14 +5,22 @@
 import { useEffect } from 'react';
 import { useSnackbar } from './Snackbar';
 import { onUserDataError } from '../lib/db/userData';
-import { isGuidelinesRequired } from '../lib/moderationErrors';
+import { isAccountPaused, isGuidelinesRequired } from '../lib/moderationErrors';
+import { usePausedSnackbar } from './usePausedSnackbar';
 
 export default function UserDataErrors() {
   const snackbar = useSnackbar();
+  const showPaused = usePausedSnackbar();
   // Riktlinjerna (brief 145b) visas av GuidelinesGate, med knappen till arket.
+  // Pausat konto (brief 149): texten och Kontakta oss.
   useEffect(
-    () => onUserDataError((text, error) => !isGuidelinesRequired(error) && snackbar.show({ icon: 'error', text })),
-    [snackbar],
+    () =>
+      onUserDataError((text, error) => {
+        if (isGuidelinesRequired(error)) return;
+        if (isAccountPaused(error)) showPaused();
+        else snackbar.show({ icon: 'error', text });
+      }),
+    [snackbar, showPaused],
   );
   return null;
 }

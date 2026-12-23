@@ -19,6 +19,7 @@ import { FOLLOWERS_TEXT } from './FollowersPage';
 import { useBlocked } from '../../lib/db/moderation';
 import { BLOCKED_TEXT } from './BlockedPage';
 import { useGuidelinesPrompt } from '../auth/GuidelinesGate';
+import { usePausedSnackbar } from '../usePausedSnackbar';
 
 /** Texterna; går att byta här. */
 export const PUBLIC_PROFILE_TEXT = {
@@ -39,6 +40,7 @@ export default function PublicProfilePage() {
   const styles = useStyles();
   const snackbar = useSnackbar();
   const guidelines = useGuidelinesPrompt();
+  const showPaused = usePausedSnackbar();
   const profile = useOwnProfile();
   const { setPublic } = useProfileActions();
   const [draft, setDraft] = useState<boolean | null>(null);
@@ -55,6 +57,11 @@ export default function PublicProfilePage() {
     // Riktlinjerna (brief 145b): texten och knappen till arket i stället för nätverksfelet.
     if (result === 'guidelines') {
       guidelines.show();
+      return;
+    }
+    // Pausat konto (brief 149): texten och Kontakta oss i stället för nätverksfelet.
+    if (result === 'paused') {
+      showPaused();
       return;
     }
     snackbar.show(

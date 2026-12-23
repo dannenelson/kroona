@@ -5,9 +5,19 @@
 export const MODERATION_TEXT = {
   bannedWords: 'Texten innehåller ord som inte är tillåtna.',
   guidelines: 'Godkänn Kroonas riktlinjer för att publicera.',
+  /** Kontot är pausat (brief 149). */
+  accountPaused: 'Ditt konto är pausat.',
 };
 
-/** Ordfiltret sa nej (23514, meddelandet banned_words). */
+/** Pausat konto (brief 149): raden i profilpanelen, länkarna och notiserna. */
+export const PAUSE_TEXT = {
+  line: 'Ditt konto är pausat. Andra ser inte din profil eller dina samlingar.',
+  guidelines: 'Riktlinjer',
+  contact: 'Kontakta oss',
+  paused: 'Kroona har pausat ditt konto eftersom riktlinjerna inte följdes.',
+  resumed: 'Ditt konto är inte längre pausat.',
+};
+
 /** Raden vid det som Kroona har dolt (brief 145); bara ägaren ser den. */
 export const HIDDEN_TEXT = {
   line: 'Dold av Kroona. Den bröt mot riktlinjerna.',
@@ -22,6 +32,7 @@ const messageOf = (error: unknown): string =>
     ? (error as { message: string }).message
     : '';
 
+/** Ordfiltret sa nej (23514, meddelandet banned_words). */
 export function isBannedWords(error: unknown): boolean {
   return messageOf(error).includes('banned_words');
 }
@@ -31,8 +42,14 @@ export function isGuidelinesRequired(error: unknown): boolean {
   return messageOf(error).includes('guidelines_required');
 }
 
+/** Kontot är pausat (42501, meddelandet account_paused, brief 149). */
+export function isAccountPaused(error: unknown): boolean {
+  return messageOf(error).includes('account_paused');
+}
+
 /** Felet som text för användaren, eller null om det är ett annat fel. */
 export function moderationErrorText(error: unknown): string | null {
+  if (isAccountPaused(error)) return MODERATION_TEXT.accountPaused;
   if (isBannedWords(error)) return MODERATION_TEXT.bannedWords;
   if (isGuidelinesRequired(error)) return MODERATION_TEXT.guidelines;
   return null;

@@ -64,6 +64,7 @@ import {
   withdrawFollowRequest,
 } from '../../lib/db/personFollows';
 import { useSnackbar } from '../../components/Snackbar';
+import { usePausedSnackbar } from '../../components/usePausedSnackbar';
 import { useCollectionSummaries } from '../../lib/db/home';
 import { LoadError } from '../../components/LoadState';
 import { useFollowedPeople } from '../../context/FollowedPeopleContext';
@@ -146,6 +147,7 @@ export default function ProfileScreen() {
   useEffect(() => setRequestedDraft(null), [view?.requested]);
   const queryClient = useQueryClient();
   const snackbar = useSnackbar();
+  const showPaused = usePausedSnackbar();
   useEffect(() => {
     if (pinnedUserId) return;
     const user = found?.userId ?? (ownByHandle ? userId : null);
@@ -275,9 +277,11 @@ export default function ProfileScreen() {
       try {
         const status = await followPersonRpc(person.userId ?? '');
         if (status !== 'requested' && status !== 'ok' && status !== 'already') throw new Error(status);
-      } catch {
+      } catch (e) {
         setRequestedDraft(null);
-        snackbar.show({ icon: 'error', text: FOLLOW_TEXT.failed });
+        // Pausat konto (brief 149): texten och Kontakta oss i stället för nätverksfelet.
+        if (e instanceof Error && e.message === 'paused') showPaused();
+        else snackbar.show({ icon: 'error', text: FOLLOW_TEXT.failed });
       } finally {
         invalidateFollowData(queryClient);
       }
