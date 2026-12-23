@@ -2,6 +2,7 @@
 // Kontroller av tumnaglarna (brief 97), körs av db:verify. Som anon via
 // samma RPC som appen, plus bildernas storlek ur filerna själva.
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { noSession } from './lib/retry-fetch';
 import type { Client } from 'pg';
 import sharp from 'sharp';
 import { env } from './lib/env';
@@ -20,7 +21,7 @@ async function rpc<T>(client: SupabaseClient, fn: string, args: Record<string, u
 }
 
 export async function checkThumbnails(pg: Client, report: Report) {
-  const anon = createClient(env.url, env.anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const anon = createClient(env.url, env.anonKey, noSession);
   const isThumb = (url: string) => /-thumb\.jpg$/.test(url);
 
   const missing = await pg.query<{ n: number }>(

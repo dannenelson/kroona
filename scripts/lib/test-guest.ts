@@ -7,11 +7,11 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { noSession } from './retry-fetch';
 import type { Client } from 'pg';
 import { env } from './env';
 
 const FILE = path.join(__dirname, '..', '.verify-guest.json');
-const noSession = { auth: { persistSession: false, autoRefreshToken: false } };
 
 export type TestGuest = { client: SupabaseClient; id: string; token: string; isAnonymous: boolean; created: boolean };
 

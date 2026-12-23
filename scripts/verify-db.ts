@@ -7,6 +7,7 @@
 import { randomBytes } from 'node:crypto';
 import { Client } from 'pg';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { noSession, retryCount } from './lib/retry-fetch';
 import { dbConfig, env } from './lib/env';
 import { TEST_DOMAIN } from './lib/fixtures';
 import { checkListEngine } from './verify-list';
@@ -96,7 +97,36 @@ function report(ok: boolean, label: string, detail = '') {
   console.log(`${ok ? '✅' : '❌'} ${label}${detail ? ` (${detail})` : ''}`);
 }
 
-const noSession = { auth: { persistSession: false, autoRefreshToken: false } };
+/**
+ * Ett förberedande steg (fynd brief 149): misslyckas det blir det ett eget ❌
+ * med felets text, i stället för att synas som ett fel i en senare kontroll.
+ * Ett steg som går igenom skrivs inte ut.
+ */
+function prep(label: string, ok: boolean, detail = ''): boolean {
+  if (!ok) report(false, `förberedelse: ${label}`, detail);
+  return ok;
+}
+
+type ResultError = { code?: string; message: string; status?: number; statusCode?: string };
+
+/**
+ * Samma för ett svar från Supabase. "Finns redan" (23505, eller 409 från
+ * Storage) räknas som gjort: ett omförsök efter ett nätfel ger det när det
+ * första anropet ändå gick fram.
+ */
+function prepResult<T extends { error: ResultError | null }>(label: string, result: T): T {
+  const e = result.error;
+  const exists = e?.code === '23505' || e?.status === 409 || e?.statusCode === '409';
+  prep(label, !e || exists, e ? `${e.code ?? e.statusCode ?? ''} ${e.message}`.trim() : '');
+  return result;
+}
+
+/** Samma för en status från en databasfunktion: ett av de väntade svaren. Fel ger "fel:…". */
+function prepStatus(label: string, value: unknown, ...expected: unknown[]): unknown {
+  prep(label, expected.includes(value), String(value).slice(0, 120));
+  return value;
+}
+
 
 async function createTestUser(admin: SupabaseClient, tag: string) {
   const email = `verify-${tag}-${randomBytes(4).toString('hex')}@${TEST_DOMAIN}`;
@@ -619,12 +649,15 @@ async function checkFollowRequestsInDb(admin: SupabaseClient) {
     } | null;
 
   // A är publik och har en samling märkt Publik.
-  await a.client.from('profiles').update({ is_public: true }).eq('id', a.id);
-  const list = await a.client
-    .from('collections')
-    .insert({ name: 'Följarnas samling (kontroll)', owner_user_id: a.id, visibility: 'public' })
-    .select('id')
-    .single();
+  prepResult('följa: A blir publik', await a.client.from('profiles').update({ is_public: true }).eq('id', a.id));
+  const list = prepResult(
+    'följa: A:s samling skapas',
+    await a.client
+      .from('collections')
+      .insert({ name: 'Följarnas samling (kontroll)', owner_user_id: a.id, visibility: 'public' })
+      .select('id')
+      .single(),
+  );
   const listId = list.data?.id ?? '';
   const sees = async (client: SupabaseClient) =>
     ((await client.from('collections').select('id').eq('id', listId)).data ?? []).length === 1;
@@ -637,12 +670,12 @@ async function checkFollowRequestsInDb(admin: SupabaseClient) {
     String(followPublic),
   );
   report((await view(c.client, a.id))?.followers === 1, 'följa: följarsiffran är antalet följningar');
-  await rpc(b.client, 'unfollow_person', { p_target: a.id });
+  prepStatus('följa: B slutar följa A', await rpc(b.client, 'unfollow_person', { p_target: a.id }), 'ok');
   report((await follows(b.id, a.id)) === 0, 'följa: sluta följa tar bort följningen');
   report((await rpc(a.client, 'follow_person', { p_target: a.id })) === 'invalid', 'följa: man kan inte följa sig själv');
 
   // Privat profil: ingen följning direkt, bara en förfrågan.
-  await a.client.from('profiles').update({ is_public: false }).eq('id', a.id);
+  prepResult('förfrågan: A blir privat', await a.client.from('profiles').update({ is_public: false }).eq('id', a.id));
   const direct = await b.client.from('follows').insert({ user_id: b.id, target_type: 'person', target_id: a.id });
   report(denied(direct.error), 'följa: en privat profil kan inte följas direkt', direct.error?.code ?? 'accepterades');
   const writeRequest = await b.client.from('follow_requests').insert({ requester_id: b.id, target_id: a.id });
@@ -659,14 +692,14 @@ async function checkFollowRequestsInDb(admin: SupabaseClient) {
   );
   const pending = await view(b.client, a.id);
   report(!!pending?.requested && !pending.following && !pending.can_see, 'förfrågan: den som frågar ser "skickad" men inte samlingarna');
-  await rpc(b.client, 'withdraw_follow_request', { p_target: a.id });
+  prepStatus('förfrågan: B drar tillbaka', await rpc(b.client, 'withdraw_follow_request', { p_target: a.id }), 'ok');
   report(
     (await notes(a.id, 'follow_request', b.id)) === 0 && (await rpc(a.client, 'follow_requests_count')) === 0,
     'förfrågan: dra tillbaka tar bort förfrågan och ägarens notis',
   );
 
   // Neka: inga spår för den som frågade.
-  await rpc(b.client, 'follow_person', { p_target: a.id });
+  prepStatus('neka: B ber om att följa A', await rpc(b.client, 'follow_person', { p_target: a.id }), 'requested');
   const declined = await rpc(a.client, 'decline_follow_request', { p_requester: b.id });
   const afterDecline = await view(b.client, a.id);
   const bRequests = ((await b.client.from('follow_requests').select('target_id')).data ?? []).length;
@@ -679,7 +712,7 @@ async function checkFollowRequestsInDb(admin: SupabaseClient) {
   report((await notes(a.id, 'follow_request', b.id)) === 0, 'neka: ägarens notis försvinner');
 
   // Godkänn: följning, notis till den som frågade, samlingarna syns.
-  await rpc(b.client, 'follow_person', { p_target: a.id });
+  prepStatus('godkänn: B ber om att följa A', await rpc(b.client, 'follow_person', { p_target: a.id }), 'requested');
   const newBefore = await notes(a.id, 'follow_new', b.id);
   const approved = await rpc(a.client, 'approve_follow_request', { p_requester: b.id });
   report(
@@ -720,8 +753,8 @@ async function checkFollowRequestsInDb(admin: SupabaseClient) {
   report(foreignRemove === 'invalid', 'ta bort följare: bara ägarens egna följare', String(foreignRemove));
 
   // Privat → publik: förfrågningarna blir följningar, utan notiser.
-  await rpc(c.client, 'follow_person', { p_target: a.id });
-  await a.client.from('profiles').update({ is_public: true }).eq('id', a.id);
+  prepStatus('privat → publik: C ber om att följa A', await rpc(c.client, 'follow_person', { p_target: a.id }), 'requested');
+  prepResult('privat → publik: A blir publik', await a.client.from('profiles').update({ is_public: true }).eq('id', a.id));
   report(
     (await follows(c.id, a.id)) === 1 &&
       (await rpc(a.client, 'follow_requests_count')) === 0 &&
@@ -731,7 +764,7 @@ async function checkFollowRequestsInDb(admin: SupabaseClient) {
     'privat → publik: väntande förfrågningar blir följningar utan notiser',
   );
   // Publik → privat: följningarna ligger kvar.
-  await a.client.from('profiles').update({ is_public: false }).eq('id', a.id);
+  prepResult('publik → privat: A blir privat', await a.client.from('profiles').update({ is_public: false }).eq('id', a.id));
   report((await follows(c.id, a.id)) === 1 && (await sees(c.client)), 'publik → privat: de som följer behåller åtkomsten');
 
   // Gäster följer och frågar inte.
@@ -1051,9 +1084,9 @@ async function checkHiddenImagesInDb(admin: SupabaseClient) {
     const setAvatar = async () => {
       const path = `${owner.id}/${Date.now()}.jpg`;
       paths.push(path);
-      await owner.client.storage.from('avatars').upload(path, jpeg, { contentType: 'image/jpeg' });
+      prepResult('dolda bilder: ägaren laddar upp en bild', await owner.client.storage.from('avatars').upload(path, jpeg, { contentType: 'image/jpeg' }));
       const url = owner.client.storage.from('avatars').getPublicUrl(path).data.publicUrl;
-      await owner.client.from('profiles').update({ avatar_url: url }).eq('id', owner.id);
+      prepResult('dolda bilder: bilden blir profilbild', await owner.client.from('profiles').update({ avatar_url: url }).eq('id', owner.id));
       return { path, url };
     };
     const inBucket = async (name: string, path: string) => {
@@ -1100,14 +1133,16 @@ async function checkHiddenImagesInDb(admin: SupabaseClient) {
     );
 
     // Ägaren byter en dold bild: den dolda filen får tas bort (appen gör det).
-    await moderate('hide', owner.id, 'avatar');
+    const hiddenAgain = await moderate('hide', owner.id, 'avatar');
+    prep('dolda bilder: bilden döljs igen', hiddenAgain.status === 200, `${hiddenAgain.status} ${hiddenAgain.body?.error ?? ''}`);
     await setAvatar();
-    await owner.client.storage.from('moderation').remove([first.path]);
+    const removedHidden = await owner.client.storage.from('moderation').remove([first.path]);
+    prepResult('dolda bilder: ägaren tar bort den dolda filen', removedHidden);
     report(!(await inBucket('moderation', first.path)), 'byter ägaren bilden får den dolda filen tas bort');
 
     // Visa igen för text.
-    await owner.client.from('profiles').update({ bio: 'Bio som visas igen' }).eq('id', owner.id);
-    await admin.rpc('admin_hide_profile_part', { p_user: owner.id, p_part: 'bio' });
+    prepResult('dolda bilder: ägaren skriver en bio', await owner.client.from('profiles').update({ bio: 'Bio som visas igen' }).eq('id', owner.id));
+    prepResult('dolda bilder: admin döljer bion', await admin.rpc('admin_hide_profile_part', { p_user: owner.id, p_part: 'bio' }));
     const showBio = await admin.rpc('admin_show_profile_part', { p_user: owner.id, p_part: 'bio' });
     // Via profile_view, som andra läser profiler genom: raden i profiles syns inte för andra när profilen är privat.
     const bio = ((await viewer.client.rpc('profile_view', { p_key: owner.id })).data as { bio: string | null } | null)?.bio;
@@ -1156,44 +1191,66 @@ async function checkAccountPausesInDb(admin: SupabaseClient) {
     count(`select count(*)::int as n from public.follows where user_id = '${follower}' and target_type = 'person' and target_id = '${target}'`);
 
   try {
-    const productId = ((await admin.from('products').select('id').limit(1).single()).data as { id: string }).id;
-    const product2 = ((await admin.from('products').select('id').neq('id', productId).limit(1).single()).data as { id: string }).id;
+    // Två produkter som appen visar (private.product_list): Testbutikens är dolda
+    // och räknas aldrig i list_products eller collection_summaries.
+    const listed = (await pg().query<{ id: string }>(`select id from private.product_list order by id limit 2`)).rows;
+    if (listed.length < 2) throw new Error('pausa: färre än två synliga produkter');
+    const [productId, product2] = listed.map((r) => r.id);
 
     // --- Före pausen ----------------------------------------------------------------
     // A: publik, en publik samling med en produkt, en delad önskelista (B är
     // mottagare och har reserverat), en privat önskelista. A följer B och har
     // bett att få följa C (privat). D har bett att få följa A. A är mottagare av
     // C:s önskelista och har reserverat där.
-    await a.client.from('profiles').update({ is_public: true }).eq('id', a.id);
-    await b.client.from('profiles').update({ is_public: true }).eq('id', b.id);
-    const list = await a.client
-      .from('collections')
-      .insert({ name: 'A:s publika samling (paus)', owner_user_id: a.id, visibility: 'public' })
-      .select('id, slug')
-      .single();
+    prepResult('pausa: A blir publik', await a.client.from('profiles').update({ is_public: true }).eq('id', a.id));
+    prepResult('pausa: B blir publik', await b.client.from('profiles').update({ is_public: true }).eq('id', b.id));
+    const list = prepResult(
+      'pausa: A:s publika samling skapas',
+      await a.client
+        .from('collections')
+        .insert({ name: 'A:s publika samling (paus)', owner_user_id: a.id, visibility: 'public' })
+        .select('id, slug')
+        .single(),
+    );
     const listId = list.data?.id ?? '';
     const listSlug = list.data?.slug ?? '';
-    await a.client.from('collection_items').insert({ collection_id: listId, product_id: productId });
-    const wish = await a.client.from('collections').insert({ name: 'A önskar (paus)', owner_user_id: a.id, kind: 'wishlist' }).select('id').single();
+    prepResult('pausa: en produkt i A:s samling', await a.client.from('collection_items').insert({ collection_id: listId, product_id: productId }));
+    const wish = prepResult(
+      'pausa: A:s önskelista skapas',
+      await a.client.from('collections').insert({ name: 'A önskar (paus)', owner_user_id: a.id, kind: 'wishlist' }).select('id').single(),
+    );
     const wishId = wish.data?.id ?? '';
-    await a.client.from('collection_items').insert({ collection_id: wishId, product_id: productId });
+    prepResult('pausa: en produkt i A:s önskelista', await a.client.from('collection_items').insert({ collection_id: wishId, product_id: productId }));
     const token = (await rpc(a.client, 'wishlist_share_link', { p_collection: wishId })) as string;
-    await rpc(b.client, 'wishlist_join', { p_token: token });
-    await rpc(b.client, 'wishlist_reserve', { p_collection: wishId, p_product: productId });
-    const wish2 = await a.client.from('collections').insert({ name: 'A:s andra (paus)', owner_user_id: a.id, kind: 'wishlist' }).select('id').single();
-    const cWish = await c.client.from('collections').insert({ name: 'C önskar (paus)', owner_user_id: c.id, kind: 'wishlist' }).select('id').single();
+    prepStatus('pausa: B går med i A:s önskelista', ((await rpc(b.client, 'wishlist_join', { p_token: token })) as { status?: string })?.status, 'joined', 'already');
+    prepStatus('pausa: B reserverar i A:s önskelista', await rpc(b.client, 'wishlist_reserve', { p_collection: wishId, p_product: productId }), 'ok');
+    const wish2 = prepResult(
+      'pausa: A:s andra önskelista skapas',
+      await a.client.from('collections').insert({ name: 'A:s andra (paus)', owner_user_id: a.id, kind: 'wishlist' }).select('id').single(),
+    );
+    const cWish = prepResult(
+      'pausa: C:s önskelista skapas',
+      await c.client.from('collections').insert({ name: 'C önskar (paus)', owner_user_id: c.id, kind: 'wishlist' }).select('id').single(),
+    );
     const cWishId = cWish.data?.id ?? '';
-    await c.client.from('collection_items').insert([
-      { collection_id: cWishId, product_id: productId },
-      { collection_id: cWishId, product_id: product2 },
-    ]);
+    prepResult(
+      'pausa: två produkter i C:s önskelista',
+      await c.client.from('collection_items').insert([
+        { collection_id: cWishId, product_id: productId },
+        { collection_id: cWishId, product_id: product2 },
+      ]),
+    );
     const cToken = (await rpc(c.client, 'wishlist_share_link', { p_collection: cWishId })) as string;
-    await rpc(a.client, 'wishlist_join', { p_token: cToken });
-    await rpc(a.client, 'wishlist_reserve', { p_collection: cWishId, p_product: productId });
-    const cWish2 = await c.client.from('collections').insert({ name: 'C:s andra (paus)', owner_user_id: c.id, kind: 'wishlist' }).select('id').single();
+    prepStatus('pausa: A går med i C:s önskelista', ((await rpc(a.client, 'wishlist_join', { p_token: cToken })) as { status?: string })?.status, 'joined', 'already');
+    prepStatus('pausa: A reserverar i C:s önskelista', await rpc(a.client, 'wishlist_reserve', { p_collection: cWishId, p_product: productId }), 'ok');
+    const cWish2 = prepResult(
+      'pausa: C:s andra önskelista skapas',
+      await c.client.from('collections').insert({ name: 'C:s andra (paus)', owner_user_id: c.id, kind: 'wishlist' }).select('id').single(),
+    );
     const cToken2 = (await rpc(c.client, 'wishlist_share_link', { p_collection: cWish2.data?.id })) as string;
-    await rpc(a.client, 'follow_person', { p_target: b.id });
-    await rpc(b.client, 'follow_person', { p_target: a.id });
+    prep('pausa: C:s andra önskelista får en länk', typeof cToken2 === 'string' && !cToken2.startsWith('fel'), String(cToken2));
+    prepStatus('pausa: A följer B', await rpc(a.client, 'follow_person', { p_target: b.id }), 'ok', 'already');
+    prepStatus('pausa: B följer A', await rpc(b.client, 'follow_person', { p_target: a.id }), 'ok', 'already');
     const aRequested = await rpc(a.client, 'follow_person', { p_target: c.id });
     await pg().query(`insert into public.follow_requests (requester_id, target_id) values ($1, $2)`, [d.id, a.id]);
     const report1 = await rpc(b.client, 'report_content', { p_type: 'profile', p_target: a.id, p_reason: 'spam' });
@@ -1988,6 +2045,8 @@ async function main() {
     await pg.end();
   }
 
+  // Omförsök vid nätfel (fynd brief 149), se scripts/lib/retry-fetch.ts.
+  console.log(`\n${retryCount() === 0 ? 'Inga omförsök vid nätfel.' : `⚠️  ${retryCount()} omförsök vid nätfel.`}`);
   console.log(failures === 0 ? '\nAlla kontroller gick igenom.' : `\n${failures} kontroll(er) fallerade.`);
   process.exit(failures === 0 ? 0 : 1);
 }

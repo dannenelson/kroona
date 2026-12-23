@@ -5,6 +5,7 @@
 // som den återanvända testgästen (vanlig användare).
 import { queries } from './lib/app-queries';
 import { createClient } from '@supabase/supabase-js';
+import { noSession } from './lib/retry-fetch';
 import type { Client } from 'pg';
 import { env } from './lib/env';
 import { testGuest } from './lib/test-guest';
@@ -32,7 +33,7 @@ export async function checkMatchQueue(pg: Client, report: Report) {
   }
 
   // --- Behörighet -------------------------------------------------------------
-  const anon = createClient(env.url, env.anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const anon = createClient(env.url, env.anonKey, noSession);
   const anonMerge = await anon.rpc('match_merge', { p_suggestion: same.id });
   const guest = await testGuest();
   const guestMerge = await guest.client.rpc('match_merge', { p_suggestion: same.id });

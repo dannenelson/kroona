@@ -5,6 +5,7 @@
 // samma antal och samma första sida (ordning och kortets pris).
 import { queries } from './lib/app-queries';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { noSession } from './lib/retry-fetch';
 import type { Client } from 'pg';
 import { env } from './lib/env';
 import type { ListPage, FacetsResponse } from '../lib/db/list';
@@ -22,7 +23,6 @@ const { fetchProducts } = queries;
 
 type Report = (ok: boolean, label: string, detail?: string) => void;
 
-const noSession = { auth: { persistSession: false, autoRefreshToken: false } };
 
 async function rpc<T>(client: SupabaseClient, fn: string, args: Record<string, unknown>): Promise<T> {
   const { data, error } = await client.rpc(fn, args);

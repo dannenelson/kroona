@@ -166,3 +166,33 @@ Pausa testkontot från portalen och använd två konton: den pausade (A) och en 
   - Gå med och reservera ger `paused`.
 - **Vad den pausade kan:** spara produkter, ha en privat lista, lägga till produkter, avreservera, bläddra och läsa sin profil.
 - **Häv pausen:** notisen, raden i historiken, allt tillbaka, förfrågan syns igen, personen kan publicera och dela, och andra kan följa.
+
+## Efter migrationen: db:verify tåligt mot nätet (2026-12-23)
+
+Daniel körde migrationen. `db:verify` gav då fyra ❌. Ändringarna nedan gäller bara skripten. Ingen migration är ändrad, och inget som en kontroll kräver för att bli godkänd är ändrat.
+
+**Ändrat i skripten:**
+- **`scripts/lib/retry-fetch.ts` (ny):**
+  - En gemensam fetch för testets Supabase-klienter (`noSession`, med `global.fetch`).
+  - Används i `verify-db.ts`, `verify-fields.ts`, `verify-home.ts`, `verify-images.ts`, `verify-list.ts`, `verify-match.ts`, `verify-wishlists.ts` och `lib/test-guest.ts`.
+  - Fetch försöker igen högst tre gånger, med 0,4, 0,8 och 1,2 sekunders väntan, och bara när själva anropet kastar ett nätfel (till exempel "fetch failed" eller ECONNRESET). Ett svar från servern försöks aldrig igen, inte heller ett felsvar.
+  - Varje omförsök ger en ⚠️-rad, och antalet omförsök skrivs ut i slutet.
+  - Provat mot påhittade nätfel: två nätfel följda av ett svar, ett felsvar (inget omförsök), ett annat fel (kastas direkt) och fyra nätfel (ger upp efter tre).
+- **Förberedelserna** i delarna om följförfrågningar, dolda bilder och pausa konto kontrolleras nu:
+  - Ett steg som misslyckas ger ett eget ❌ ("förberedelse: …") med felets text. Ett steg som går igenom skrivs inte ut.
+  - "Finns redan" (23505, eller 409 från Storage) räknas som gjort, eftersom ett omförsök kan ge det när det första anropet ändå gick fram.
+  - `wishlist_join` får svara `joined` eller `already`, och `follow_person` `ok` eller `already` där ett omförsök kan ge det.
+
+**De fyra ❌:**
+- **Neka** och **byter ägaren bilden:** gick igenom i nästa körning, utan omförsök. Det var tappade anrop i förberedelserna (troligen `follow_person` före Neka).
+- **Pausa: samlingens produkter** och **häv pausen: … som förut:** ett **riktigt fel, i testet och inte i migrationen.**
+  - Pausdelen valde produkter med `products … limit(1)` utan ordning, och fick två produkter från Testbutiken. Appen döljer dem (brief 95), så de finns inte i `private.product_list`.
+  - Därför räknade `list_products` och `collection_summaries` 0 för samlingen, för alla och även utan paus.
+  - Rättat: testet väljer två produkter ur `private.product_list`. Kravet är oförändrat: ägaren ser 1 och andra 0 under pausen, och alla ser 1 efter.
+
+**Resultat:**
+- `npm run db:verify` är helt grön (exit 0), med "Alla kontroller gick igenom." och "Inga omförsök vid nätfel.".
+- Alla 25 kontroller för pausen går igenom.
+- Den enda ⚠️-raden är "länk som service role: INTE KONTROLLERAT (ingen önskelista utan aktiv länk)". Den hoppas över på samma sätt som före den här ändringen.
+
+**Kvar:** pg-anslutningen (`ECONNRESET` på `Client`) har inga omförsök. Den avbröt två körningar före migrationen. Det ingick inte i uppdraget och är inte ändrat.

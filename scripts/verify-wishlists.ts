@@ -6,6 +6,7 @@
 // hoppas över (räknas inte som godkända).
 import type { Client } from 'pg';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { noSession } from './lib/retry-fetch';
 import { createClient } from '@supabase/supabase-js';
 import { env } from './lib/env';
 
@@ -20,7 +21,6 @@ type Deps = {
   guest: () => Promise<Account>;
 };
 
-const noSession = { auth: { persistSession: false, autoRefreshToken: false } };
 const SEED_WISHLIST = 'o-maja-onskelista';
 
 /** Svaret från en rpc som data, eller felkoden. */

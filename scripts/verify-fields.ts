@@ -4,6 +4,7 @@
 // transaktion som rullas tillbaka, med import_apply direkt som en inläsning.
 // Behörigheten prövas som anon och som den återanvända testgästen.
 import { createClient } from '@supabase/supabase-js';
+import { noSession } from './lib/retry-fetch';
 import type { Client } from 'pg';
 import { env } from './lib/env';
 import { testGuest } from './lib/test-guest';
@@ -57,7 +58,7 @@ export async function checkFieldSources(pg: Client, report: Report) {
   }
 
   // --- Behörighet -------------------------------------------------------------
-  const anon = createClient(env.url, env.anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const anon = createClient(env.url, env.anonKey, noSession);
   const guest = await testGuest();
   const anonLock = await anon.rpc('field_lock', { p_product: plaid.id, p_field: 'name', p_value: 'x', p_reason: 'x' });
   const guestLock = await guest.client.rpc('field_lock', { p_product: plaid.id, p_field: 'name', p_value: 'x', p_reason: 'x' });
